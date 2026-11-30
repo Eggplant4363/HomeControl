@@ -872,6 +872,25 @@
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
+  /** 百分比进度条：关着就画到 0（但条还在，点一下就能把灯调亮）。
+      正在被手指拖的那一条不跟服务器回包走，否则拖到一半会被拉回去。
+      不支持调光的灯（onoff）把条藏掉——骨架是渲染时就画好的，所以这里只切显隐。 */
+  function paintTileBar(pbar, tile, st, attrs) {
+    var pm = pctMeta(tile, attrs);
+    if (!pm) {
+      if (pbar.style.display !== 'none') pbar.style.display = 'none';
+      return;
+    }
+    if (pbar.style.display === 'none') pbar.style.display = '';
+    /* 拖动中：按实体判断（DOM 可能已被重建）
+       刚松手 1.2s 内：HA 会把 brightness 的过渡中间值一条条推回来，
+       照画就会出现「松手后自己往回弹」，所以给一个静默窗口。
+       但关灯不算「中间值」——灯都关了，条必须立刻画到 0。 */
+    var dragNow = S.pctDrag && S.pctDrag.entity === tile.entity;
+    var holding = S.pctHold && S.pctHold.entity === tile.entity && Date.now() < S.pctHold.until;
+    if (!dragNow && (st !== 'on' || !holding)) setBarPct(pbar, st === 'on' ? pm.pct : 0);
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
@@ -911,25 +930,8 @@
     var hval = tileChild(node, '[data-role="hval"]');
     if (hval) paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''), valHtml(tile, st, attrs));
 
-    /* 百分比进度条：关着就画到 0（但条还在，点一下就能把灯调亮）。
-       正在被手指拖的那一条不跟服务器回包走，否则拖到一半会被拉回去。
-       不支持调光的灯（onoff）把条藏掉——骨架是渲染时就画好的，所以这里只切显隐。 */
     var pbar = tileChild(node, '[data-role="pbar"]');
-    if (pbar) {
-      var pm = pctMeta(tile, attrs);
-      if (!pm) {
-        if (pbar.style.display !== 'none') pbar.style.display = 'none';
-      } else {
-        if (pbar.style.display === 'none') pbar.style.display = '';
-        /* 拖动中：按实体判断（DOM 可能已被重建）
-           刚松手 1.2s 内：HA 会把 brightness 的过渡中间值一条条推回来，
-           照画就会出现「松手后自己往回弹」，所以给一个静默窗口。
-           但关灯不算「中间值」——灯都关了，条必须立刻画到 0。 */
-        var dragNow = S.pctDrag && S.pctDrag.entity === tile.entity;
-        var holding = S.pctHold && S.pctHold.entity === tile.entity && Date.now() < S.pctHold.until;
-        if (!dragNow && (st !== 'on' || !holding)) setBarPct(pbar, st === 'on' ? pm.pct : 0);
-      }
-    }
+    if (pbar) paintTileBar(pbar, tile, st, attrs);
 
     /* 传感器曲线：只有数值型传感器才显示，第一次露出来时立刻补画 */
     var spk = tileChild(node, '.t-spark');
