@@ -918,6 +918,13 @@
     }
   }
 
+  /** 卡片名称：手动改过的名字优先，没有才用实体自带的 */
+  function paintTileName(cn, tile, item, attrs) {
+    var nm = manualName(tile) || item.name || attrs.friendly_name || tile.entity.split('.')[1];
+    if (cn.textContent !== nm) cn.textContent = nm;
+    if (cn.getAttribute('title') !== nm) cn.setAttribute('title', nm);
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
