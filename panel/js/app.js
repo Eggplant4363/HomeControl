@@ -866,6 +866,12 @@
     if (meterBar) meterBar.style.display = isNaN(lvl) ? 'none' : '';
   }
 
+  /** 读数节点（大字 val / 半高 hval）：只在类名或内容真的变了才写 DOM */
+  function paintReadout(el, cls, html) {
+    if (el.className !== cls) el.className = cls;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
@@ -898,20 +904,12 @@
     var val = tileChild(node, '[data-role="val"]');
     if (val) {
       /* 1×1 传感卡用大字读数（t-big），宽卡还是原来的 t-val */
-      var vcls = tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st);
-      var vhtml = valHtml(tile, st, attrs);
-      if (val.className !== vcls) val.className = vcls;
-      if (val.innerHTML !== vhtml) val.innerHTML = vhtml;
+      paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), valHtml(tile, st, attrs));
     }
 
     /* 半高卡右侧的小读数 */
     var hval = tileChild(node, '[data-role="hval"]');
-    if (hval) {
-      var hcls = 't-hval' + (isNa(st) ? ' muted' : '');
-      var hhtml = valHtml(tile, st, attrs);
-      if (hval.className !== hcls) hval.className = hcls;
-      if (hval.innerHTML !== hhtml) hval.innerHTML = hhtml;
-    }
+    if (hval) paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''), valHtml(tile, st, attrs));
 
     /* 百分比进度条：关着就画到 0（但条还在，点一下就能把灯调亮）。
        正在被手指拖的那一条不跟服务器回包走，否则拖到一半会被拉回去。
