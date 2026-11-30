@@ -748,9 +748,22 @@
     if (on) S.camBigTimer = setInterval(camPaintBig, 1200);
   }
 
+  /** 卡片类名：tileHtml 与 updateTile 共用同一套拼法（原来两处各写一遍，改一处就会漏另一处） */
+  function tileClass(tile, o) {
+    var span = o.span, rows = o.rows;
+    var tiny = span === 1 && rows === 1;
+    var half = rows < 1;
+    var cls = 'tile type-' + tile.type + ' mode-' + iconMode(tile) + (o.na ? ' na' : '') +
+      (tiny ? ' tiny' : '') + (half ? ' half' : '') +
+      (o.notAdded ? ' not-added' : '') + (o.on ? ' on' : '') +
+      (span > 1 ? ' span-' + span : '') + (rows > 1 ? ' rows-' + rows : '');
+    if (o.selected) cls += ' selected';
+    if (o.picked) cls += ' picked';
+    return cls;
+  }
+
   function tileHtml(item) {
     var tile = item.tile;
-    var naCls = isNa(stateOf(tile.entity)) ? ' na' : '';
     var span = cardSpan(tile.entity, num(prefs().cols, 4), tile);
     /* 行跨度不再是编辑态专属：默认尺寸也会让摄像头/温湿度计占两行 */
     var rows = cellRows(tile);
@@ -764,8 +777,7 @@
     var tiny = span === 1 && rows === 1;
     /* 半高卡（1×½）：一行只放得下「图标 + 名称」（读数卡再加一个值），像一条列表项 */
     var half = rows < 1;
-    var cls = 'tile type-' + tile.type + ' mode-' + mode + naCls + (tiny ? ' tiny' : '') + (half ? ' half' : '') +
-      (notAdded ? ' not-added' : '') + (span > 1 ? ' span-' + span : '') + (rows > 1 ? ' rows-2' : '');
+    var cls = tileClass(tile, { span: span, rows: rows, na: isNa(stateOf(tile.entity)), notAdded: notAdded });
     var grip = grabbable ? '<div class="t-grip" data-grip="' + esc(tile.entity) + '"></div>' : '';
     /* 编辑态工具条只剩「+ 添加」（没加入的卡）；已加入的卡不再挂任何东西 */
     var tools = S.editing && notAdded
@@ -842,10 +854,12 @@
     var rw = cellRows(tile);
     var tiny = sp === 1 && rw === 1;
     var half = rw < 1;
-    var tcls = 'tile type-' + tile.type + ' mode-' + iconMode(tile) + (isNa(st) ? ' na' : '') + (tiny ? ' tiny' : '') + (half ? ' half' : '') + (isOn(tile) ? ' on' : '') + (sp > 1 ? ' span-' + sp : '') + (rw > 1 ? ' rows-' + rw : '');
-    if (S.tileSel === node && node.className.indexOf('selected') >= 0) tcls += ' selected';
-    /* 批量选择也存着：状态包一来就会重写 className，不补回来勾选就没了 */
-    if (S.bulk && S.bulkSel[tile.entity]) tcls += ' picked';
+    var tcls = tileClass(tile, {
+      span: sp, rows: rw, na: isNa(st), on: isOn(tile),
+      selected: S.tileSel === node && node.className.indexOf('selected') >= 0,
+      /* 批量选择也存着：状态包一来就会重写 className，不补回来勾选就没了 */
+      picked: !!(S.bulk && S.bulkSel[tile.entity]),
+    });
     if (node.className !== tcls) node.className = tcls;
     var raw3 = accentFor(tile);
     var tacc = themeAcc(raw3);
