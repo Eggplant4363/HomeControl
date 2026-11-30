@@ -891,6 +891,14 @@
     if (!dragNow && (st !== 'on' || !holding)) setBarPct(pbar, st === 'on' ? pm.pct : 0);
   }
 
+  /** 传感器曲线：只有数值型传感器才显示，第一次露出来时立刻补画 */
+  function paintTileSpark(spk, tile, st, attrs) {
+    var wantSpark = isNumberSensor(tile, attrs) && !isNa(st);
+    var scls = wantSpark ? 't-spark' : 't-spark none';
+    if (spk.className !== scls) spk.className = scls;
+    if (wantSpark && !spk.getAttribute('data-h')) setTimeout(sparkPaint, 30);
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
