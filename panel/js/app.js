@@ -845,6 +845,27 @@
     return v;
   }
 
+  /** 图标与刻度：只在真的变了才写 DOM（每 6 秒一次的状态推送不该反复重建节点） */
+  function paintTileIcon(ico, tile, st, attrs, tiny, half) {
+    var icoName = iconFor(tile);
+    if (ico.getAttribute('data-icon') !== icoName) {
+      ico.setAttribute('data-icon', icoName);
+      /* 仪表模式的块底有一根细刻度，重建字形时要一起补回来（1×1 圆钮和半高条里没有刻度） */
+      ico.innerHTML = svg(icoName) + (iconMode(tile) === 'meter' && !tiny && !half ? '<i><b></b></i>' : '');
+    }
+    /* 刻度表示读数深浅：只在数值真的动了才写 style，不每推送都写 */
+    var lvl = (tiny || half) ? NaN : meterLevel(tile, st, attrs);
+    var lvStr = isNaN(lvl) ? '0%' : Math.round(lvl * 100) + '%';
+    if (ico.getAttribute('data-lvl') !== lvStr) {
+      ico.setAttribute('data-lvl', lvStr);
+      ico.style.setProperty('--lvl', lvStr);
+    }
+    /* 没有可信区间（门磁、人体感应、PM2.5 这类）就把刻度整根藏掉：
+       一根空槽会让人以为读数坏了 */
+    var meterBar = ico.querySelector('i');
+    if (meterBar) meterBar.style.display = isNaN(lvl) ? 'none' : '';
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
@@ -872,25 +893,7 @@
 
     /* 图标与数值只在真的变了才写 DOM：每 6 秒一次的状态推送不该反复重建节点 */
     var ico = tileChild(node, '[data-role="ico"]');
-    if (ico) {
-      var icoName = iconFor(tile);
-      if (ico.getAttribute('data-icon') !== icoName) {
-        ico.setAttribute('data-icon', icoName);
-        /* 仪表模式的块底有一根细刻度，重建字形时要一起补回来（1×1 圆钮和半高条里没有刻度） */
-        ico.innerHTML = svg(icoName) + (iconMode(tile) === 'meter' && !tiny && !half ? '<i><b></b></i>' : '');
-      }
-      /* 刻度表示读数深浅：只在数值真的动了才写 style，不每推送都写 */
-      var lvl = (tiny || half) ? NaN : meterLevel(tile, st, attrs);
-      var lvStr = isNaN(lvl) ? '0%' : Math.round(lvl * 100) + '%';
-      if (ico.getAttribute('data-lvl') !== lvStr) {
-        ico.setAttribute('data-lvl', lvStr);
-        ico.style.setProperty('--lvl', lvStr);
-      }
-      /* 没有可信区间（门磁、人体感应、PM2.5 这类）就把刻度整根藏掉：
-         一根空槽会让人以为读数坏了 */
-      var meterBar = ico.querySelector('i');
-      if (meterBar) meterBar.style.display = isNaN(lvl) ? 'none' : '';
-    }
+    if (ico) paintTileIcon(ico, tile, st, attrs, tiny, half);
 
     var val = tileChild(node, '[data-role="val"]');
     if (val) {
