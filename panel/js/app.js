@@ -908,6 +908,16 @@
     if (sub.textContent !== meta) sub.textContent = meta;
   }
 
+  /** 设定行：空调报室温，窗帘报开合位置，其余不写 */
+  function paintTileSet(set, tile, attrs) {
+    if (tile.type === 'climate') {
+      var cur = num(attrs.current_temperature, NaN);
+      set.textContent = isNaN(cur) ? '设定温度' : '室温 ' + cur.toFixed(1) + '°';
+    } else if (tile.type === 'cover') {
+      set.textContent = hasPosition(attrs) ? '位置 ' + Math.round(num(attrs.current_position, 0)) + '%' : '';
+    }
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
