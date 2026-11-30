@@ -899,6 +899,15 @@
     if (wantSpark && !spk.getAttribute('data-h')) setTimeout(sparkPaint, 30);
   }
 
+  /** 名称下面那行「房间 · 状态」；单房间视图里 item.room 为空，就只留状态 */
+  function paintTileSub(sub, tile, st, attrs, room) {
+    var stxt = subText(tile, st, attrs);
+    /* 传感器那种「人体感应 | 人体感应」和名称重复的写法直接省掉 */
+    if (stxt && stxt === displayName(tile)) stxt = '';
+    var meta = room ? (stxt ? room + ' · ' + stxt : room) : stxt;
+    if (sub.textContent !== meta) sub.textContent = meta;
+  }
+
   function updateTile(node, item) {
     if (!node) return;
     var tile = item.tile, st = stateOf(tile.entity), attrs = attrsOf(tile.entity);
