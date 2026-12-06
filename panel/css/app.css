@@ -578,6 +578,12 @@ body::before { content: none; }
 .dim-bar { margin-top: 16px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
 .dim-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: rgba(255,255,255,.72); }
 .dim-times { margin-top: 8px; display: flex; justify-content: space-between; font-size: 14px; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; }
+/* 设置页里的息屏预览：迷你待机页布局，按当前视口缩样，纯黑底 + 居中 */
+.dim-preview { margin: 10px 0 18px; background: #000; border-radius: 10px; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dim-preview-clock { line-height: 1.02; font-variant-numeric: tabular-nums; }
+.dim-preview-date { margin-top: 6px; }
+.dim-preview-lyric { margin-top: 10px; }
 .empty { flex-direction: column; text-align: center; }
 .empty .empty-main { font-size: 15px; color: rgba(var(--surf),.55); }
 .empty .empty-sub { display: block; margin-top: 10px; font-size: 13px; color: rgba(var(--surf),.35); }

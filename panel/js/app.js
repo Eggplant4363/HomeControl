@@ -1043,7 +1043,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15 };
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36 };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -1102,6 +1102,18 @@
     setBacklight(num(p.bright, 100) / 100);
     applyTheme(p.theme);
     applyScreenPolicy();      /* 关掉了「离家熄屏」就立刻恢复常亮 */
+    applyDimLyric();          /* 息屏歌词字号跟着设置走 */
+  }
+
+  /* 息屏歌词字号：当前行按 lyricSize，下一行按同比例缩（CSS 默认 36/20 ≈ .55）。
+   * 直接写 style.fontSize 覆盖 CSS 的写死值；元素不在就安静跳过。 */
+  function applyDimLyric() {
+    var p = prefs();
+    var sz = num(p.lyricSize, 36);
+    var ln = document.getElementById('dimLrNow');
+    var nx = document.getElementById('dimLrNext');
+    if (ln) ln.style.fontSize = sz + 'px';
+    if (nx) nx.style.fontSize = Math.round(sz * 0.55) + 'px';
   }
 
   /* ---------------- 皮肤（深色 / 明亮） ---------------- */
@@ -4484,6 +4496,46 @@ function bindDim() {
     return h;
   }
 
+  /* 息屏显示：列出待机页上能显示的内容 + 歌词字号设置项 + 基于当前视口的预览。
+   * 内容行只读（像 iPadOS「关于」那样），歌词字号走 segRow；预览按 window.innerWidth/Height 缩样。 */
+  function dimContentHtml() {
+    var p = prefs();
+    var sz = num(p.lyricSize, 36);
+    var h = '<div class="set-sec">息屏显示</div>' +
+      '<div class="cfg-desc">待机页（空闲/夜间调暗）上显示的内容，按当前视口缩样预览：</div>' +
+      infoRow('时钟', '整屏正中 · ' + (p.night ? '夜间抬到上方' : '居中')) +
+      infoRow('日期', '月日 · 星期') +
+      infoRow('天气', p.wxOn ? '显示' : '隐藏') +
+      infoRow('电量', '百分比 + 充电闪电') +
+      infoRow('正在播放', p.autoDim ? '放歌时补一条（封面/曲名/艺术家/进度）' : '不显示') +
+      infoRow('歌词', '当前行 + 下一行 · 字号 ' + sz + 'px') +
+      segRow('歌词大小', 'lyricSize', [{ v: 24, t: '24' }, { v: 36, t: '36' }, { v: 48, t: '48' }, { v: 60, t: '60' }, { v: 72, t: '72' }]) +
+      dimPreviewHtml();
+    return h;
+  }
+
+  /* 预览：按当前视口（innerWidth×innerHeight）缩样，画一个迷你待机页布局。
+   * 时钟字号按视口比例缩（220px 基准 → 视口高度比例），歌词字号用设置值缩样。 */
+  function dimPreviewHtml() {
+    var w = window.innerWidth || 1024;
+    var h = window.innerHeight || 768;
+    var p = prefs();
+    var sz = num(p.lyricSize, 36);
+    /* 时钟基准 220px 在 768 高视口上；按视口高度比例缩到预览里 */
+    var clockScale = Math.round(220 * (h / 768) / 4);
+    var lyricScale = Math.round(sz * (h / 768) / 4);
+    var d = new Date();
+    var time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var date = (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + WD[d.getDay()];
+    var html = '<div class="set-sec">预览 · ' + w + '×' + h + '</div>' +
+      '<div class="dim-preview" style="width:' + Math.round(w / 6) + 'px;height:' + Math.round(h / 6) + 'px;background:#000">' +
+      '<div class="dim-preview-clock" style="font-size:' + clockScale + 'px;font-weight:700;color:#fff">' + esc(time) + '</div>' +
+      '<div class="dim-preview-date" style="font-size:' + Math.round(clockScale / 4) + 'px;color:rgba(255,255,255,.42)">' + esc(date) + '</div>' +
+      '<div class="dim-preview-lyric" style="font-size:' + lyricScale + 'px;color:rgba(255,255,255,.92)">' + esc('当前行示例') + '</div>' +
+      '</div>';
+    return html;
+  }
+
   /** 二级菜单：每个标签页自己的内容（segRow / 外部模块一节都照旧） */
   function settingsSectionHtml(tab) {
     var p = prefs();
@@ -4512,7 +4564,8 @@ function bindDim() {
         segRow('唤醒亮度', 'bright', [{ v: 40, t: '40%' }, { v: 70, t: '70%' }, { v: 100, t: '100%' }]) +
         segRow('夜间调暗', 'night', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('防烧屏位移', 'burn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]);
+        segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        dimContentHtml();
     }
     if (tab === 'music') {
       return '<div class="set-sec">负一屏音乐</div>' +
