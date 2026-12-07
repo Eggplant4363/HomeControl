@@ -103,7 +103,9 @@ body::before { content: none; }
         / 16 卡片与行（卡片、设置行、封面、半高卡）/ 20 大弹层 / 999 胶囊
    图标：16 行内文字旁 / 18 按钮内 / 22 大按钮（48~64 的圆钮）/ 卡片内按 --fsz 比例
    字号：12 注脚 / 13 辅助 / 14 行 / 15 主行与名称 / 16 段落 / 20 页标题 / 22 大标题 / 34 读数
-   图片圆角跟所在容器的圆角同值，不单独给一个数。 */
+   图片圆角跟所在容器的圆角同值，不单独给一个数。
+   设置页节奏：选项行（set-row/p-row/cfg-row）高 54、行距 8；节标题 16/8；
+   说明文字（sheet-desc/cfg-desc/upd-note）底距 12；按钮块（cfg-actions）20/8。 */
 /* ---------------- 顶栏 ---------------- */
 .topbar { display: flex; align-items: center; flex: 0 0 auto; height: 60px; }
 
@@ -451,7 +453,7 @@ body::before { content: none; }
 }
 
 /* 设置页「当前亮度」滑块：和上面的行留一点间距，滑块本身占满宽度 */
-.bri-slider { padding: 0 16px 6px; margin: -2px 0 10px; }
+.bri-slider { padding: 0 16px 4px; margin: 0 0 8px; }
 .bri-slider .slider { height: 34px; }
 
 .opts { display: flex; flex: 1; }
@@ -510,7 +512,7 @@ body::before { content: none; }
   background: rgba(var(--surf),.05); color: var(--text-2); font-size: 15px; outline: none;
 }
 .cfg-in:focus { border-color: rgba(var(--accent-rgb),.65); background: rgba(var(--accent-rgb),.08); }
-.cfg-actions { display: flex; margin-top: 20px; contain: layout style paint; }
+.cfg-actions { display: flex; margin: 20px 0 8px; contain: layout style paint; }
 .cfg-actions .btn { margin-right: 12px; contain: layout style paint; }
 .btn {
   height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid rgba(var(--surf),.12);
@@ -579,11 +581,11 @@ body::before { content: none; }
 .dim-bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: rgba(255,255,255,.72); }
 .dim-times { margin-top: 8px; display: flex; justify-content: space-between; font-size: 14px; color: rgba(255,255,255,.38); font-variant-numeric: tabular-nums; }
 /* 设置页里的息屏预览：迷你待机页布局，按当前视口缩样，纯黑底 + 居中 */
-.dim-preview { margin: 10px 0 18px; background: #000; border-radius: 10px; overflow: hidden;
+.dim-preview { margin: 8px 0; background: #000; border-radius: 12px; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .dim-preview-clock { line-height: 1.02; font-variant-numeric: tabular-nums; }
-.dim-preview-date { margin-top: 6px; }
-.dim-preview-lyric { margin-top: 10px; }
+.dim-preview-date { margin-top: 4px; }
+.dim-preview-lyric { margin-top: 8px; }
 .empty { flex-direction: column; text-align: center; }
 .empty .empty-main { font-size: 15px; color: rgba(var(--surf),.55); }
 .empty .empty-sub { display: block; margin-top: 10px; font-size: 13px; color: rgba(var(--surf),.35); }
@@ -889,11 +891,11 @@ body::before { content: none; }
 .view.panes .set-side::-webkit-scrollbar, .view.panes .set-main::-webkit-scrollbar { display: none; }
 .set-v-text { padding: 0; background: transparent; color: var(--text-4); font-size: 14px; }
 /* 连接页的输入行也走卡片风格，和上面那些设置行对齐 */
-#view .set-main .cfg-row { min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 14px; background: rgba(var(--surf),.05); box-shadow: inset 0 0 0 1px rgba(var(--surf),.045); contain: layout style; }
-#view .set-main .cfg-k { flex: 0 0 auto; min-width: 72px; margin-right: 14px; font-size: 15px; color: var(--text-2); white-space: nowrap; }
-#view .set-main .cfg-in { flex: 1 1 auto; height: 40px; padding: 0 4px; border: 0; border-radius: 10px; background: transparent; font-size: 15px; }
+#view .set-main .cfg-row { min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 16px; background: rgba(var(--surf),.05); box-shadow: inset 0 0 0 1px rgba(var(--surf),.045); contain: layout style; }
+#view .set-main .cfg-k { flex: 0 0 auto; min-width: 72px; margin-right: 16px; font-size: 15px; color: var(--text-2); white-space: nowrap; }
+#view .set-main .cfg-in { flex: 1 1 auto; height: 40px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; font-size: 15px; }
 #view .set-main .cfg-in:focus { background: rgba(var(--accent-rgb),.08); }
-#view .set-main .sheet-desc { margin: 0 2px 12px; }
+#view .set-main .sheet-desc, #view .set-main .cfg-desc, #view .set-main .upd-note { margin: 0 2px 12px; }
 
 @media (max-width: 760px) {
   .set-shell { display: block; }
