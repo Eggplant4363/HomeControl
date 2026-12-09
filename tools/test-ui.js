@@ -1452,8 +1452,8 @@ function setBriPrefs(o) { windowStub.localStorage.setItem('hc.prefs', JSON.strin
 /* 默认值：两条规则都关着，不干扰原有行为 */
 eq(api.PREDEF.autoBriNight, false, '默认：夜间自动调暗关');
 eq(api.PREDEF.autoBriAway, false, '默认：离家自动调暗关');
-eq(api.prefs().nightBriStart, 22, '默认夜间开始 22 点');
-eq(api.prefs().nightBriEnd, 7, '默认夜间结束 7 点');
+eq(api.prefs().nightBriStart, 1320, '默认夜间开始 22:00（1320 分）');
+eq(api.prefs().nightBriEnd, 420, '默认夜间结束 07:00（420 分）');
 eq(api.prefs().nightBri, 20, '默认夜间亮度 20%');
 eq(api.prefs().awayBri, 10, '默认离家亮度 10%');
 
@@ -1467,38 +1467,62 @@ ok(abScreenHtml.indexOf('data-key="nightBri"') >= 0, '有夜间亮度');
 ok(abScreenHtml.indexOf('data-key="autoBriAway"') >= 0, '有离家自动调暗开关');
 ok(abScreenHtml.indexOf('data-key="awayBri"') >= 0, '有离家亮度');
 
-/* 0.7.92 滑瓣优化：时间和亮度不再给固定档位，改原生滑瓣拖动 */
-ok(abScreenHtml.indexOf('data-act="pref-range"') >= 0, '时间/亮度行是原生滑瓣（pref-range）');
-ok(abScreenHtml.indexOf('type="range" min="0" max="23"') >= 0, '时间滑瓣覆盖 0–23 点（0 点可设）');
-ok(abScreenHtml.indexOf('type="range" min="5" max="100"') >= 0, '亮度滑瓣覆盖 5–100%');
+/* 0.7.92 滑瓣 + 0.7.93 滚轮：亮度是原生滑瓣（5–50%），时间是苹果时钟那种时/分滚轮 */
+ok(abScreenHtml.indexOf('data-act="pref-range"') >= 0, '亮度行是原生滑瓣（pref-range）');
+ok(abScreenHtml.indexOf('type="range" min="5" max="50"') >= 0, '亮度滑瓣 5–50%（调暗用，不给拉到最亮）');
+ok(abScreenHtml.indexOf('data-act="wheel"') >= 0, '时间行是滚轮（wheel）');
+ok(abScreenHtml.indexOf('data-part="h" data-range="24"') >= 0, '时滚轮 0–23');
+ok(abScreenHtml.indexOf('data-part="m" data-range="60"') >= 0, '分滚轮 0–59');
+ok(abScreenHtml.indexOf('type="range" min="0" max="23"') < 0, '时间不再是 0–23 滑瓣');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBriStart"') < 0, '夜间开始不再是分段按钮');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBri"') < 0, '夜间亮度不再是分段按钮');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="awayBri"') < 0, '离家亮度不再是分段按钮');
 
-/* rangeRow 渲染：默认值、0 点显示、百分比显示 */
-const abRrTime = api.rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time');
-ok(abRrTime.indexOf('value="22"') >= 0 && abRrTime.indexOf('>22:00<') >= 0, 'rangeRow 时间行：默认 22 点显示 22:00');
+/* wheelRowHtml(key, label) 渲染：默认 22:00、0 点 00:00、HH:MM 标签 */
+const abRrWheel = api.wheelRowHtml('nightBriStart', '夜间开始');
+ok(abRrWheel.indexOf('>22:00<') >= 0, '滚轮行：默认 1320 分显示 22:00');
+ok(abRrWheel.indexOf('data-part="h"') >= 0 && abRrWheel.indexOf('data-part="m"') >= 0, '时/分两列');
+ok(abRrWheel.indexOf('data-pos="22"') >= 0, '时滚轮初始停在 22');
 setBriPrefs({ nightBriStart: 0 });
-const abRrZero = api.rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time');
-ok(abRrZero.indexOf('value="0"') >= 0 && abRrZero.indexOf('>00:00<') >= 0, '0 点显示 00:00');
-const abRrPct = api.rangeRow('夜间亮度', 'nightBri', 5, 100, 'pct');
+ok(api.wheelRowHtml('nightBriStart', '夜间开始').indexOf('>00:00<') >= 0, '0 点显示 00:00');
+const abRrPct = api.rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct');
 ok(abRrPct.indexOf('value="20"') >= 0 && abRrPct.indexOf('>20%<') >= 0, 'rangeRow 亮度行：默认 20 显示 20%');
 
-/* 接线：拖动事件、重画同步、设置页改用滑瓣行 */
+/* 取模与兼容函数 */
+eq(api.wmod(24, 24), 0, 'wmod：24 mod 24 = 0');
+eq(api.wmod(-1, 24), 23, 'wmod：-1 mod 24 = 23（负数回绕）');
+eq(api.wmod(60, 60), 0, 'wmod：60 mod 60 = 0');
+
+/* 接线：滑瓣拖动、滚轮触摸委托、重画同步、设置页用滚轮行 */
 const abJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
 ok(abJs2.indexOf("if (act === 'pref-range')") >= 0, 'onBriInput 接滑瓣拖动（input/change 都收）');
-ok(abJs2.indexOf('repaintRangeRow') >= 0 && abJs2.indexOf('!(key in SEG_OPTS)') >= 0, 'repaintSegRow 把滑瓣行路由给 repaintRangeRow');
-ok(abJs2.indexOf("rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time')") >= 0, '设置页夜间开始用滑瓣行');
-ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 100, 'pct')") >= 0, '设置页离家亮度用滑瓣行');
+ok(abJs2.indexOf("['touchstart', 'touchmove', 'touchend', 'touchcancel']") >= 0 && abJs2.indexOf('onWheelTouch') >= 0, '滚轮触摸事件委托挂在弹层上');
+ok(abJs2.indexOf('ev.preventDefault()') >= 0, '滚轮拖动时 preventDefault（设置页不跟着滚）');
+ok(abJs2.indexOf('wheelCommit') >= 0, '滚轮停稳写偏好（wheelCommit）');
+ok(abJs2.indexOf('repaintRangeRow') >= 0 && abJs2.indexOf('!(key in SEG_OPTS)') >= 0, 'repaintSegRow 把滑瓣/滚轮行路由给 repaintRangeRow');
+ok(abJs2.indexOf("wheelRowHtml('nightBriStart', '夜间开始')") >= 0, '设置页夜间开始用滚轮行');
+ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 50, 'pct')") >= 0, '设置页离家亮度滑瓣 5–50%');
 
-/* 夜间时段判定（用当前小时构造时段，跨不跨午夜都覆盖） */
+/* 夜间时段判定（0.7.93 起按分钟比；用当前时刻构造时段，跨不跨午夜都覆盖） */
 const abNowH = new Date().getHours();
-setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24 });
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH * 60, nightBriEnd: ((abNowH + 1) % 24) * 60 });
 eq(api.autoBriNightOn(), true, '夜间：时段含当前小时 → 命中');
-setBriPrefs({ autoBriNight: true, nightBriStart: (abNowH + 2) % 24, nightBriEnd: (abNowH + 3) % 24 });
+setBriPrefs({ autoBriNight: true, nightBriStart: ((abNowH + 2) % 24) * 60, nightBriEnd: ((abNowH + 3) % 24) * 60 });
 eq(api.autoBriNightOn(), false, '夜间：时段不含当前小时 → 不命中');
-setBriPrefs({ autoBriNight: false, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24 });
+setBriPrefs({ autoBriNight: false, nightBriStart: abNowH * 60, nightBriEnd: ((abNowH + 1) % 24) * 60 });
 eq(api.autoBriNightOn(), false, '夜间：开关关着 → 时段命中也不动');
+
+/* 分钟级粒度：时段精确到分（±5 分钟包住当前时刻才命中） */
+const abCurMin = new Date().getHours() * 60 + new Date().getMinutes();
+setBriPrefs({ autoBriNight: true, nightBriStart: (abCurMin - 5 + 1440) % 1440, nightBriEnd: (abCurMin + 5) % 1440 });
+eq(api.autoBriNightOn(), true, '分钟级：当前时刻前后 5 分钟的时段命中');
+setBriPrefs({ autoBriNight: true, nightBriStart: (abCurMin + 10) % 1440, nightBriEnd: (abCurMin + 20) % 1440 });
+eq(api.autoBriNightOn(), false, '分钟级：10–20 分钟后的时段不命中');
+
+/* 时间值 = 当天分钟数（0–1439），超界回绕；0–23 分就是 00:00–00:23（不拿它猜旧小时格式） */
+eq(api.briTimeMin(0), 0, '0 分 = 00:00');
+eq(api.briTimeMin(1320), 1320, '1320 分 = 22:00');
+eq(api.briTimeMin(1500), 60, '1500 分回绕成 60（01:00）');
 
 /* 离家判定：和离家熄屏一样的保守规则 */
 setBriPrefs({ autoBriAway: true, awayBri: 10 });
@@ -1521,14 +1545,14 @@ windowStub.AndroidBridge = {
   setBrightness: function (v) { abCalls.push(v); },
   brightnessPct: function () { return -1; }
 };
-setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24, nightBri: 20, autoBriAway: true, awayBri: 10 });
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH * 60, nightBriEnd: ((abNowH + 1) % 24) * 60, nightBri: 20, autoBriAway: true, awayBri: 10 });
 api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' } });
 eq(api.autoBriWant(), 'away:10', '两条规则同时命中：按离家算');
 
 /* 泵：规则命中 → 调到指定亮度；规则没变 → 不动（手动改的不被抢回） */
 abCalls = [];
 api.setStates({});
-setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24, nightBri: 20, autoBriAway: false });
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH * 60, nightBriEnd: ((abNowH + 1) % 24) * 60, nightBri: 20, autoBriAway: false });
 api.autoBriPump(true);
 eq(abCalls.length, 1, '泵：规则命中 → 调一次背光');
 eq(abCalls[0], 0.2, '泵：夜间 20% → 0.2');

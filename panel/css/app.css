@@ -487,6 +487,21 @@ body::before { content: none; }
 .bri-slider { padding: 0 16px 4px; margin: 0 0 8px; }
 .bri-slider .slider { height: 34px; }
 
+/* 自动亮度的时间滚轮（苹果时钟闹钟那种：时/分两列无限滚动，手指拖着走，松手吸到最近一格）。
+   touch-action:none 让在滚轮上拖不带动设置页滚动；行绝对定位，JS 只改 top/文字/高亮。 */
+.wheel-row { display: flex; align-items: center; justify-content: center; padding: 4px 16px 14px; }
+.wheel {
+  position: relative; overflow: hidden; width: 96px; height: 220px;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.wheel-i {
+  position: absolute; left: 0; right: 0; height: 44px; line-height: 44px;
+  text-align: center; font-size: 26px; font-weight: 600; color: var(--text-2);
+  opacity: .32; font-variant-numeric: tabular-nums;
+}
+.wheel-i.on { opacity: 1; color: rgb(var(--accent)); }
+.wheel-col { width: 26px; text-align: center; font-size: 30px; font-weight: 700; color: var(--text-4); }
+
 .opts { display: flex; flex: 1; }
 .opt {
   height: 44px; padding: 0 18px; margin-right: 8px; border-radius: 10px;

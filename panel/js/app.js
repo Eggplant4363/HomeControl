@@ -1046,7 +1046,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 22, nightBriEnd: 7, nightBri: 20, autoBriAway: false, awayBri: 10 };
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10 };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -4384,12 +4384,18 @@ function bindDim() {
   }
 
   /* ---------------- 自动亮度（夜间时段 + 离家） ---------------- */
-  /* 夜间判定：时段支持跨午夜（如 22:00–07:00），区间算法和夜间调暗的 isNight() 一致。 */
+  /* 时间值一律是「当天分钟数」（0–1439），超界回绕。0.7.91 存过「小时」——不折算：
+     0–23 分（00:00–00:23，恰是 0 点附近）和旧小时值无法区分，折算反而出错；
+     真读错了滚轮上立刻看得见（00:22 之类），拖一下就改回来。 */
+  function briTimeMin(v) { return wmod(Math.round(num(v, 0)), 1440); }
+  /* 夜间判定：时段按分钟比（精确到分），支持跨午夜（如 22:00–07:00），区间算法和 isNight() 一致。 */
   function autoBriNightOn() {
     var p = prefs();
     if (!p.autoBriNight) return false;
-    var s = num(p.nightBriStart, 22), e = num(p.nightBriEnd, 7), h = new Date().getHours();
-    return s <= e ? (h >= s && h < e) : (h >= s || h < e);
+    var d = new Date();
+    var hm = d.getHours() * 60 + d.getMinutes();
+    var s = briTimeMin(p.nightBriStart), e = briTimeMin(p.nightBriEnd);
+    return s <= e ? (hm >= s && hm < e) : (hm >= s || hm < e);
   }
   /* 离家判定：和「离家熄屏」同样的保守规则——没有 person.* 或状态全 unknown 不动手；
      所有人都离家（且至少一个明确 not_home）才算离家。 */
@@ -4471,6 +4477,97 @@ function bindDim() {
     if (lab) lab.textContent = v + '%';
   }
 
+  /* ---------------- 时间滚轮（苹果时钟闹钟那种：时/分两列，无限滚动） ---------------- */
+  var WHEEL_ROWS = 5, WHEEL_ROW_H = 44;
+  function wmod(n, m) { return ((n % m) + m) % m; }
+
+  /** 一列滚轮：range 个值循环（23→0），value 是停在中间的整数。
+   *  行按初始整数位置摆好（pos=value），插进 DOM 就是对的，不用等 JS 再画一遍。 */
+  function wheelColHtml(key, part, range, value) {
+    var mid = (WHEEL_ROWS - 1) / 2, off = (WHEEL_ROWS * WHEEL_ROW_H - WHEEL_ROW_H) / 2, inner = '';
+    for (var i = 0; i < WHEEL_ROWS; i++) {
+      var y = (i - mid) * WHEEL_ROW_H + off;
+      inner += '<div class="wheel-i' + (i === mid ? ' on' : '') + '" style="top:' + y + 'px">' + pad(wmod(value + (i - mid), range)) + '</div>';
+    }
+    return '<div class="wheel" data-act="wheel" data-key="' + esc(key) + '" data-part="' + part +
+      '" data-range="' + range + '" data-pos="' + value + '">' + inner + '</div>';
+  }
+
+  /** 一个时间设置行：名字 + 当前值（HH:MM）+ 时/分两个滚轮 */
+  function wheelRowHtml(key, label) {
+    var total = briTimeMin(prefs()[key]);
+    return '<div class="set-row" data-row="' + esc(key) + '"><div class="set-k">' + esc(label) + '</div>' +
+      '<div class="set-v"><b id="' + esc(key) + 'Val">' + pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60) + '</b></div></div>' +
+      '<div class="wheel-row">' + wheelColHtml(key, 'h', 24, Math.floor(total / 60) % 24) +
+      '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, total % 60) + '</div>';
+  }
+
+  /* 把滚轮画到滚动位置 pos（浮点，单位是「行」）：只动可见的几行，值循环取模 */
+  function paintWheel(el, pos) {
+    var range = parseInt(el.getAttribute('data-range'), 10) || 1;
+    var mid = (WHEEL_ROWS - 1) / 2, off = (WHEEL_ROWS * WHEEL_ROW_H - WHEEL_ROW_H) / 2;
+    var base = Math.round(pos);
+    var rows = el.querySelectorAll('.wheel-i');
+    for (var i = 0; i < rows.length; i++) {
+      var idx = base + (i - mid);
+      rows[i].style.top = ((idx - pos) * WHEEL_ROW_H + off) + 'px';
+      rows[i].textContent = pad(wmod(idx, range));
+      rows[i].className = (i === mid) ? 'wheel-i on' : 'wheel-i';
+    }
+    el.setAttribute('data-pos', pos);
+  }
+
+  /* 拖动状态：单指场景一个就够；touchmove 里 preventDefault，别让设置页跟着滚 */
+  var wheelDrag = null;
+  function onWheelTouch(ev) {
+    if (ev.type === 'touchstart') {
+      var t0 = ev.touches ? ev.touches[0] : null;
+      var w = closest(ev.target, 'wheel', null);
+      if (!w || !t0) return;
+      if (w.__hcAnim) { cancelAnimationFrame(w.__hcAnim); w.__hcAnim = 0; }
+      wheelDrag = { el: w, startY: t0.clientY, startPos: parseFloat(w.getAttribute('data-pos')) || 0, moved: false };
+      return;
+    }
+    if (!wheelDrag) return;
+    if (ev.type === 'touchmove') {
+      var t = ev.touches ? ev.touches[0] : null;
+      if (!t) return;
+      var dy = wheelDrag.startY - t.clientY;
+      if (Math.abs(dy) > 3) wheelDrag.moved = true;
+      paintWheel(wheelDrag.el, wheelDrag.startPos + dy / WHEEL_ROW_H);
+      ev.preventDefault();
+      return;
+    }
+    /* touchend / touchcancel：吸附到最近一格，ease-out 滚完再写偏好 */
+    var el = wheelDrag.el, from = parseFloat(el.getAttribute('data-pos')) || 0, moved = wheelDrag.moved;
+    wheelDrag = null;
+    if (!moved) return;
+    var target = Math.round(from), t0 = Date.now();
+    var step = function () {
+      var k = Math.min(1, (Date.now() - t0) / 140);
+      paintWheel(el, from + (target - from) * (1 - (1 - k) * (1 - k)));
+      if (k < 1) { el.__hcAnim = requestAnimationFrame(step); return; }
+      el.__hcAnim = 0;
+      paintWheel(el, target);
+      wheelCommit(el, target);
+    };
+    step();
+  }
+
+  /* 滚轮停稳：把这一列的值读出来，和另一列拼成总分钟写进偏好（setPref 会立即重评自动亮度规则） */
+  function wheelCommit(el, target) {
+    var key = el.getAttribute('data-key'), part = el.getAttribute('data-part');
+    var val = wmod(target, parseInt(el.getAttribute('data-range'), 10) || 1);
+    var total = briTimeMin(prefs()[key]);
+    var h = Math.floor(total / 60) % 24, m = total % 60;
+    if (part === 'h') h = val; else m = val;
+    var nv = h * 60 + m;
+    if (nv === total) return;
+    setPref(key, nv);
+    var lab = document.getElementById(key + 'Val');
+    if (lab) lab.textContent = pad(Math.floor(nv / 60) % 24) + ':' + pad(nv % 60);
+  }
+
   /* mqtt.js 的亮度命令走这里（桥 + 偏好一套逻辑，别两边各写一份）。
      HA 拖亮度 = 想让屏幕照着这个值亮，所以顺手退出熄屏/待机：
      否则待机里的压暗（dimCfg().brightness，默认 0.35）下一拍就把亮度改回去，
@@ -4507,18 +4604,30 @@ function bindDim() {
     node.innerHTML = segRowInline(key);
   }
 
-  /* 滑瓣行同步：恢复默认设置等外部改动后，把滑瓣位置、数值、填充对齐 */
+  /* 滑瓣/滚轮行同步：恢复默认设置等外部改动后，把控件位置和数值对齐 */
   function repaintRangeRow(key) {
     var host = settingsHost();
     if (!host || !host.querySelector) return;
     var sl = host.querySelector('[data-act="pref-range"][data-key="' + key + '"]');
-    if (!sl) return;
-    var lo = num(sl.getAttribute('min'), 0), hi = num(sl.getAttribute('max'), 100);
-    var cur = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
-    sl.value = String(cur);
-    sl.style.setProperty('--pct', Math.round((cur - lo) / (hi - lo) * 100) + '%');
-    var lab = document.getElementById(key + 'Val');
-    if (lab) lab.textContent = rangeText(sl.getAttribute('data-kind'), cur);
+    if (sl) {
+      var lo = num(sl.getAttribute('min'), 0), hi = num(sl.getAttribute('max'), 100);
+      var cur = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
+      sl.value = String(cur);
+      sl.style.setProperty('--pct', Math.round((cur - lo) / (hi - lo) * 100) + '%');
+      var lab = document.getElementById(key + 'Val');
+      if (lab) lab.textContent = rangeText(sl.getAttribute('data-kind'), cur);
+      return;
+    }
+    /* 时间滚轮行：把两列滚回偏好值，HH:MM 标签跟着改 */
+    var total = briTimeMin(prefs()[key]);
+    var whs = host.querySelectorAll ? host.querySelectorAll('.wheel[data-key="' + key + '"]') : [];
+    for (var i = 0; i < whs.length; i++) {
+      var v = whs[i].getAttribute('data-part') === 'h' ? Math.floor(total / 60) % 24 : total % 60;
+      whs[i].setAttribute('data-pos', v);
+      paintWheel(whs[i], v);
+    }
+    var lab2 = document.getElementById(key + 'Val');
+    if (lab2) lab2.textContent = pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60);
   }
 
   function segRowInline(key) {
@@ -4684,13 +4793,13 @@ function bindDim() {
         segRow('唤醒亮度', 'bright', [{ v: 40, t: '40%' }, { v: 70, t: '70%' }, { v: 100, t: '100%' }]) +
         '<div class="set-sec">自动亮度</div>' +
         segRow('夜间自动调暗', 'autoBriNight', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time') +
-        rangeRow('夜间结束', 'nightBriEnd', 0, 23, 'time') +
-        rangeRow('夜间亮度', 'nightBri', 5, 100, 'pct') +
+        wheelRowHtml('nightBriStart', '夜间开始') +
+        wheelRowHtml('nightBriEnd', '夜间结束') +
+        rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        rangeRow('离家亮度', 'awayBri', 5, 100, 'pct') +
-        '<div class="cfg-desc">时间拖滑瓣选（0–23 点整点，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
-        '亮度也是拖的（5–100%）。到了时段自动把屏幕调到指定亮度；' +
+        rangeRow('离家亮度', 'awayBri', 5, 50, 'pct') +
+        '<div class="cfg-desc">时间是滚轮：上下滑时/分两列选（无限滚动，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
+        '亮度滑瓣 5–50%（调暗用，不给拉到最亮）。到了时段自动把屏幕调到指定亮度；' +
         '所有人都离家后自动调到离家亮度，任何一人回家就恢复「唤醒亮度」。' +
         '两条规则同时命中按离家算；手动拖过亮度条后，自动规则要等下一次切换才接管。' +
         '「离家熄屏」开着时，离家会直接熄屏，这条亮度规则轮不上。</div>' +
@@ -5798,6 +5907,11 @@ function bindDim() {
       el.sheet.addEventListener(ev, onBriInput);
       if (el.view) el.view.addEventListener(ev, onBriInput);
     });
+    /* 时间滚轮：事件委托挂在弹层上（设置页会整块重画，绑在滚轮上活不过下一次重画） */
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (ev) {
+      el.sheet.addEventListener(ev, onWheelTouch, false);
+      if (el.view) el.view.addEventListener(ev, onWheelTouch, false);
+    });
     if (el.view) el.view.addEventListener('pointerdown', function (e) {
       var t = closest(e.target, null, 'data-act');
       if (!t) return;
@@ -6066,6 +6180,8 @@ function boot() {
     /* 自动亮度（夜间时段 + 离家）：test-ui 验判定与泵的行为 */
     autoBriPump: autoBriPump, autoBriWant: autoBriWant, autoBriNightOn: autoBriNightOn, autoBriAwayOn: autoBriAwayOn,
     rangeRow: rangeRow, repaintRangeRow: repaintRangeRow,
+    /* 时间滚轮：test-ui 验渲染与取模；真机验拖动走 CDP 派发 touch 事件 */
+    wheelRowHtml: wheelRowHtml, paintWheel: paintWheel, wmod: wmod, briTimeMin: briTimeMin,
     /* 字号角色档：test-ui 用桩节点验 --fsz-n/-v/-s 一次算出的像素 */
     setColumns: setColumns,
     battGuard: battGuard, battSwitchLabel: battSwitchLabel, battSwitchSheetHtml: battSwitchSheetHtml, battSwitchNoise: battSwitchNoise,
