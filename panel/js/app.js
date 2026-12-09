@@ -4443,15 +4443,13 @@ function bindDim() {
   /* 滑瓣行的数值文案：time → 0–23 点（0 点显示 00:00）；pct → 百分比 */
   function rangeText(kind, v) { return kind === 'time' ? pad(v) + ':00' : v + '%'; }
 
-  /* 滑瓣设置行（自动亮度用）：上面名字 + 当前值，下面原生 range（和「当前亮度」同一套样式）。
-     拖动即时生效（onBriInput 接 input/change），数值跟着走。 */
+  /* 数值设置行（自动亮度用）：列表行只读——名字 + 当前值 + 小箭头；点行弹小窗调（渐进披露，
+     控件不摊在页面上占地方）。值显示按 min..max 夹住。 */
   function rangeRow(label, key, min, max, kind) {
     var cur = Math.max(min, Math.min(max, num(prefs()[key], min)));
-    var pct = Math.round((cur - min) / (max - min) * 100);
-    return '<div class="set-row" data-row="' + esc(key) + '"><div class="set-k">' + esc(label) + '</div>' +
-      '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(rangeText(kind, cur)) + '</b></div></div>' +
-      '<div class="bri-slider"><input class="slider" type="range" min="' + min + '" max="' + max + '" step="1" value="' + cur +
-      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="' + kind + '" style="--pct:' + pct + '%"></div>';
+    return '<div class="set-row" data-row="' + esc(key) + '" data-act="bri-pick" data-key="' + esc(key) + '">' +
+      '<div class="set-k">' + esc(label) + '</div>' +
+      '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(rangeText(kind, cur)) + '</b><span class="set-arrow">›</span></div></div>';
   }
 
   /* 滑块事件：input 拖着走、change 松手（两者都接，老 WebView 有时只给其中一个） */
@@ -4466,8 +4464,7 @@ function bindDim() {
       var rv = Math.max(lo, Math.min(hi, Math.round(num(t.value, lo))));
       setPref(key, rv);
       t.style.setProperty('--pct', Math.round((rv - lo) / (hi - lo) * 100) + '%');
-      var rlab = document.getElementById(key + 'Val');
-      if (rlab) rlab.textContent = rangeText(kind, rv);
+      setBriLabel(key, rangeText(kind, rv));
       return;
     }
     if (act !== 'bri-live') return;
@@ -4481,38 +4478,41 @@ function bindDim() {
   var WHEEL_ROWS = 5, WHEEL_ROW_H = 44;
   function wmod(n, m) { return ((n % m) + m) % m; }
 
-  /** 一列滚轮：range 个值循环（23→0），value 是停在中间的整数。
+  /** 一列滚轮：range 个值循环（23→0），value 是停在中间的整数。rows 是可见行数（小窗里 3 行就够）。
    *  行按初始整数位置摆好（pos=value），插进 DOM 就是对的，不用等 JS 再画一遍。 */
-  function wheelColHtml(key, part, range, value) {
-    var mid = (WHEEL_ROWS - 1) / 2, off = (WHEEL_ROWS * WHEEL_ROW_H - WHEEL_ROW_H) / 2, inner = '';
-    for (var i = 0; i < WHEEL_ROWS; i++) {
+  function wheelColHtml(key, part, range, value, rows) {
+    rows = rows || 3;
+    var mid = (rows - 1) / 2, off = (rows * WHEEL_ROW_H - WHEEL_ROW_H) / 2, inner = '';
+    for (var i = 0; i < rows; i++) {
       var y = (i - mid) * WHEEL_ROW_H + off;
       inner += '<div class="wheel-i' + (i === mid ? ' on' : '') + '" style="top:' + y + 'px">' + pad(wmod(value + (i - mid), range)) + '</div>';
     }
     return '<div class="wheel" data-act="wheel" data-key="' + esc(key) + '" data-part="' + part +
-      '" data-range="' + range + '" data-pos="' + value + '">' + inner + '</div>';
+      '" data-range="' + range + '" data-rows="' + rows + '" data-pos="' + value +
+      '" style="height:' + (rows * WHEEL_ROW_H) + 'px">' + inner + '</div>';
   }
 
-  /** 一个时间设置行：名字 + 当前值（HH:MM）+ 时/分两个滚轮 */
+  /** 一个时间设置行：列表行只读——名字 + 当前值（HH:MM）+ 小箭头；点行弹小窗（滚轮在小窗里） */
   function wheelRowHtml(key, label) {
     var total = briTimeMin(prefs()[key]);
-    return '<div class="set-row" data-row="' + esc(key) + '"><div class="set-k">' + esc(label) + '</div>' +
-      '<div class="set-v"><b id="' + esc(key) + 'Val">' + pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60) + '</b></div></div>' +
-      '<div class="wheel-row">' + wheelColHtml(key, 'h', 24, Math.floor(total / 60) % 24) +
-      '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, total % 60) + '</div>';
+    return '<div class="set-row" data-row="' + esc(key) + '" data-act="time-pick" data-key="' + esc(key) + '">' +
+      '<div class="set-k">' + esc(label) + '</div>' +
+      '<div class="set-v"><b id="' + esc(key) + 'Val">' + pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60) + '</b>' +
+      '<span class="set-arrow">›</span></div></div>';
   }
 
   /* 把滚轮画到滚动位置 pos（浮点，单位是「行」）：只动可见的几行，值循环取模 */
   function paintWheel(el, pos) {
     var range = parseInt(el.getAttribute('data-range'), 10) || 1;
-    var mid = (WHEEL_ROWS - 1) / 2, off = (WHEEL_ROWS * WHEEL_ROW_H - WHEEL_ROW_H) / 2;
+    var rows = parseInt(el.getAttribute('data-rows'), 10) || WHEEL_ROWS;
+    var mid = (rows - 1) / 2, off = (rows * WHEEL_ROW_H - WHEEL_ROW_H) / 2;
     var base = Math.round(pos);
-    var rows = el.querySelectorAll('.wheel-i');
-    for (var i = 0; i < rows.length; i++) {
+    var items = el.querySelectorAll('.wheel-i');
+    for (var i = 0; i < items.length; i++) {
       var idx = base + (i - mid);
-      rows[i].style.top = ((idx - pos) * WHEEL_ROW_H + off) + 'px';
-      rows[i].textContent = pad(wmod(idx, range));
-      rows[i].className = (i === mid) ? 'wheel-i on' : 'wheel-i';
+      items[i].style.top = ((idx - pos) * WHEEL_ROW_H + off) + 'px';
+      items[i].textContent = pad(wmod(idx, range));
+      items[i].className = (i === mid) ? 'wheel-i on' : 'wheel-i';
     }
     el.setAttribute('data-pos', pos);
   }
@@ -4564,8 +4564,78 @@ function bindDim() {
     var nv = h * 60 + m;
     if (nv === total) return;
     setPref(key, nv);
+    setBriLabel(key, pad(Math.floor(nv / 60) % 24) + ':' + pad(nv % 60));
+  }
+
+  /* 设置行的值 + 小窗里的值一起改（两个 id：行里 keyVal，小窗里 keyPickVal） */
+  function setBriLabel(key, txt) {
     var lab = document.getElementById(key + 'Val');
-    if (lab) lab.textContent = pad(Math.floor(nv / 60) % 24) + ':' + pad(nv % 60);
+    if (lab) lab.textContent = txt;
+    var plab = document.getElementById(key + 'PickVal');
+    if (plab) plab.textContent = txt;
+  }
+
+  /* ---------------- 数值小窗（picker 对话框） ---------------- */
+  /* 设计原则：渐进披露——列表行只报当前值，控件（滚轮/滑瓣）只在用户要改时弹出来；
+     小窗居中、不遮满屏；拖动即生效（改 = 应用），「完成」只负责关窗。 */
+  var PICK_LABEL = { nightBriStart: '夜间开始', nightBriEnd: '夜间结束', nightBri: '夜间亮度', awayBri: '离家亮度' };
+  var pickEls = null, pickKind = null, pickKey = null;
+
+  function pickEnsure() {
+    if (pickEls) return pickEls;
+    var mask = document.createElement('div');
+    mask.className = 'pick-mask';
+    var box = document.createElement('div');
+    box.className = 'pick-box';
+    document.body.appendChild(mask);
+    document.body.appendChild(box);
+    /* 小窗不在 el.sheet/el.view 里，委托要另挂一份：滚轮触摸 + 滑瓣 input（同一套处理器） */
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (ev) { box.addEventListener(ev, onWheelTouch, false); });
+    ['input', 'change'].forEach(function (ev) { box.addEventListener(ev, onBriInput, false); });
+    mask.addEventListener('click', function () { closePick(); });
+    box.addEventListener('click', function (ev) {
+      var t = closest(ev.target, null, 'data-act');
+      if (t && t.getAttribute('data-act') === 'pick-done') closePick();
+    });
+    pickEls = { mask: mask, box: box };
+    return pickEls;
+  }
+
+  /** 小窗内容：time → 时/分滚轮（3 可见行，小窗不高）；bri → 5–50% 滑瓣 */
+  function pickHtml(kind, key) {
+    var title = esc(PICK_LABEL[key] || key);
+    if (kind === 'time') {
+      var total = briTimeMin(prefs()[key]);
+      var h = Math.floor(total / 60) % 24, m = total % 60;
+      return '<div class="pick-title">' + title + '</div>' +
+        '<div class="pick-value" id="' + esc(key) + 'PickVal">' + pad(h) + ':' + pad(m) + '</div>' +
+        '<div class="wheel-row">' + wheelColHtml(key, 'h', 24, h, 3) +
+        '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, m, 3) + '</div>' +
+        '<button class="btn pick-done" data-act="pick-done">完成</button>';
+    }
+    var v = Math.max(5, Math.min(50, num(prefs()[key], 10)));
+    return '<div class="pick-title">' + title + '</div>' +
+      '<div class="pick-value" id="' + esc(key) + 'PickVal">' + v + '%</div>' +
+      '<div class="pick-bri"><input class="slider" type="range" min="5" max="50" step="1" value="' + v +
+      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="pct" style="--pct:' + Math.round((v - 5) / 45 * 100) + '%"></div>' +
+      '<button class="btn pick-done" data-act="pick-done">完成</button>';
+  }
+
+  function openPick(kind, key) {
+    var e = pickEnsure();
+    pickKind = kind; pickKey = key;
+    e.box.innerHTML = pickHtml(kind, key);
+    e.mask.className = 'pick-mask on';
+    e.box.className = 'pick-box on';
+    actLog('pick open ' + key);
+  }
+
+  function closePick() {
+    if (!pickEls) return;
+    pickEls.mask.className = 'pick-mask';
+    pickEls.box.className = 'pick-box';
+    pickKind = null; pickKey = null;
+    actLog('pick close');
   }
 
   /* mqtt.js 的亮度命令走这里（桥 + 偏好一套逻辑，别两边各写一份）。
@@ -4798,8 +4868,8 @@ function bindDim() {
         rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         rangeRow('离家亮度', 'awayBri', 5, 50, 'pct') +
-        '<div class="cfg-desc">时间是滚轮：上下滑时/分两列选（无限滚动，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
-        '亮度滑瓣 5–50%（调暗用，不给拉到最亮）。到了时段自动把屏幕调到指定亮度；' +
+        '<div class="cfg-desc">点一行会在小窗里调：时间是时/分两列滚轮（无限滚动，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
+        '亮度是 5–50% 滑瓣（调暗用，不给拉到最亮）。改了就立即生效。到了时段自动把屏幕调到指定亮度；' +
         '所有人都离家后自动调到离家亮度，任何一人回家就恢复「唤醒亮度」。' +
         '两条规则同时命中按离家算；手动拖过亮度条后，自动规则要等下一次切换才接管。' +
         '「离家熄屏」开着时，离家会直接熄屏，这条亮度规则轮不上。</div>' +
@@ -5183,6 +5253,10 @@ function bindDim() {
       if (act === 'edit-exit') { closeSheet(); setTimeout(exitEdit, 60); return; }
       if (act === 'edit-tab-on') { editTabOn(); return; }
       if (act === 'edit-tab-off') { editTabOff(); return; }
+      if (act === 'time-pick' || act === 'bri-pick') {
+        openPick(act === 'time-pick' ? 'time' : 'bri', actEl.getAttribute('data-key'));
+        return;
+      }
       if (act === 'pref') {
         var pkey = actEl.getAttribute('data-key');
         setPref(pkey, actEl.getAttribute('data-val'));
@@ -5920,7 +5994,9 @@ function bindDim() {
     });
 
     document.addEventListener('keydown', function (ev) {
-      if (ev.keyCode === 27) closeSheet();
+      if (ev.keyCode !== 27) return;
+      if (pickKind) { closePick(); return; }   /* 小窗开着先关小窗，别把底下的弹层一起收了 */
+      closeSheet();
     });
   }
 
@@ -6180,8 +6256,9 @@ function boot() {
     /* 自动亮度（夜间时段 + 离家）：test-ui 验判定与泵的行为 */
     autoBriPump: autoBriPump, autoBriWant: autoBriWant, autoBriNightOn: autoBriNightOn, autoBriAwayOn: autoBriAwayOn,
     rangeRow: rangeRow, repaintRangeRow: repaintRangeRow,
-    /* 时间滚轮：test-ui 验渲染与取模；真机验拖动走 CDP 派发 touch 事件 */
+    /* 时间滚轮 + 数值小窗：test-ui 验渲染与取模；真机验拖动走 CDP 派发 touch 事件 */
     wheelRowHtml: wheelRowHtml, paintWheel: paintWheel, wmod: wmod, briTimeMin: briTimeMin,
+    pickHtml: pickHtml, openPick: openPick, closePick: closePick, pickState: function () { return { kind: pickKind, key: pickKey }; },
     /* 字号角色档：test-ui 用桩节点验 --fsz-n/-v/-s 一次算出的像素 */
     setColumns: setColumns,
     battGuard: battGuard, battSwitchLabel: battSwitchLabel, battSwitchSheetHtml: battSwitchSheetHtml, battSwitchNoise: battSwitchNoise,

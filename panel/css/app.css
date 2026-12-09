@@ -487,6 +487,27 @@ body::before { content: none; }
 .bri-slider { padding: 0 16px 4px; margin: 0 0 8px; }
 .bri-slider .slider { height: 34px; }
 
+/* 带数值的设置行：点行弹小窗调值（控件不摊在页面上占地方），值后跟个小箭头提示可点 */
+.set-arrow { margin-left: 6px; color: var(--text-4); font-weight: 400; }
+
+/* 数值小窗（picker 对话框）：居中一张小卡，不遮满屏。
+   z-index 压在熄屏遮罩（90）之上、toast（900）之下。 */
+.pick-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 120; background: rgba(0,0,0,.5); display: none; }
+.pick-mask.on { display: block; }
+.pick-box {
+  position: fixed; left: 50%; top: 50%; z-index: 121; display: none;
+  -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
+  min-width: 300px; max-width: 88vw; padding: 14px 18px;
+  background: var(--bg-2); border-radius: 18px; border: 1px solid rgba(var(--surf),.08);
+  box-shadow: 0 14px 44px rgba(0,0,0,.42);
+}
+.pick-box.on { display: block; }
+.pick-title { text-align: center; font-size: 14px; color: var(--text-4); }
+.pick-value { text-align: center; font-size: 30px; font-weight: 700; color: var(--text-1); margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.pick-box .wheel-row { padding: 0; }
+.pick-bri { padding: 4px 2px 0; }
+.pick-done { display: block; width: 100%; margin-top: 12px; }
+
 /* 自动亮度的时间滚轮（苹果时钟闹钟那种：时/分两列无限滚动，手指拖着走，松手吸到最近一格）。
    touch-action:none 让在滚轮上拖不带动设置页滚动；行绝对定位，JS 只改 top/文字/高亮。 */
 .wheel-row { display: flex; align-items: center; justify-content: center; padding: 4px 16px 14px; }

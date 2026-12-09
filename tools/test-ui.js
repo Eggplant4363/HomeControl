@@ -1467,41 +1467,54 @@ ok(abScreenHtml.indexOf('data-key="nightBri"') >= 0, '有夜间亮度');
 ok(abScreenHtml.indexOf('data-key="autoBriAway"') >= 0, '有离家自动调暗开关');
 ok(abScreenHtml.indexOf('data-key="awayBri"') >= 0, '有离家亮度');
 
-/* 0.7.92 滑瓣 + 0.7.93 滚轮：亮度是原生滑瓣（5–50%），时间是苹果时钟那种时/分滚轮 */
-ok(abScreenHtml.indexOf('data-act="pref-range"') >= 0, '亮度行是原生滑瓣（pref-range）');
-ok(abScreenHtml.indexOf('type="range" min="5" max="50"') >= 0, '亮度滑瓣 5–50%（调暗用，不给拉到最亮）');
-ok(abScreenHtml.indexOf('data-act="wheel"') >= 0, '时间行是滚轮（wheel）');
-ok(abScreenHtml.indexOf('data-part="h" data-range="24"') >= 0, '时滚轮 0–23');
-ok(abScreenHtml.indexOf('data-part="m" data-range="60"') >= 0, '分滚轮 0–59');
-ok(abScreenHtml.indexOf('type="range" min="0" max="23"') < 0, '时间不再是 0–23 滑瓣');
+/* 0.7.94 小窗重设计：列表行只读（名字+值+箭头），点行弹小窗调（渐进披露，控件不占页面面积） */
+ok(abScreenHtml.indexOf('data-act="time-pick"') >= 0, '时间行可点（time-pick）');
+ok(abScreenHtml.indexOf('data-act="bri-pick"') >= 0, '亮度行可点（bri-pick）');
+ok(abScreenHtml.indexOf('data-act="pref-range"') < 0, '自动亮度滑瓣不再摊在设置页');
+ok(abScreenHtml.indexOf('data-act="wheel"') < 0, '滚轮不再摊在设置页');
+ok(abScreenHtml.indexOf('data-act="bri-live"') >= 0, '「当前亮度」滑条保持原位（它是主控制，不动）');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBriStart"') < 0, '夜间开始不再是分段按钮');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBri"') < 0, '夜间亮度不再是分段按钮');
 ok(abScreenHtml.indexOf('data-act="pref" data-key="awayBri"') < 0, '离家亮度不再是分段按钮');
 
-/* wheelRowHtml(key, label) 渲染：默认 22:00、0 点 00:00、HH:MM 标签 */
+/* 列表行渲染：只读值 + 小箭头 */
 const abRrWheel = api.wheelRowHtml('nightBriStart', '夜间开始');
-ok(abRrWheel.indexOf('>22:00<') >= 0, '滚轮行：默认 1320 分显示 22:00');
-ok(abRrWheel.indexOf('data-part="h"') >= 0 && abRrWheel.indexOf('data-part="m"') >= 0, '时/分两列');
-ok(abRrWheel.indexOf('data-pos="22"') >= 0, '时滚轮初始停在 22');
+ok(abRrWheel.indexOf('>22:00<') >= 0, '时间行：默认 1320 分显示 22:00');
+ok(abRrWheel.indexOf('set-arrow') >= 0, '时间行带小箭头');
 setBriPrefs({ nightBriStart: 0 });
 ok(api.wheelRowHtml('nightBriStart', '夜间开始').indexOf('>00:00<') >= 0, '0 点显示 00:00');
 const abRrPct = api.rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct');
-ok(abRrPct.indexOf('value="20"') >= 0 && abRrPct.indexOf('>20%<') >= 0, 'rangeRow 亮度行：默认 20 显示 20%');
+ok(abRrPct.indexOf('>20%<') >= 0 && abRrPct.indexOf('data-act="bri-pick"') >= 0, '亮度行只读值 20%');
+
+/* 小窗内容：time → 紧凑滚轮（3 可见行，小窗不高）；bri → 5–50% 滑瓣 */
+const abPickT = api.pickHtml('time', 'nightBriStart');
+ok(abPickT.indexOf('夜间开始') >= 0, '小窗标题');
+ok(abPickT.indexOf('data-rows="3"') >= 0, '滚轮 3 可见行（小窗不大）');
+ok(abPickT.indexOf('data-part="h" data-range="24"') >= 0 && abPickT.indexOf('data-part="m" data-range="60"') >= 0, '时/分两列');
+ok(abPickT.indexOf('>00:00<') >= 0, '小窗值 00:00');
+const abPickB = api.pickHtml('bri', 'nightBri');
+ok(abPickB.indexOf('type="range" min="5" max="50"') >= 0, '小窗亮度滑瓣 5–50%');
+ok(abPickB.indexOf('data-act="pref-range"') >= 0, '小窗滑瓣走 pref-range 事件');
+ok(abPickB.indexOf('>20%<') >= 0, '小窗值 20%');
 
 /* 取模与兼容函数 */
 eq(api.wmod(24, 24), 0, 'wmod：24 mod 24 = 0');
 eq(api.wmod(-1, 24), 23, 'wmod：-1 mod 24 = 23（负数回绕）');
 eq(api.wmod(60, 60), 0, 'wmod：60 mod 60 = 0');
 
-/* 接线：滑瓣拖动、滚轮触摸委托、重画同步、设置页用滚轮行 */
+/* 接线：行点击开小窗、小窗事件委托、滚轮停稳写偏好 */
 const abJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+ok(abJs2.indexOf("act === 'time-pick'") >= 0, '点行开小窗（time-pick/bri-pick 分支）');
+ok(abJs2.indexOf('closePick') >= 0 && abJs2.indexOf('pick-mask') >= 0, '小窗可关（遮罩/完成/Esc）');
+ok(abJs2.indexOf("if (pickKind) { closePick(); return; }") >= 0, 'Esc 先关小窗再关弹层');
+ok(abJs2.indexOf('box.addEventListener(ev, onWheelTouch') >= 0, '滚轮触摸委托也覆盖小窗');
+ok(abJs2.indexOf('box.addEventListener(ev, onBriInput') >= 0, '滑瓣 input 委托也覆盖小窗');
 ok(abJs2.indexOf("if (act === 'pref-range')") >= 0, 'onBriInput 接滑瓣拖动（input/change 都收）');
-ok(abJs2.indexOf("['touchstart', 'touchmove', 'touchend', 'touchcancel']") >= 0 && abJs2.indexOf('onWheelTouch') >= 0, '滚轮触摸事件委托挂在弹层上');
-ok(abJs2.indexOf('ev.preventDefault()') >= 0, '滚轮拖动时 preventDefault（设置页不跟着滚）');
+ok(abJs2.indexOf('ev.preventDefault()') >= 0, '滚轮拖动时 preventDefault（页面不跟着滚）');
 ok(abJs2.indexOf('wheelCommit') >= 0, '滚轮停稳写偏好（wheelCommit）');
-ok(abJs2.indexOf('repaintRangeRow') >= 0 && abJs2.indexOf('!(key in SEG_OPTS)') >= 0, 'repaintSegRow 把滑瓣/滚轮行路由给 repaintRangeRow');
-ok(abJs2.indexOf("wheelRowHtml('nightBriStart', '夜间开始')") >= 0, '设置页夜间开始用滚轮行');
-ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 50, 'pct')") >= 0, '设置页离家亮度滑瓣 5–50%');
+ok(abJs2.indexOf('setBriLabel') >= 0, '行内值与小窗值一起同步（setBriLabel）');
+ok(abJs2.indexOf("wheelRowHtml('nightBriStart', '夜间开始')") >= 0, '设置页夜间开始用可点行');
+ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 50, 'pct')") >= 0, '设置页离家亮度可点行 5–50%');
 
 /* 夜间时段判定（0.7.93 起按分钟比；用当前时刻构造时段，跨不跨午夜都覆盖） */
 const abNowH = new Date().getHours();
