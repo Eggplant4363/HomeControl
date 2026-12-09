@@ -132,6 +132,7 @@ load('panel/js/weather.js');
 load('panel/js/update.js');
 load('panel/js/dimscreen.js');
 load('panel/js/mqtt.js');
+load('panel/js/notify.js');
 load('panel/js/app.js');
 load('panel/js/music.js');   /* 「我喜欢」的行为断言要用 MusicUI 的收藏接口 */
 
@@ -410,10 +411,10 @@ var setHtml = api.panelSheetHtml();
 eq(setHtml.indexOf('每行卡片') >= 0, true, '设置页有「每行卡片」');
 eq(setHtml.indexOf('data-act="pref"') >= 0, true, '设置页按钮带 pref 动作');
 
-/* ---------- 设置页重构：二级菜单（一级 8 个标签，内容按标签归位） ---------- */
+/* ---------- 设置页重构：二级菜单（一级 10 个标签，内容按标签归位） ---------- */
 console.log('设置页二级菜单');
 var tabRow = api.settingsTabsHtml();
-eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 9, '二级菜单有 9 个一级标签');
+eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 10, '二级菜单有 10 个一级标签');
 eq(tabRow.indexOf('data-val="ui"') >= 0, true, '标签里有「外观」');
 eq(tabRow.indexOf('class="set-nav-i on"') >= 0, true, '当前标签高亮（左栏）');
 eq(api.settingsTab(), 'ui', '默认标签是外观');
@@ -423,6 +424,7 @@ eq(api.settingsSectionHtml('ui').indexOf('电池保养') < 0, true, '外观：�
 eq(api.settingsSectionHtml('screen').indexOf('防烧屏位移') >= 0, true, '屏幕：防烧屏在这里');
 eq(api.settingsSectionHtml('screen').indexOf('每行卡片') < 0, true, '屏幕：外观项不在这一页');
 eq(api.settingsSectionHtml('batt').indexOf('电池保养') >= 0 && api.settingsSectionHtml('batt').indexOf('充电开关') >= 0, true, '电池：保养开关与阈值在这里');
+eq(api.settingsSectionHtml('notify').indexOf('事件通知') >= 0, true, '通知：事件通知节在这里');
 eq(api.settingsSectionHtml('music').indexOf('data-act="music-cfg"') >= 0, true, '音乐：音源设置入口在这里');
 eq(api.settingsSectionHtml('cards').indexOf('data-act="edit-open"') >= 0, true, '卡片：编辑入口在这里');
 eq(api.settingsSectionHtml('conn').indexOf('data-act="open-cfg"') >= 0, true, '连接：HA 地址入口在这里');
@@ -1423,6 +1425,119 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 
 
+/* 事件通知（panel/js/notify.js） */
+console.log('事件通知（notify.js）');
+const nf = windowStub.HCNotify;
+ok(!!nf, 'HCNotify 已加载');
+ok(!!(nf && nf.check && nf.sectionHtml && nf.centerHtml && nf.pickHtml && nf.add && nf.remove && nf.setCond && nf.setCfg && nf.unread && nf.markSeen && nf.clearLog && nf.paintBell), 'HCNotify 接口齐全');
+
+/* 宿主 + toast/日志捕获：换成桩，隔离 app.js 的真实宿主，不碰 S/DOM */
+const savedHost = windowStub.__PANEL_NOTIFY_HOST__;
+const savedToast = windowStub.__PANEL_TOAST__;
+const savedAct = windowStub.__PANEL_ACTLOG__;
+let lastToast = '', lastAct = '';
+windowStub.__PANEL_NOTIFY_HOST__ = {
+  candidates: function () { return [{ id: 'binary_sensor.door', name: '前门磁', type: 'binary_sensor' }]; },
+  nameOf: function (id) { return id === 'binary_sensor.door' ? '前门磁' : id; },
+  repaint: function () { },
+  wake: function () { },
+  isDim: function () { return false; }
+};
+windowStub.__PANEL_TOAST__ = function (t) { lastToast = t; };
+windowStub.__PANEL_ACTLOG__ = function (w) { lastAct = w; };
+
+/* 干净起步 */
+windowStub.localStorage.removeItem('hc.watch');
+windowStub.localStorage.removeItem('hc.notif');
+windowStub.localStorage.removeItem('hc.notifycfg');
+
+/* 条件判定 */
+eq(nf.evalCond({ cond: 'on' }, { state: 'off' }, { state: 'on' }), true, 'on：off→on 命中');
+eq(nf.evalCond({ cond: 'on' }, { state: 'on' }, { state: 'on' }), false, 'on：on→on 不命中');
+eq(nf.evalCond({ cond: 'off' }, { state: 'on' }, { state: 'off' }), true, 'off：on→off 命中');
+eq(nf.evalCond({ cond: 'change' }, { state: 'a' }, { state: 'b' }), true, 'change：a→b 命中');
+eq(nf.evalCond({ cond: 'change' }, { state: 'a' }, { state: 'a' }), false, 'change：a→a 不命中');
+eq(nf.evalCond({ cond: 'on' }, { state: 'off' }, { state: 'unavailable' }), false, 'unavailable 不通知');
+eq(nf.evalCond({ cond: 'change' }, null, { state: 'on' }), false, '没有前态时 change 不命中');
+
+/* 文案说人话 */
+eq(nf.describe({ cond: 'on' }, null, { state: 'on', attributes: { device_class: 'door' } }, '前门'), '前门 打开了', '门磁 on=打开了');
+eq(nf.describe({ cond: 'on' }, null, { state: 'on', attributes: { device_class: 'motion' } }, '客厅人体'), '客厅人体 检测到活动', '人体 on=检测到活动');
+eq(nf.describe({ cond: 'change' }, { state: 'home' }, { state: 'away' }, '手机'), '手机 状态变化：home → away', 'change 文案带前后值');
+
+/* 默认条件 + 时间 */
+eq(nf.defaultCond('binary_sensor.x'), 'on', 'binary_sensor 默认变为开');
+eq(nf.defaultCond('sensor.x'), 'change', 'sensor 默认状态变化');
+eq(nf.timeText(new Date(2026, 11, 9, 9, 5).getTime()), '09:05', 'timeText 补零');
+
+/* 关注清单增改删 + 去重 */
+nf.add('binary_sensor.door');
+eq(nf.readWatch().length, 1, '添加后关注清单 1 条');
+eq(nf.readWatch()[0].cond, 'on', '新加 binary_sensor 条件是 on');
+nf.add('binary_sensor.door');
+eq(nf.readWatch().length, 1, '重复添加被去重');
+nf.setCond('binary_sensor.door', 'on');
+
+/* 触发通知：toast + 记录 + 未读 */
+lastToast = '';
+nf.check('binary_sensor.door', { state: 'off' }, { state: 'on', attributes: { device_class: 'door' } });
+ok(lastToast.indexOf('前门磁 打开了') >= 0, '触发弹 toast');
+ok(lastAct.indexOf('notify') >= 0, '触发写 actLog');
+eq(nf.unread(), 1, '未读 1');
+eq(nf.readNotif().length, 1, '通知记录 1 条');
+
+/* 冷却：8 秒内同一实体再次命中不重复通知 */
+nf.check('binary_sensor.door', { state: 'on' }, { state: 'off', attributes: {} });
+nf.check('binary_sensor.door', { state: 'off' }, { state: 'on', attributes: { device_class: 'door' } });
+eq(nf.unread(), 1, '冷却期内不重复通知');
+
+/* 总开关关着不通知（用没触发过的实体，避开冷却干扰） */
+nf.add('sensor.cfgtest');
+nf.setCfg('on', false);
+lastToast = '';
+nf.check('sensor.cfgtest', { state: 'a' }, { state: 'b' });
+eq(lastToast, '', '总开关关着不通知');
+nf.setCfg('on', true);
+nf.remove('sensor.cfgtest');
+
+/* 已读 + 清空 */
+nf.markSeen();
+eq(nf.unread(), 0, 'markSeen 后未读 0');
+nf.clearLog();
+eq(nf.readNotif().length, 0, '清空后记录为空');
+
+/* 渲染不崩且含关键内容 */
+ok(nf.sectionHtml().indexOf('事件通知') >= 0, '设置节有「事件通知」');
+nf.setPick(true);
+ok(nf.pickHtml().indexOf('添加关注') >= 0, '下钻页有「添加关注」');
+nf.setPick(false);
+nf.check('binary_sensor.door', { state: 'off' }, { state: 'on', attributes: { device_class: 'door' } });
+ok(nf.centerHtml().indexOf('通知') >= 0, '通知中心有标题');
+nf.remove('binary_sensor.door');
+
+/* 还原宿主/toast，清掉本模块的存储 */
+windowStub.__PANEL_NOTIFY_HOST__ = savedHost;
+windowStub.__PANEL_TOAST__ = savedToast;
+windowStub.__PANEL_ACTLOG__ = savedAct;
+windowStub.localStorage.removeItem('hc.watch');
+windowStub.localStorage.removeItem('hc.notif');
+windowStub.localStorage.removeItem('hc.notifycfg');
+
+/* 接线与资源 */
+const nAppJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+const nIdx2 = fs.readFileSync(path.join(root, 'panel', 'index.html'), 'utf8');
+const nIcons2 = fs.readFileSync(path.join(root, 'panel', 'js', 'icons.js'), 'utf8');
+const nCss2 = fs.readFileSync(path.join(root, 'panel', 'css', 'app.css'), 'utf8');
+ok(nIdx2.indexOf('js/notify.js') >= 0, 'index.html 加载 notify.js');
+ok(nIdx2.indexOf('id="notifyBell"') >= 0, 'index.html 有顶栏铃铛');
+ok(nIdx2.indexOf('js/notify.js') < nIdx2.indexOf('js/app.js'), 'notify.js 在 app.js 之前加载');
+ok(nAppJs2.indexOf('window.HCNotify.check(id, prev, st)') >= 0, 'app.js onState 钩了 HCNotify.check');
+ok(nAppJs2.indexOf("id: 'notify'") >= 0, '设置页有通知标签');
+ok(nAppJs2.indexOf('__PANEL_NOTIFY_HOST__') >= 0, 'app.js 提供通知宿主桥');
+ok(nIcons2.indexOf('bell:') >= 0, 'icons.js 有铃铛图标');
+ok(nCss2.indexOf('.notify-bell') >= 0 && nCss2.indexOf('.notify-badge') >= 0, 'CSS 有铃铛与角标样式');
+ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('panel/js/notify.js') >= 0, 'lint-es5 覆盖 notify.js');
+
 console.log('');
 if (failed === 0) {
   console.log('ALL PASS (' + passed + ' checks)');
@@ -1431,3 +1546,7 @@ if (failed === 0) {
   console.log(failed + ' failed, ' + passed + ' passed');
   process.exit(1);
 }
+
+
+
+

@@ -26,6 +26,8 @@ window.ICONS = {
   motion: '<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.6 8.6a4.8 4.8 0 0 1 0 6.8M15.4 8.6a4.8 4.8 0 0 0 0 6.8"/>',
   /* 烟雾报警器：一个圆盘 + 上方两道烟 */
   smoke: '<circle cx="12" cy="13.4" r="6"/><path d="M12 11v2.4"/><path d="M9.4 6.2a3.4 3.4 0 0 1 5.2 0"/>',
+  /* 通知铃铛：经典钟形（罩 + 坠），顶栏事件通知用 */
+  bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9z"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   play: '<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>',
   home: '<path d="M3 11l9-7 9 7M6 10v11h12V10"/>',
   power: '<path d="M12 3v9M6.5 6.6a8 8 0 1 0 11 0"/>',

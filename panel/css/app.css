@@ -165,6 +165,37 @@ body::before { content: none; }
 .gear.ok { color: var(--acc-ink); background: var(--accent-soft); border-color: var(--accent-soft); }
 .gear.ok:active { background: var(--accent-soft); }
 
+/* ---------------- 事件通知（notify.js）：顶栏铃铛 + 通知中心 + 关注清单行 ---------------- */
+/* 顶栏铃铛：默认藏；有关注设备或未读通知才出现，有未读点亮 + 数字角标 */
+.notify-bell {
+  display: none; position: relative; align-items: center; justify-content: center;
+  width: 34px; height: 34px; margin-right: 8px; padding: 0;
+  border-radius: 12px; border: 1px solid rgba(var(--surf),.07);
+  background: rgba(var(--surf),.05); color: var(--text-3);
+  transition: background .14s, color .14s, transform .08s;
+}
+.notify-bell.show { display: flex; }
+.notify-bell svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.notify-bell:active { transform: scale(.96); background: rgba(var(--surf),.1); }
+.notify-bell.has { color: var(--warn); border-color: rgba(var(--warn-rgb),.4); }
+.notify-bell-fb { font-size: 16px; font-weight: 700; line-height: 1; }
+.notify-badge {
+  position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 8px; background: var(--err); color: #fff;
+  font-size: 10px; line-height: 16px; text-align: center; font-weight: 700;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+/* 通知中心列表（铃铛弹层里） */
+.notify-list { display: flex; flex-direction: column; margin: 4px 0 8px; }
+.notify-item { display: flex; align-items: baseline; padding: 10px 2px; border-bottom: 1px solid rgba(var(--surf),.06); }
+.notify-item:last-child { border-bottom: 0; }
+.notify-time { flex: 0 0 auto; font-size: 12px; color: var(--text-4); margin-right: 10px; font-variant-numeric: tabular-nums; }
+.notify-text { font-size: 14px; color: var(--text-2); line-height: 1.45; }
+.notify-item.unread .notify-text { color: var(--text-1); font-weight: 600; }
+/* 关注清单行：三档条件 + 移除按钮，挤不下时 .set-v 自己换行 */
+.notify-conds .seg { padding: 0 9px; }
+.notify-rm { margin-left: 6px; height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+
 /* ---------------- 场景 + 房间 ---------------- */
 .toolbar { display: flex; align-items: center; flex: 0 0 auto; height: 52px; margin-top: 8px; }
 
