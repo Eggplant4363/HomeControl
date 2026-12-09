@@ -1442,6 +1442,114 @@ eq(wx.parseForecast({ current_weather: { temperature: 3 } }).current_weather.tem
 ok(wx.parseForecast({ error: '超时' }) === null, '{error} 回包返回 null');
 ok(wx.parseForecast(null) === null && wx.parseForecast('坏 JSON') === null, 'null / 坏 JSON 返回 null');
 
+/* 自动亮度（夜间时段 + 离家）：0.7.91 */
+console.log('自动亮度（夜间 + 离家）');
+const savedBriPrefs = windowStub.localStorage.getItem('hc.prefs');
+const savedBridge = windowStub.AndroidBridge;
+const savedBriStates = api.statesRef();
+function setBriPrefs(o) { windowStub.localStorage.setItem('hc.prefs', JSON.stringify(o)); }
+
+/* 默认值：两条规则都关着，不干扰原有行为 */
+eq(api.PREDEF.autoBriNight, false, '默认：夜间自动调暗关');
+eq(api.PREDEF.autoBriAway, false, '默认：离家自动调暗关');
+eq(api.prefs().nightBriStart, 22, '默认夜间开始 22 点');
+eq(api.prefs().nightBriEnd, 7, '默认夜间结束 7 点');
+eq(api.prefs().nightBri, 20, '默认夜间亮度 20%');
+eq(api.prefs().awayBri, 10, '默认离家亮度 10%');
+
+/* 设置页：屏幕标签里有「自动亮度」一节和全部六个键 */
+const abScreenHtml = api.settingsSectionHtml('screen');
+ok(abScreenHtml.indexOf('自动亮度') >= 0, '设置页有「自动亮度」一节');
+ok(abScreenHtml.indexOf('data-key="autoBriNight"') >= 0, '有夜间自动调暗开关');
+ok(abScreenHtml.indexOf('data-key="nightBriStart"') >= 0, '有夜间开始时间');
+ok(abScreenHtml.indexOf('data-key="nightBriEnd"') >= 0, '有夜间结束时间');
+ok(abScreenHtml.indexOf('data-key="nightBri"') >= 0, '有夜间亮度');
+ok(abScreenHtml.indexOf('data-key="autoBriAway"') >= 0, '有离家自动调暗开关');
+ok(abScreenHtml.indexOf('data-key="awayBri"') >= 0, '有离家亮度');
+
+/* 夜间时段判定（用当前小时构造时段，跨不跨午夜都覆盖） */
+const abNowH = new Date().getHours();
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24 });
+eq(api.autoBriNightOn(), true, '夜间：时段含当前小时 → 命中');
+setBriPrefs({ autoBriNight: true, nightBriStart: (abNowH + 2) % 24, nightBriEnd: (abNowH + 3) % 24 });
+eq(api.autoBriNightOn(), false, '夜间：时段不含当前小时 → 不命中');
+setBriPrefs({ autoBriNight: false, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24 });
+eq(api.autoBriNightOn(), false, '夜间：开关关着 → 时段命中也不动');
+
+/* 离家判定：和离家熄屏一样的保守规则 */
+setBriPrefs({ autoBriAway: true, awayBri: 10 });
+api.setStates({});
+eq(api.autoBriAwayOn(), false, '离家：没有 person.* → 不动手');
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'home' } });
+eq(api.autoBriAwayOn(), false, '离家：有人在家 → 不命中');
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' }, 'person.b': { entity_id: 'person.b', state: 'home' } });
+eq(api.autoBriAwayOn(), false, '离家：还有一人在家 → 不命中');
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' }, 'person.b': { entity_id: 'person.b', state: 'not_home' } });
+eq(api.autoBriAwayOn(), true, '离家：全部 not_home → 命中');
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'unknown' } });
+eq(api.autoBriAwayOn(), false, '离家：全 unknown → 不动手');
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' }, 'person.b': { entity_id: 'person.b', state: 'unknown' } });
+eq(api.autoBriAwayOn(), true, '离家：有明确 not_home 且无人 home → 命中');
+
+/* 优先级 + 泵行为：桥桩记录 setBrightness 调用 */
+let abCalls = [];
+windowStub.AndroidBridge = {
+  setBrightness: function (v) { abCalls.push(v); },
+  brightnessPct: function () { return -1; }
+};
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24, nightBri: 20, autoBriAway: true, awayBri: 10 });
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' } });
+eq(api.autoBriWant(), 'away:10', '两条规则同时命中：按离家算');
+
+/* 泵：规则命中 → 调到指定亮度；规则没变 → 不动（手动改的不被抢回） */
+abCalls = [];
+api.setStates({});
+setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24, nightBri: 20, autoBriAway: false });
+api.autoBriPump(true);
+eq(abCalls.length, 1, '泵：规则命中 → 调一次背光');
+eq(abCalls[0], 0.2, '泵：夜间 20% → 0.2');
+abCalls = [];
+api.autoBriPump(false);
+eq(abCalls.length, 0, '泵：规则没变 → 不动亮度');
+
+/* 泵：规则结束 → 回「唤醒亮度」基线 */
+abCalls = [];
+setBriPrefs({ autoBriNight: false, nightBri: 20, bright: 70 });
+api.autoBriPump(false);
+eq(abCalls.length, 1, '泵：规则关闭 → 恢复基线一次');
+eq(abCalls[0], 0.7, '泵：恢复唤醒亮度 70% → 0.7');
+
+/* 泵：离家规则命中/关闭 */
+abCalls = [];
+setBriPrefs({ autoBriAway: true, awayBri: 5, bright: 70 });
+api.setStates({ 'person.a': { entity_id: 'person.a', state: 'not_home' } });
+api.autoBriPump(false);
+eq(abCalls.length, 1, '泵：离家命中 → 调一次背光');
+eq(abCalls[0], 0.05, '泵：离家 5% → 0.05');
+abCalls = [];
+setBriPrefs({ autoBriAway: false, awayBri: 5, bright: 70 });
+api.autoBriPump(false);
+eq(abCalls[0], 0.7, '泵：离家规则关闭 → 回 70%');
+
+/* 泵：亮度值越界收进 1..100 */
+abCalls = [];
+setBriPrefs({ autoBriAway: true, awayBri: 200, bright: 70 });
+api.autoBriPump(true);
+eq(abCalls[0], 1, '泵：离家亮度 >100 收进 100%');
+
+/* 接线：tick 每分钟泵一次、人员变化立即泵、设置改动立即泵 */
+const abJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+ok(abJs.indexOf('if (hm !== S.briMin) { S.briMin = hm; autoBriPump(false); }') >= 0, 'tick：分钟变化时泵自动亮度');
+ok(abJs.indexOf('/* 自动亮度同样跟着人员状态走 */') >= 0, 'renderWho：人员状态变化立即泵');
+ok(abJs.indexOf("key === 'awayBri') autoBriPump(true);") >= 0, 'setPref：自动亮度设置改动立即重算');
+ok(abJs.indexOf('S.briAutoReal = null;') >= 0, 'enterDim：熄屏期间暂停自动规则');
+
+/* 还原现场 */
+windowStub.AndroidBridge = savedBridge;
+api.setStates(savedBriStates);
+if (savedBriPrefs == null) windowStub.localStorage.removeItem('hc.prefs');
+else windowStub.localStorage.setItem('hc.prefs', savedBriPrefs);
+
 
 
 
