@@ -33,6 +33,20 @@
     if (typeof prevNet === 'function') prevNet(id, out);
   };
 
+  /* 复用升级模块的「国内代理」配置（update.json）：平板只连局域网时，
+   * open-meteo 出海要走 PC 上的 HTTP 代理。镜像通道是 GitHub 专用的，不适用。 */
+  function updProxyJson() {
+    var b = w.AndroidBridge;
+    try {
+      var raw = b && b.readText ? b.readText('/sdcard/HomeControl/update.json') : '';
+      var o = raw ? JSON.parse(raw) : null;
+      if (o && o.channel === 'proxy' && o.proxyHost && o.proxyPort > 0) {
+        return JSON.stringify({ host: o.proxyHost, port: o.proxyPort });
+      }
+    } catch (e) { }
+    return '';
+  }
+
   function httpGet(url, cb) {
     var b = w.AndroidBridge;
     var done = false;
@@ -48,7 +62,7 @@
       var id = 'wx' + (++seq);
       netCb[id] = function (err2, out2) { clear(); finish(err2, out2); };
       try {
-        b.updNet(id, url, '{}');
+        b.updNet(id, url, '{}', updProxyJson());
       } catch (e) {
         delete netCb[id];
         clear();
@@ -189,6 +203,26 @@
 
   function fresh() { return !!(cache && (Date.now() - cache.at) < TTL); }
 
+  /* 解析回包。三种形态：
+   * 1) 浏览器 fetch()：预报本身的 JSON 字符串
+   * 2) Java 桥回调：cbJs 用 JSONObject.quote 把 {"status":200,"body":"<预报JSON>"} 整个当字符串传进来
+   * 3) 直接对象（测试/桥升级后传对象）
+   * 统一出口：带 current_weather 的预报对象；解析不出 / {error} 返回 null。
+   * 以前漏了形态 2 的「信封是字符串」分支，open-meteo 数据永远进不了缓存。 */
+  function parseForecast(out) {
+    if (!out || typeof out === 'number') return null;
+    var r = out;
+    if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { return null; } }
+    if (!r || typeof r !== 'object') return null;
+    if (r.error) return null;
+    if (r.current_weather === undefined && r.body != null) {
+      var inner = r.body;
+      if (typeof inner === 'string') { try { inner = JSON.parse(inner); } catch (e) { return null; } }
+      if (inner && typeof inner === 'object' && !inner.error) r = inner;
+    }
+    return r;
+  }
+
   /* ---------------- 抓取 ---------------- */
   function refresh(cb) {
     if (pending) { if (cb) cb(false); return; }
@@ -206,9 +240,7 @@
     httpGet(urlFor(c), function (err, out) {
       pending = false;
       if (err || !out) { if (cb) cb(false); return; }
-      var r = null;
-      try { r = typeof out === 'string' ? JSON.parse(out) : out; } catch (e) { }
-      if (!r) { try { r = JSON.parse(String(out && out.body)); } catch (e2) { } }
+      var r = parseForecast(out);
       if (!r || !r.current_weather) { if (cb) cb(false); return; }
       var cw = r.current_weather, m = wmoText(cw.weathercode);
       /* 夜里晴天画月亮 */
@@ -275,6 +307,9 @@
       at: cache ? cache.at : 0,
       t: cache ? cache.t : null,
       text: cache ? cache.text : '',
+      icon: cache ? (cache.icon || 'cloud') : '',
+      hi: cache ? (cache.hi === undefined ? null : cache.hi) : null,
+      lo: cache ? (cache.lo === undefined ? null : cache.lo) : null,
       place: cache ? cache.place : '',
       src: cache ? cache.src : '',
       fresh: fresh()
@@ -313,6 +348,7 @@
     setData: setData,
     coords: coords,
     wmoText: wmoText,
+    parseForecast: parseForecast,
     KEY: KEY,
     TTL: TTL
   };

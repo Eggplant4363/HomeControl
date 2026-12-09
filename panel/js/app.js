@@ -3438,22 +3438,41 @@
     maybeNightlyReload();
   }
 
-  /* 天气：每推送都扫一遍状态表再写 innerHTML。读数没变就直接返回。 */
+  /* 顶栏天气：HA 有 weather.* 实体就用实体；没有就回落到 HCWeather 的数据
+ * （open-meteo / 新缓存）——以前只认实体，HA 没配天气集成时顶栏永远空白。
+ * 'ha' 来源的缓存意味着实体已消失，不画它的过期数据。读数没变就直接返回。 */
   var weatherSig = null;
   function renderWeather() {
     var w = null;
     for (var id in S.states) if (id.indexOf('weather.') === 0) { w = S.states[id]; break; }
-    if (!w) {
-      if (weatherSig !== '') { weatherSig = ''; el.weather.innerHTML = ''; }
+    var sig, use;
+    if (w) {
+      var attrs = w.attributes || {};
+      sig = 'ha|' + w.state + '|' + (attrs.temperature == null ? '' : Math.round(num(attrs.temperature, 0)));
+      if (sig === weatherSig) return;
+      weatherSig = sig;
+      var info = WEATHER[w.state] || [w.state, 'cloud'];
+      var temp = attrs.temperature != null ? '<span class="w-temp">' + Math.round(num(attrs.temperature, 0)) + '°C</span>' : '';
+      el.weather.innerHTML = svg(info[1]) + '<span>' + esc(info[0]) + '</span>' + temp;
       return;
     }
-    var attrs = w.attributes || {};
-    var sig = w.state + '|' + (attrs.temperature == null ? '' : Math.round(num(attrs.temperature, 0)));
+    var st = window.HCWeather ? window.HCWeather.status() : null;
+    use = !!(st && st.t != null && st.src !== 'ha' && (st.fresh || st.src === 'open-meteo'));
+    sig = use ? 'wx|' + st.src + '|' + st.t + '|' + st.text : 'none';
     if (sig === weatherSig) return;
     weatherSig = sig;
-    var info = WEATHER[w.state] || [w.state, 'cloud'];
-    var temp = attrs.temperature != null ? '<span class="w-temp">' + Math.round(num(attrs.temperature, 0)) + '°</span>' : '';
-    el.weather.innerHTML = svg(info[1]) + '<span>' + esc(info[0]) + '</span>' + temp;
+    el.weather.innerHTML = use
+      ? svg(st.icon || 'cloud') + '<span>' + esc(st.text || '') + '</span><span class="w-temp">' + Math.round(st.t) + '°C</span>'
+      : '';
+  }
+
+  /* 顶栏天气自己取数：待机页的 paint() 只在调暗时跑，亮屏时没人刷 HCWeather。
+   * onStates（首载/重连）后拉一次，之后每 5 分钟一次；缓存新鲜时 refresh 直接返回，不发请求。 */
+  var wxPumpTimer = 0;
+  function wxPump() {
+    if (!window.HCWeather || !window.HCWeather.refresh) return;
+    window.HCWeather.refresh(function (ok) { if (ok) renderWeather(); });
+    if (!wxPumpTimer) wxPumpTimer = setInterval(wxPump, 5 * 60 * 1000);
   }
 
   /* ---------------- 住户头像 + 在家/离家（HA 的 person.*） ---------------- */
@@ -3672,6 +3691,7 @@
     selfFollow(states);
     renderWeather();
     renderWho();
+    wxPump();
     if (S.real && !S.layoutReady) { applyAutoLayout(); return; }
     renderGrid(false);
     refreshSheet();

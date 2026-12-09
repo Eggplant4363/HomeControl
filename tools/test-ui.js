@@ -1421,6 +1421,26 @@ ok(wxSrc.indexOf('api.open-meteo.com') >= 0 && wxSrc.indexOf('current_weather=tr
 ok(wxSrc.indexOf("indexOf('weather.')") >= 0, '优先用 HA 的 weather 实体');
 ok(wxSrc.indexOf("indexOf('device_tracker.')") >= 0, '没有 weather 实体时用设备定位');
 ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('panel/js/weather.js') >= 0, 'lint-es5 覆盖 weather.js');
+/* 0.7.90 顶栏天气回落：HA 没 weather 实体时顶栏用 HCWeather 数据，不再永远空白 */
+const wxSt0 = wx.status();
+ok(wxSt0 && 'icon' in wxSt0 && 'hi' in wxSt0 && 'lo' in wxSt0, 'status() 带 icon/hi/lo');
+wx.setData({ t: 15, text: '晴', icon: 'sun', hi: 20, lo: 8 });
+const wxSt1 = wx.status();
+eq(wxSt1.icon, 'sun', 'status() 的 icon 来自 setData');
+eq(wxSt1.t, 15, 'status() 的 t 来自 setData');
+ok(appJs.indexOf('HCWeather.status') >= 0, '顶栏天气回落到 HCWeather 数据');
+ok(appJs.indexOf('wxPump') >= 0, '顶栏天气定时自取（wxPump，不再只靠待机页）');
+ok(appJs.indexOf("st.src !== 'ha'") >= 0, 'weather 实体消失后不画过期 ha 缓存');
+ok(wxSrc.indexOf('updProxyJson') >= 0 && wxSrc.indexOf('update.json') >= 0, '天气请求复用 update.json 的国内代理');
+ok(wxSrc.indexOf("b.updNet(id, url, '{}', updProxyJson())") >= 0, 'updNet 走 4 参代理通道');
+/* Java 桥回包是 cbJs quote 过的字符串信封 {"status":200,"body":"<预报JSON>"}，解析不出来 open-meteo 数据就进不了缓存（0.7.90 修的根因） */
+ok(typeof wx.parseForecast === 'function', 'HCWeather 导出 parseForecast');
+eq(wx.parseForecast('{"status":200,"body":"{\\"current_weather\\":{\\"temperature\\":12}}"}').current_weather.temperature, 12, 'Java 桥的字符串信封（cbJs quote）能解析');
+eq(wx.parseForecast({ status: 200, body: '{"current_weather":{"temperature":15}}' }).current_weather.temperature, 15, '对象信封也能解析');
+eq(wx.parseForecast('{"current_weather":{"temperature":9}}').current_weather.temperature, 9, '字符串回包能解析');
+eq(wx.parseForecast({ current_weather: { temperature: 3 } }).current_weather.temperature, 3, '直接对象透传');
+ok(wx.parseForecast({ error: '超时' }) === null, '{error} 回包返回 null');
+ok(wx.parseForecast(null) === null && wx.parseForecast('坏 JSON') === null, 'null / 坏 JSON 返回 null');
 
 
 
