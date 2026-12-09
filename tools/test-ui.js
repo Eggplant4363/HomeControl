@@ -530,9 +530,9 @@ eq(api.orderForDrop(['a'], 'a', 'a', true).join(','), 'a', '拖放：只有一�
 /* 跨房间：order 是全局的，只动被拖的那一项，别的房间的排列不受影响 */
 eq(api.orderForDrop(['r1a', 'r2a', 'r1b'], 'r1a', 'r1b', true).join(','), 'r2a,r1b,r1a', '拖放：跨房间条目位置保持');
 
-/* 每行 3~6 */
+/* 每行卡片：0.7.96 起是一行可点行（PICK_META 滑瓣 3–10），不再是一排分段按钮 */
 var colsOpts = (api.panelSheetHtml().match(/data-key="cols"/g) || []).length;
-eq(colsOpts, 8, '每行卡片可选 3~10');
+eq(colsOpts, 1, '每行卡片是一行可点行');
 
 /* 添加卡片：按设备分组（dev_id 相同的实体归一台设备；无设备的归「其它设备」） */
 (function () {
@@ -1190,7 +1190,7 @@ ok(mqttJava.indexOf('_brightness/config') >= 0 && mqttJava.indexOf('brightnessJs
 ok(mqttJava.indexOf('brightnessNumberJson()') >= 0 && mqttJava.indexOf('command_template') >= 0, '亮度走 HA number 滑块，命令带 brightness: 前缀');
 ok(mqttJs.indexOf('brightness: brightPct()') >= 0, 'state 载荷带 brightness（亮度实体取值来源）');
 ok(mqttJs.indexOf("m.indexOf('brightness:') === 0") >= 0 && mqttJs.indexOf('function setBright(') >= 0, 'HA 的亮度命令按前缀分派，不和音量纯数字撞车');
-ok(appJs.indexOf("rangeRow('当前亮度', 'bright', 5, 100, 'pct')") >= 0 && appJs.indexOf('function setBrightPct(') >= 0, '「当前亮度」是同款可点行（小窗调），MQTT 亮度通道保留');
+ok(appJs.indexOf("pickRowHtml('bright')") >= 0 && appJs.indexOf('function setBrightPct(') >= 0, '「唤醒亮度」是同款可点行（小窗调），MQTT 亮度通道保留');
 ok(mainCode.indexOf('public int brightnessPct()') >= 0 && mainCode.indexOf('lastBriPct') >= 0, 'Java 桥暴露 brightnessPct（真实窗口亮度，含熄屏兜底）');
 ok(mqttJs.indexOf('function parseCfgText(') >= 0 && mqttJs.indexOf('var o = parseCfgText(raw);') >= 0, '读 mqtt.json 先剥 UTF-8 BOM（带 BOM 时 JSON.parse 抛错，面板只连不报状态）');
 ok(appJs.indexOf('data-act="ha-pl"') >= 0 && appJs.indexOf('ha-pl-set:') >= 0, '设置页「音乐」里有 HA 播放歌单入口与选择处理');
@@ -1467,49 +1467,59 @@ ok(abScreenHtml.indexOf('data-key="nightBri"') >= 0, '有夜间亮度');
 ok(abScreenHtml.indexOf('data-key="autoBriAway"') >= 0, '有离家自动调暗开关');
 ok(abScreenHtml.indexOf('data-key="awayBri"') >= 0, '有离家亮度');
 
-/* 0.7.94 小窗重设计：列表行只读（名字+值+箭头），点行弹小窗调（渐进披露，控件不占页面面积） */
-ok(abScreenHtml.indexOf('data-act="time-pick"') >= 0, '时间行可点（time-pick）');
-ok(abScreenHtml.indexOf('data-act="bri-pick"') >= 0, '亮度行可点（bri-pick）');
-ok(abScreenHtml.indexOf('data-act="pref-range"') < 0, '自动亮度滑瓣不再摊在设置页');
+/* 0.7.96 数值项统一：所有数值/时间设置都是只读行（点行弹小窗），PICK_META 是唯一来源 */
+ok(abScreenHtml.indexOf('data-act="pick" data-key="nightBriStart"') >= 0, '时间行是可点行（pick）');
+ok(abScreenHtml.indexOf('data-act="pick" data-key="bright"') >= 0, '唤醒亮度是可点行');
+ok(abScreenHtml.indexOf('data-act="pick" data-key="awayOff"') >= 0, '熄屏延时是可点行');
+ok(abScreenHtml.indexOf('data-act="pref" data-key="awayOff"') < 0, '数值项不再是分段按钮');
+ok(abScreenHtml.indexOf('data-act="pref-range"') < 0, '滑瓣不再摊在设置页');
 ok(abScreenHtml.indexOf('data-act="wheel"') < 0, '滚轮不再摊在设置页');
-ok(abScreenHtml.indexOf('data-act="bri-pick" data-key="bright"') >= 0, '「当前亮度」也用同款设计语言（点行弹小窗）');
 ok(abScreenHtml.indexOf('data-act="bri-live"') < 0, '页面上不再有摊开的亮度滑条');
 ok(abScreenHtml.indexOf('点一行会在小窗里调') < 0, '自动亮度节不带小字注释（界面不言自明）');
-ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBriStart"') < 0, '夜间开始不再是分段按钮');
-ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBri"') < 0, '夜间亮度不再是分段按钮');
-ok(abScreenHtml.indexOf('data-act="pref" data-key="awayBri"') < 0, '离家亮度不再是分段按钮');
+const abUiHtml = api.settingsSectionHtml('ui');
+ok(abUiHtml.indexOf('data-act="pick" data-key="cols"') >= 0, '每行卡片是可点行');
+ok(abUiHtml.indexOf('data-act="pick" data-key="undo"') >= 0, '误触撤销是可点行');
+ok(abUiHtml.indexOf('data-act="pref" data-key="cols"') < 0, '每行卡片不再是分段按钮');
+ok(abUiHtml.indexOf('data-act="pref" data-key="size"') >= 0, '卡片大小是分类选择，保持分段按钮');
+const abBattHtml = api.settingsSectionHtml('batt');
+ok(abBattHtml.indexOf('data-act="pick" data-key="battLow"') >= 0 && abBattHtml.indexOf('data-act="pick" data-key="battHigh"') >= 0, '开始/停止充电是可点行');
+ok(api.settingsSectionHtml('screen').indexOf('data-act="pick" data-key="lyricSize"') >= 0, '歌词大小是可点行');
 
-/* 列表行渲染：只读值 + 小箭头 */
-const abRrWheel = api.wheelRowHtml('nightBriStart', '夜间开始');
+/* pickRowHtml 渲染：只读值 + 小箭头；时间项 HH:MM，数值项按 PICK_META 文案 */
+const abRrWheel = api.pickRowHtml('nightBriStart');
 ok(abRrWheel.indexOf('>22:00<') >= 0, '时间行：默认 1320 分显示 22:00');
-ok(abRrWheel.indexOf('set-arrow') >= 0, '时间行带小箭头');
+ok(abRrWheel.indexOf('set-arrow') >= 0, '数值行带小箭头');
 setBriPrefs({ nightBriStart: 0 });
-ok(api.wheelRowHtml('nightBriStart', '夜间开始').indexOf('>00:00<') >= 0, '0 点显示 00:00');
-const abRrPct = api.rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct');
-ok(abRrPct.indexOf('>20%<') >= 0 && abRrPct.indexOf('data-act="bri-pick"') >= 0, '亮度行只读值 20%');
-ok(api.rangeRow('当前亮度', 'bright', 5, 100, 'pct').indexOf('data-row="range-bright"') >= 0, '数值行 data-row 带 range- 前缀（别和同名分段行撞——repaintSegRow 会抓错行）');
+ok(api.pickRowHtml('nightBriStart').indexOf('>00:00<') >= 0, '0 点显示 00:00');
+ok(api.pickRowHtml('nightBri').indexOf('>20%<') >= 0, '夜间亮度行只读值 20%');
+ok(api.pickRowHtml('bright').indexOf('data-row="range-bright"') >= 0, '数值行 data-row 带 range- 前缀（别和同名分段行撞——repaintSegRow 会抓错行）');
+ok(api.pickRowHtml('cols').indexOf('>4 张<') >= 0, '每行卡片行值：默认 4 显示「4 张」');
+ok(api.pickRowHtml('awayOff').indexOf('>5 秒<') >= 0, '熄屏延时行值：默认 5000ms 显示「5 秒」');
 
-/* 小窗内容：time → 紧凑滚轮（3 可见行，小窗不高）；bri → 5–50% 滑瓣 */
-const abPickT = api.pickHtml('time', 'nightBriStart');
+/* 小窗内容：time → 紧凑滚轮（3 可见行）；数值 → 滑瓣（范围/步长/文案按 PICK_META） */
+const abPickT = api.pickHtml('nightBriStart');
 ok(abPickT.indexOf('夜间开始') >= 0, '小窗标题');
 ok(abPickT.indexOf('data-rows="3"') >= 0, '滚轮 3 可见行（小窗不大）');
 ok(abPickT.indexOf('data-part="h" data-range="24"') >= 0 && abPickT.indexOf('data-part="m" data-range="60"') >= 0, '时/分两列');
 ok(abPickT.indexOf('>00:00<') >= 0, '小窗值 00:00');
-const abPickB = api.pickHtml('bri', 'nightBri');
-ok(abPickB.indexOf('type="range" min="5" max="50"') >= 0, '小窗亮度滑瓣 5–50%');
+const abPickB = api.pickHtml('nightBri');
+ok(abPickB.indexOf('type="range" min="5" max="50"') >= 0, '夜间亮度小窗 5–50%');
 ok(abPickB.indexOf('data-act="pref-range"') >= 0, '小窗滑瓣走 pref-range 事件');
 ok(abPickB.indexOf('>20%<') >= 0, '小窗值 20%');
-const abPickBright = api.pickHtml('bri', 'bright');
-ok(abPickBright.indexOf('type="range" min="5" max="100"') >= 0, '「当前亮度」小窗 5–100%（主控制不给砍半）');
+const abPickBright = api.pickHtml('bright');
+ok(abPickBright.indexOf('type="range" min="5" max="100"') >= 0, '唤醒亮度小窗 5–100%（主控制不给砍半）');
+const abPickOff = api.pickHtml('awayOff');
+ok(abPickOff.indexOf('min="1000" max="30000" step="1000"') >= 0, '熄屏延时滑瓣 1–30 秒（步长 1000ms）');
+ok(abPickOff.indexOf('>5 秒<') >= 0, '熄屏延时小窗值 5 秒');
 
 /* 取模与兼容函数 */
 eq(api.wmod(24, 24), 0, 'wmod：24 mod 24 = 0');
 eq(api.wmod(-1, 24), 23, 'wmod：-1 mod 24 = 23（负数回绕）');
 eq(api.wmod(60, 60), 0, 'wmod：60 mod 60 = 0');
 
-/* 接线：行点击开小窗、小窗事件委托、滚轮停稳写偏好 */
+/* 接线：行点击开小窗、小窗事件委托、滑瓣副作用、滚轮停稳写偏好 */
 const abJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
-ok(abJs2.indexOf("act === 'time-pick'") >= 0, '点行开小窗（time-pick/bri-pick 分支）');
+ok(abJs2.indexOf("act === 'pick'") >= 0, '点行开小窗（pick 分支）');
 ok(abJs2.indexOf('closePick') >= 0 && abJs2.indexOf('pick-mask') >= 0, '小窗可关（遮罩/完成/Esc）');
 ok(abJs2.indexOf("if (pickKind) { closePick(); return; }") >= 0, 'Esc 先关小窗再关弹层');
 ok(abJs2.indexOf('box.addEventListener(ev, onWheelTouch') >= 0, '滚轮触摸委托也覆盖小窗');
@@ -1518,8 +1528,11 @@ ok(abJs2.indexOf("data-act') !== 'pref-range'") >= 0, 'onBriInput 接滑瓣拖�
 ok(abJs2.indexOf('ev.preventDefault()') >= 0, '滚轮拖动时 preventDefault（页面不跟着滚）');
 ok(abJs2.indexOf('wheelCommit') >= 0, '滚轮停稳写偏好（wheelCommit）');
 ok(abJs2.indexOf('setBriLabel') >= 0, '行内值与小窗值一起同步（setBriLabel）');
-ok(abJs2.indexOf("wheelRowHtml('nightBriStart', '夜间开始')") >= 0, '设置页夜间开始用可点行');
-ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 50, 'pct')") >= 0, '设置页离家亮度可点行 5–50%');
+ok(abJs2.indexOf("if (key === 'cols') gridClassOnly();") >= 0, '滑瓣拖动接网格联动（cols）');
+ok(abJs2.indexOf("if (key === 'awayOff') applyScreenPolicy();") >= 0, '滑瓣拖动接熄屏策略（awayOff）');
+ok(abJs2.indexOf("if (key.indexOf('batt') === 0) battGuard();") >= 0, '滑瓣拖动接电池守护（batt）');
+ok(abJs2.indexOf("pickRowHtml('nightBriStart')") >= 0, '设置页夜间开始用可点行');
+ok(abJs2.indexOf("pickRowHtml('awayBri')") >= 0, '设置页离家亮度用可点行');
 
 /* 夜间时段判定（0.7.93 起按分钟比；用当前时刻构造时段，跨不跨午夜都覆盖） */
 const abNowH = new Date().getHours();

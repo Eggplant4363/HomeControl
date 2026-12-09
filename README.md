@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.95` / `versionCode 132`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.96` / `versionCode 133`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 # 构建（路径由 tools\env.ps1 解析：SDK / build-tools / android.jar / JDK / adb，可用 HC_ANDROID_SDK 等环境变量覆盖）
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1                                  # debug 变体，含假 HA + 调试开关
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Variant release -OutName homecontrol-release.apk   # 正式包：不含 MockHaServer
-powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -VersionCode 132 -VersionName "0.7.95"   # 发新包：版本号 +1（默认值就是当前版本 132 / 0.7.95）
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -VersionCode 133 -VersionName "0.7.96"   # 发新包：版本号 +1（默认值就是当前版本 133 / 0.7.96）
 
 # 安装
 adb install -r .\dist\homecontrol.apk
@@ -440,6 +440,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 ③ 待机压暗中改亮度会立刻被压暗逻辑改回去，`window.__hcSetBrightness` 里先 `setBrightPct()` 再 `exitDim()`。
 实测（hc_tablet 模拟器）：HA `set_value 60` → logcat `setBrightness 0.6` → sensor / number 都 `60`；设置页拖到 62% → HA 变 `62`。
 ﻿- **设置页换成左侧分类栏 + 右侧卡片行**（0.7.61）：以前设置页是顶部一排小标签 + 一条条没有底色的行，平板上又挤又不像系统设置。现在照 iPadOS / 安卓设置的样子重做：左边一列分类（图标 + 名字，当前项高亮），右边是大标题 + 成组的圆角卡片行，每行「左边名字、右边一组分段按钮」，选项当前值用强调色实心块。连接页的 MQTT 输入行、关于页的设备信息（版本/连接/房间卡数/实体数/视口/内核）也统一成了同样的行样式。左右两栏各自滚动：右栏翻到哪，左栏分类和大标题都不动。返回用左上角那颗「‹ 返回」胶囊（和音乐页歌单返回同一套样式），不再有底部「完成」按钮，页面上也不再重复写「设置」两个字，各页里冗长的说明文字一并删掉（只留必要的状态行）。
+- **设置页数值项全面统一：PICK_META 一个来源，数值行全是「点行弹小窗」**（0.7.96）：用户反馈「设置里还有很多数字选项（每行卡片、唤醒亮度这些），都统一成这种设计」。盘点全部 segRow：开关/分类类（开/关、紧凑/标准/大、深色/明亮…点一下即选）保持分段按钮；**数值类全部转可点行**——每行卡片（3–10 张）、误触撤销（1–15 秒）、熄屏延时（1–30 秒，步长 1 秒）、歌词大小（16–96px）、唤醒亮度（5–100%）、夜间/离家亮度（5–50%）、开始/停止充电（15–90/95%，边界对齐硬保护轨）。`PICK_META` 成为唯一来源：行名（=小窗标题）、滑瓣范围/步长、行值文案（「4 张」「5 秒」「20%」「22:00」）；`pickRowHtml(key)`/`pickHtml(key)`/`openPick(key)` 统一签名，time 项出滚轮、其余出滑瓣。「当前亮度」行与「唤醒亮度」是同一个偏好（`bright`），合并成一行（原位置保留「唤醒亮度」名）。滑瓣拖动接上原来挂在分段点击上的副作用：cols→`gridClassOnly()`、awayOff→`applyScreenPolicy()`、batt→`battGuard()`；「恢复默认」重画清单补 lyricSize/battLow/battHigh。回归 `node tools/test-ui.js` ALL PASS (852)。
 - **设置页统一设计语言：摊开的控件都收进小窗，小字注释删掉**（0.7.95）：用户反馈「检查其他设置能不能用相同的设计语言；不需要那行小字注释，界面应该不言自明」。盘点设置页：分段按钮行（点一下即选）和只读信息行本来就紧凑，不动；真正摊开占地方的是「当前亮度」那条内联滑条——现在和自动亮度行同款：行只读（名字 + 当前值 + ›），点行弹小窗滑瓣。小窗滑瓣范围按键区分（`PICK_BRI_RANGE`）：自动亮度 5–50%（调暗用），「当前亮度」5–100%（主控制不砍半）。`onBriInput` 的 `bri-live` 分支随之删除（滑瓣只活在小窗里，`pref-range` 一条路），「唤醒亮度」分段和「恢复默认」改走 `setBriLabel()` 同步行内值；`.bri-slider` CSS 删除。自动亮度节那段解释滚轮/规则叠加的小字注释整段删掉——行为靠界面自明。MQTT 亮度通道（`__hcSetBrightness`）不受影响。回归 `node tools/test-ui.js` ALL PASS (840)。
 - **自动亮度的控件收进小窗：列表行只读，点值再弹小窗调**（0.7.94）：0.7.93 把滚轮和滑瓣摊在设置行下面，一页占掉大半屏——违背渐进披露。现在照 iOS 设置的模式重做：**列表行只读**（名字 + 当前值 + 小箭头），点行才弹**居中数值小窗**（`.pick-mask`/`.pick-box`，z-index 120/121，压在熄屏遮罩 90 之上、toast 900 之下）：时间是 3 可见行的紧凑滚轮（`wheelColHtml` 加 `data-rows`，`paintWheel` 按 `data-rows` 算），亮度是 5–50% 滑瓣；小窗里拖动即生效（`setPref` → 泵立即重评），「完成」/点遮罩/Esc 只关窗不撤值。滚轮和滑瓣的事件委托在小窗上另挂一份（小窗不在 `el.sheet`/`el.view` 里）；行内值和小窗值经 `setBriLabel()` 一起同步。「当前亮度」滑条是主控制，保持原位不动。回归 `node tools/test-ui.js` ALL PASS (837)。
 - **自动亮度的时间改苹果时钟那种滚轮，亮度收进 5–50%**（0.7.93）：0.7.92 的时间是 0–23 点整点滑瓣，用户要 0 点之外的粒度、也不喜欢整点档；亮度 5–100% 又太高（调暗规则不该能拉到最亮）。现在：时间照 iOS 时钟闹钟做成**时/分两列滚轮**——`wheelColHtml()` 按初始整数位置摆好可见行（插进 DOM 就是对的），手指拖 `touchmove` 实时平移、值循环取模（23→0 无限滚动），松手 ease-out 吸附到最近一格再 `wheelCommit()` 写偏好；事件委托挂在弹层上（设置页整块重画，绑在滚轮上活不过下一次重画），`touchmove` 里 `preventDefault` 不让设置页跟着滚。偏好从「小时」改成「当天分钟数」（0–1439）：夜间判定精确到分，跨午夜逻辑不变；0.7.91 的小时值**不做折算兼容**——0–23 分和旧小时值无法区分，折算反而把 00:00–00:23 判错，读错了滚轮上立刻看得见、拖一下就改回。亮度滑瓣收到 **5–50%**。回归 `node tools/test-ui.js` ALL PASS (828)。

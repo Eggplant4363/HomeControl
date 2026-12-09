@@ -4431,16 +4431,37 @@ function bindDim() {
     actLog('auto-bri ' + (sig || 'off'));
   }
 
-  /* 滑瓣行的数值文案：time → 0–23 点（0 点显示 00:00）；pct → 百分比 */
-  function rangeText(kind, v) { return kind === 'time' ? pad(v) + ':00' : v + '%'; }
+  /* ---------------- 数值/时间设置项：统一「点行弹小窗调」（渐进披露） ---------------- */
+  /* PICK_META 是唯一来源：行名（=小窗标题）、滑瓣范围/步长、行值文案。
+     time:true 的项小窗里是时/分滚轮，其余是滑瓣。列表行只读：名字 + 当前值 + ›。 */
+  function pctText(v) { return v + '%'; }
+  var PICK_META = {
+    cols:          { label: '每行卡片', min: 3, max: 10, text: function (v) { return v + ' 张'; } },
+    undo:          { label: '误触撤销', min: 1, max: 15, text: function (v) { return v + ' 秒'; } },
+    awayOff:       { label: '熄屏延时', min: 1000, max: 30000, step: 1000, text: function (v) { return (v / 1000) + ' 秒'; } },
+    lyricSize:     { label: '歌词大小', min: 16, max: 96, text: function (v) { return v + 'px'; } },
+    bright:        { label: '唤醒亮度', min: 5, max: 100, text: pctText },
+    nightBri:      { label: '夜间亮度', min: 5, max: 50, text: pctText },
+    awayBri:       { label: '离家亮度', min: 5, max: 50, text: pctText },
+    battLow:       { label: '开始充电', min: 15, max: 90, text: pctText },
+    battHigh:      { label: '停止充电', min: 15, max: 95, text: pctText },
+    nightBriStart: { label: '夜间开始', time: true },
+    nightBriEnd:   { label: '夜间结束', time: true }
+  };
+  function pickMeta(key) { return PICK_META[key] || { label: key, min: 0, max: 100, text: pctText }; }
+  function pickIsTime(key) { return !!PICK_META[key].time; }
+  function pickText(key, v) { return pickMeta(key).text(v); }
+  /* 时间项的行值文案：当天分钟数 → HH:MM */
+  function timeText(total) { return pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60); }
 
-  /* 数值设置行（自动亮度用）：列表行只读——名字 + 当前值 + 小箭头；点行弹小窗调（渐进披露，
-     控件不摊在页面上占地方）。值显示按 min..max 夹住。 */
-  function rangeRow(label, key, min, max, kind) {
-    var cur = Math.max(min, Math.min(max, num(prefs()[key], min)));
-    return '<div class="set-row" data-row="range-' + esc(key) + '" data-act="bri-pick" data-key="' + esc(key) + '">' +
-      '<div class="set-k">' + esc(label) + '</div>' +
-      '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(rangeText(kind, cur)) + '</b><span class="set-arrow">›</span></div></div>';
+  /** 只读设置行：名字 + 当前值 + 小箭头；点行（data-act="pick"）弹小窗 */
+  function pickRowHtml(key) {
+    var m = pickMeta(key), txt;
+    if (m.time) txt = timeText(briTimeMin(prefs()[key]));
+    else txt = m.text(Math.max(m.min, Math.min(m.max, num(prefs()[key], m.min))));
+    return '<div class="set-row" data-row="range-' + esc(key) + '" data-act="pick" data-key="' + esc(key) + '">' +
+      '<div class="set-k">' + esc(m.label) + '</div>' +
+      '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(txt) + '</b><span class="set-arrow">›</span></div></div>';
   }
 
   /* 滑瓣事件：input 拖着走、change 松手（两者都接，老 WebView 有时只给其中一个）。
@@ -4449,12 +4470,16 @@ function bindDim() {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
     if (t.getAttribute('data-act') !== 'pref-range') return;
-    var key = t.getAttribute('data-key'), kind = t.getAttribute('data-kind');
+    var key = t.getAttribute('data-key');
     var lo = num(t.getAttribute('min'), 0), hi = num(t.getAttribute('max'), 100);
     var rv = Math.max(lo, Math.min(hi, Math.round(num(t.value, lo))));
     setPref(key, rv);
     t.style.setProperty('--pct', Math.round((rv - lo) / (hi - lo) * 100) + '%');
-    setBriLabel(key, rangeText(kind, rv));
+    setBriLabel(key, pickText(key, rv));
+    /* 原来挂在分段行点击上的副作用，现在跟着滑瓣走：按偏好语义接上 */
+    if (key === 'cols') gridClassOnly();
+    if (key === 'awayOff') applyScreenPolicy();
+    if (key.indexOf('batt') === 0) battGuard();
   }
 
   /* ---------------- 时间滚轮（苹果时钟闹钟那种：时/分两列，无限滚动） ---------------- */
@@ -4473,15 +4498,6 @@ function bindDim() {
     return '<div class="wheel" data-act="wheel" data-key="' + esc(key) + '" data-part="' + part +
       '" data-range="' + range + '" data-rows="' + rows + '" data-pos="' + value +
       '" style="height:' + (rows * WHEEL_ROW_H) + 'px">' + inner + '</div>';
-  }
-
-  /** 一个时间设置行：列表行只读——名字 + 当前值（HH:MM）+ 小箭头；点行弹小窗（滚轮在小窗里） */
-  function wheelRowHtml(key, label) {
-    var total = briTimeMin(prefs()[key]);
-    return '<div class="set-row" data-row="range-' + esc(key) + '" data-act="time-pick" data-key="' + esc(key) + '">' +
-      '<div class="set-k">' + esc(label) + '</div>' +
-      '<div class="set-v"><b id="' + esc(key) + 'Val">' + pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60) + '</b>' +
-      '<span class="set-arrow">›</span></div></div>';
   }
 
   /* 把滚轮画到滚动位置 pos（浮点，单位是「行」）：只动可见的几行，值循环取模 */
@@ -4561,7 +4577,6 @@ function bindDim() {
   /* ---------------- 数值小窗（picker 对话框） ---------------- */
   /* 设计原则：渐进披露——列表行只报当前值，控件（滚轮/滑瓣）只在用户要改时弹出来；
      小窗居中、不遮满屏；拖动即生效（改 = 应用），「完成」只负责关窗。 */
-  var PICK_LABEL = { bright: '当前亮度', nightBriStart: '夜间开始', nightBriEnd: '夜间结束', nightBri: '夜间亮度', awayBri: '离家亮度' };
   var pickEls = null, pickKind = null, pickKey = null;
 
   function pickEnsure() {
@@ -4584,33 +4599,33 @@ function bindDim() {
     return pickEls;
   }
 
-  /** 小窗内容：time → 时/分滚轮（3 可见行，小窗不高）；bri → 5–50% 滑瓣 */
-  /* 亮度小窗的滑瓣范围：自动亮度是调暗用 5–50%；「当前亮度」是主控制 5–100% */
-  var PICK_BRI_RANGE = { nightBri: [5, 50], awayBri: [5, 50], bright: [5, 100] };
-  function pickHtml(kind, key) {
-    var title = esc(PICK_LABEL[key] || key);
-    if (kind === 'time') {
+  /** 小窗内容：time → 时/分滚轮（3 可见行，小窗不高）；其余 → 滑瓣（范围/步长/文案按 PICK_META） */
+  function pickHtml(key) {
+    var m = pickMeta(key);
+    var title = esc(m.label);
+    if (m.time) {
       var total = briTimeMin(prefs()[key]);
-      var h = Math.floor(total / 60) % 24, m = total % 60;
+      var h = Math.floor(total / 60) % 24, mi = total % 60;
       return '<div class="pick-title">' + title + '</div>' +
-        '<div class="pick-value" id="' + esc(key) + 'PickVal">' + pad(h) + ':' + pad(m) + '</div>' +
+        '<div class="pick-value" id="' + esc(key) + 'PickVal">' + timeText(total) + '</div>' +
         '<div class="wheel-row">' + wheelColHtml(key, 'h', 24, h, 3) +
-        '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, m, 3) + '</div>' +
+        '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, mi, 3) + '</div>' +
         '<button class="btn pick-done" data-act="pick-done">完成</button>';
     }
-    var rg = PICK_BRI_RANGE[key] || [5, 100], lo = rg[0], hi = rg[1];
+    var lo = m.min, hi = m.max, st = m.step || 1;
     var v = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
     return '<div class="pick-title">' + title + '</div>' +
-      '<div class="pick-value" id="' + esc(key) + 'PickVal">' + v + '%</div>' +
-      '<div class="pick-bri"><input class="slider" type="range" min="' + lo + '" max="' + hi + '" step="1" value="' + v +
-      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="pct" style="--pct:' + Math.round((v - lo) / (hi - lo) * 100) + '%"></div>' +
+      '<div class="pick-value" id="' + esc(key) + 'PickVal">' + esc(m.text(v)) + '</div>' +
+      '<div class="pick-bri"><input class="slider" type="range" min="' + lo + '" max="' + hi + '" step="' + st + '" value="' + v +
+      '" data-act="pref-range" data-key="' + esc(key) + '" style="--pct:' + Math.round((v - lo) / (hi - lo) * 100) + '%"></div>' +
       '<button class="btn pick-done" data-act="pick-done">完成</button>';
   }
 
-  function openPick(kind, key) {
+  function openPick(key) {
     var e = pickEnsure();
-    pickKind = kind; pickKey = key;
-    e.box.innerHTML = pickHtml(kind, key);
+    pickKey = key;
+    pickKind = pickIsTime(key) ? 'time' : 'num';
+    e.box.innerHTML = pickHtml(key);
     e.mask.className = 'pick-mask on';
     e.box.className = 'pick-box on';
     actLog('pick open ' + key);
@@ -4664,26 +4679,27 @@ function bindDim() {
   function repaintRangeRow(key) {
     var host = settingsHost();
     if (!host || !host.querySelector) return;
+    var m = pickMeta(key);
     var sl = host.querySelector('[data-act="pref-range"][data-key="' + key + '"]');
     if (sl) {
-      var lo = num(sl.getAttribute('min'), 0), hi = num(sl.getAttribute('max'), 100);
+      var lo = num(sl.getAttribute('min'), m.min), hi = num(sl.getAttribute('max'), m.max);
       var cur = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
       sl.value = String(cur);
       sl.style.setProperty('--pct', Math.round((cur - lo) / (hi - lo) * 100) + '%');
-      var lab = document.getElementById(key + 'Val');
-      if (lab) lab.textContent = rangeText(sl.getAttribute('data-kind'), cur);
+      setBriLabel(key, pickText(key, cur));
       return;
     }
     /* 时间滚轮行：把两列滚回偏好值，HH:MM 标签跟着改 */
-    var total = briTimeMin(prefs()[key]);
-    var whs = host.querySelectorAll ? host.querySelectorAll('.wheel[data-key="' + key + '"]') : [];
-    for (var i = 0; i < whs.length; i++) {
-      var v = whs[i].getAttribute('data-part') === 'h' ? Math.floor(total / 60) % 24 : total % 60;
-      whs[i].setAttribute('data-pos', v);
-      paintWheel(whs[i], v);
+    if (m.time) {
+      var total = briTimeMin(prefs()[key]);
+      var whs = host.querySelectorAll ? host.querySelectorAll('.wheel[data-key="' + key + '"]') : [];
+      for (var i = 0; i < whs.length; i++) {
+        var v = whs[i].getAttribute('data-part') === 'h' ? Math.floor(total / 60) % 24 : total % 60;
+        whs[i].setAttribute('data-pos', v);
+        paintWheel(whs[i], v);
+      }
+      setBriLabel(key, timeText(total));
     }
-    var lab2 = document.getElementById(key + 'Val');
-    if (lab2) lab2.textContent = pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60);
   }
 
   function segRowInline(key) {
@@ -4794,7 +4810,7 @@ function bindDim() {
       infoRow('电量', '百分比 + 充电闪电') +
       infoRow('正在播放', p.autoDim ? '放歌时补一条（封面/曲名/艺术家/进度）' : '不显示') +
       infoRow('歌词', '当前行 + 下一行 · 字号 ' + sz + 'px') +
-      segRow('歌词大小', 'lyricSize', [{ v: 24, t: '24' }, { v: 36, t: '36' }, { v: 48, t: '48' }, { v: 60, t: '60' }, { v: 72, t: '72' }]) +
+      pickRowHtml('lyricSize') +
       dimPreviewHtml();
     return h;
   }
@@ -4827,33 +4843,32 @@ function bindDim() {
     if (tab === 'store') return storeSectionHtml();
     if (tab === 'ui') {
       return '<div class="set-sec">显示</div>' +
-        segRow('每行卡片', 'cols', [{ v: 3, t: '3' }, { v: 4, t: '4' }, { v: 5, t: '5' }, { v: 6, t: '6' }, { v: 7, t: '7' }, { v: 8, t: '8' }, { v: 9, t: '9' }, { v: 10, t: '10' }]) +
+        pickRowHtml('cols') +
         segRow('卡片大小', 'size', [{ v: 'sm', t: '紧凑' }, { v: 'md', t: '标准' }, { v: 'lg', t: '大' }]) +
         segRow('传感器卡片', 'sensors', [{ v: true, t: '显示' }, { v: false, t: '隐藏' }]) +
         segRow('离线设备', 'offline', [{ v: true, t: '隐藏' }, { v: false, t: '保留' }]) +
         segRow('皮肤', 'theme', [{ v: 'dark', t: '深色' }, { v: 'light', t: '明亮' }]) +
         '<div class="set-sec">交互</div>' +
         segRow('点一下卡片', 'tap', [{ v: 'toggle', t: '直接开关' }, { v: 'sheet', t: '打开面板' }]) +
-        segRow('误触撤销', 'undo', [{ v: 3, t: '3 秒' }, { v: 5, t: '5 秒' }, { v: 8, t: '8 秒' }]) +
+        pickRowHtml('undo') +
         '<div class="set-sec">房间</div>' + roomRowsHtml() +
         '<div class="cfg-actions"><button class="btn" data-act="room-reset">恢复默认房间</button>' +
         '<button class="btn" data-act="names-reset">恢复默认名称</button></div>';
     }
     if (tab === 'screen') {
       return '<div class="set-sec">屏幕</div>' +
-        rangeRow('当前亮度', 'bright', 5, 100, 'pct') +
         segRow('空闲自动调暗', 'autoDim', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('离家熄屏 · 回家亮屏', 'awayScreen', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        segRow('没人碰多久后熄屏', 'awayOff', [{ v: 2000, t: '2 秒' }, { v: 5000, t: '5 秒' }, { v: 15000, t: '15 秒' }]) +
+        pickRowHtml('awayOff') +
         screenAuthRow() +
-        segRow('唤醒亮度', 'bright', [{ v: 40, t: '40%' }, { v: 70, t: '70%' }, { v: 100, t: '100%' }]) +
+        pickRowHtml('bright') +
         '<div class="set-sec">自动亮度</div>' +
         segRow('夜间自动调暗', 'autoBriNight', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        wheelRowHtml('nightBriStart', '夜间开始') +
-        wheelRowHtml('nightBriEnd', '夜间结束') +
-        rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct') +
+        pickRowHtml('nightBriStart') +
+        pickRowHtml('nightBriEnd') +
+        pickRowHtml('nightBri') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        rangeRow('离家亮度', 'awayBri', 5, 50, 'pct') +
+        pickRowHtml('awayBri') +
         segRow('夜间调暗', 'night', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('防烧屏位移', 'burn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
@@ -4873,8 +4888,8 @@ function bindDim() {
         segRow('自动保养', 'battGuard', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         '<div class="set-row"><div class="set-k">充电开关</div><div class="set-v">' +
         '<button class="btn" data-act="batt-switch">' + esc(battSwitchLabel()) + '</button></div></div>' +
-        segRow('开始充电', 'battLow', [{ v: 30, t: '30%' }, { v: 40, t: '40%' }, { v: 50, t: '50%' }]) +
-        segRow('停止充电', 'battHigh', [{ v: 70, t: '70%' }, { v: 80, t: '80%' }, { v: 90, t: '90%' }]) +
+        pickRowHtml('battLow') +
+        pickRowHtml('battHigh') +
         '<div class="set-row"><div class="set-k">最近动作</div><div class="set-v">' + esc(battLastLabel()) + '</div></div>' +
         '<div class="sheet-desc">只要选了充电开关，这两条硬保护就一直生效、不随「自动保养」开关走：' +
         '电量 ≥' + BATT_RAIL_HIGH + '% 一定断电（防鼓包），≤' + BATT_RAIL_LOW + '% 一定通电（防趴窝）。' +
@@ -5234,8 +5249,8 @@ function bindDim() {
       if (act === 'edit-exit') { closeSheet(); setTimeout(exitEdit, 60); return; }
       if (act === 'edit-tab-on') { editTabOn(); return; }
       if (act === 'edit-tab-off') { editTabOff(); return; }
-      if (act === 'time-pick' || act === 'bri-pick') {
-        openPick(act === 'time-pick' ? 'time' : 'bri', actEl.getAttribute('data-key'));
+      if (act === 'pick') {
+        openPick(actEl.getAttribute('data-key'));
         return;
       }
       if (act === 'pref') {
@@ -5250,13 +5265,6 @@ function bindDim() {
         if (pkey.indexOf('batt') === 0) battGuard();
         if (pkey === 'entRefresh') scheduleEntityRefresh();
         if (pkey === 'awayScreen' || pkey === 'awayOff') applyScreenPolicy();
-        /* 「唤醒亮度」点一下就该立刻变亮/变暗：以前只存偏好，要等下一次熄屏或回家才生效，看着像按钮坏了。
-           先退熄屏（exitDim 可能把自动亮度重新压上），最后显式设成本次点的值：手动意图赢。 */
-        if (pkey === 'bright') {
-          if (S.dimOn) exitDim();
-          setBacklight(num(prefs().bright, 100) / 100);
-          setBriLabel('bright', num(prefs().bright, 100) + '%');
-        }
         return;
       }
       if (act === 'screen-auth') {
@@ -5268,7 +5276,7 @@ function bindDim() {
       }
       if (act === 'pref-reset') {
         resetPrefs();
-        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri'].forEach(repaintSegRow);
+        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri'].forEach(repaintSegRow);
         scheduleEntityRefresh();
         applyScreenPolicy();
         autoBriPump(true);   /* 恢复默认后规则全关：把压着的亮度放回基线 */
@@ -6234,9 +6242,9 @@ function boot() {
     applyPrefs: applyPrefs, applyScreenPolicy: applyScreenPolicy, screenAuthRow: screenAuthRow,
     /* 自动亮度（夜间时段 + 离家）：test-ui 验判定与泵的行为 */
     autoBriPump: autoBriPump, autoBriWant: autoBriWant, autoBriNightOn: autoBriNightOn, autoBriAwayOn: autoBriAwayOn,
-    rangeRow: rangeRow, repaintRangeRow: repaintRangeRow,
-    /* 时间滚轮 + 数值小窗：test-ui 验渲染与取模；真机验拖动走 CDP 派发 touch 事件 */
-    wheelRowHtml: wheelRowHtml, paintWheel: paintWheel, wmod: wmod, briTimeMin: briTimeMin,
+    repaintRangeRow: repaintRangeRow,
+    /* 数值/时间设置项（PICK_META 统一设计语言）+ 小窗：test-ui 验渲染与取模；真机验拖动走 CDP 派发 touch 事件 */
+    pickRowHtml: pickRowHtml, paintWheel: paintWheel, wmod: wmod, briTimeMin: briTimeMin,
     pickHtml: pickHtml, openPick: openPick, closePick: closePick, pickState: function () { return { kind: pickKind, key: pickKey }; },
     /* 字号角色档：test-ui 用桩节点验 --fsz-n/-v/-s 一次算出的像素 */
     setColumns: setColumns,
