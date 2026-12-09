@@ -1467,6 +1467,30 @@ ok(abScreenHtml.indexOf('data-key="nightBri"') >= 0, '有夜间亮度');
 ok(abScreenHtml.indexOf('data-key="autoBriAway"') >= 0, '有离家自动调暗开关');
 ok(abScreenHtml.indexOf('data-key="awayBri"') >= 0, '有离家亮度');
 
+/* 0.7.92 滑瓣优化：时间和亮度不再给固定档位，改原生滑瓣拖动 */
+ok(abScreenHtml.indexOf('data-act="pref-range"') >= 0, '时间/亮度行是原生滑瓣（pref-range）');
+ok(abScreenHtml.indexOf('type="range" min="0" max="23"') >= 0, '时间滑瓣覆盖 0–23 点（0 点可设）');
+ok(abScreenHtml.indexOf('type="range" min="5" max="100"') >= 0, '亮度滑瓣覆盖 5–100%');
+ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBriStart"') < 0, '夜间开始不再是分段按钮');
+ok(abScreenHtml.indexOf('data-act="pref" data-key="nightBri"') < 0, '夜间亮度不再是分段按钮');
+ok(abScreenHtml.indexOf('data-act="pref" data-key="awayBri"') < 0, '离家亮度不再是分段按钮');
+
+/* rangeRow 渲染：默认值、0 点显示、百分比显示 */
+const abRrTime = api.rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time');
+ok(abRrTime.indexOf('value="22"') >= 0 && abRrTime.indexOf('>22:00<') >= 0, 'rangeRow 时间行：默认 22 点显示 22:00');
+setBriPrefs({ nightBriStart: 0 });
+const abRrZero = api.rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time');
+ok(abRrZero.indexOf('value="0"') >= 0 && abRrZero.indexOf('>00:00<') >= 0, '0 点显示 00:00');
+const abRrPct = api.rangeRow('夜间亮度', 'nightBri', 5, 100, 'pct');
+ok(abRrPct.indexOf('value="20"') >= 0 && abRrPct.indexOf('>20%<') >= 0, 'rangeRow 亮度行：默认 20 显示 20%');
+
+/* 接线：拖动事件、重画同步、设置页改用滑瓣行 */
+const abJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+ok(abJs2.indexOf("if (act === 'pref-range')") >= 0, 'onBriInput 接滑瓣拖动（input/change 都收）');
+ok(abJs2.indexOf('repaintRangeRow') >= 0 && abJs2.indexOf('!(key in SEG_OPTS)') >= 0, 'repaintSegRow 把滑瓣行路由给 repaintRangeRow');
+ok(abJs2.indexOf("rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time')") >= 0, '设置页夜间开始用滑瓣行');
+ok(abJs2.indexOf("rangeRow('离家亮度', 'awayBri', 5, 100, 'pct')") >= 0, '设置页离家亮度用滑瓣行');
+
 /* 夜间时段判定（用当前小时构造时段，跨不跨午夜都覆盖） */
 const abNowH = new Date().getHours();
 setBriPrefs({ autoBriNight: true, nightBriStart: abNowH, nightBriEnd: (abNowH + 1) % 24 });

@@ -4434,10 +4434,37 @@ function bindDim() {
       '" data-act="bri-live" style="--pct:' + cur + '%"></div>';
   }
 
+  /* 滑瓣行的数值文案：time → 0–23 点（0 点显示 00:00）；pct → 百分比 */
+  function rangeText(kind, v) { return kind === 'time' ? pad(v) + ':00' : v + '%'; }
+
+  /* 滑瓣设置行（自动亮度用）：上面名字 + 当前值，下面原生 range（和「当前亮度」同一套样式）。
+     拖动即时生效（onBriInput 接 input/change），数值跟着走。 */
+  function rangeRow(label, key, min, max, kind) {
+    var cur = Math.max(min, Math.min(max, num(prefs()[key], min)));
+    var pct = Math.round((cur - min) / (max - min) * 100);
+    return '<div class="set-row" data-row="' + esc(key) + '"><div class="set-k">' + esc(label) + '</div>' +
+      '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(rangeText(kind, cur)) + '</b></div></div>' +
+      '<div class="bri-slider"><input class="slider" type="range" min="' + min + '" max="' + max + '" step="1" value="' + cur +
+      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="' + kind + '" style="--pct:' + pct + '%"></div>';
+  }
+
   /* 滑块事件：input 拖着走、change 松手（两者都接，老 WebView 有时只给其中一个） */
   function onBriInput(ev) {
     var t = ev.target;
-    if (!t || !t.getAttribute || t.getAttribute('data-act') !== 'bri-live') return;
+    if (!t || !t.getAttribute) return;
+    var act = t.getAttribute('data-act');
+    /* 自动亮度的滑瓣行（夜间开始/结束/夜间亮度/离家亮度）：拖一下立即生效，数字跟着变 */
+    if (act === 'pref-range') {
+      var key = t.getAttribute('data-key'), kind = t.getAttribute('data-kind');
+      var lo = num(t.getAttribute('min'), 0), hi = num(t.getAttribute('max'), 100);
+      var rv = Math.max(lo, Math.min(hi, Math.round(num(t.value, lo))));
+      setPref(key, rv);
+      t.style.setProperty('--pct', Math.round((rv - lo) / (hi - lo) * 100) + '%');
+      var rlab = document.getElementById(key + 'Val');
+      if (rlab) rlab.textContent = rangeText(kind, rv);
+      return;
+    }
+    if (act !== 'bri-live') return;
     var v = setBrightPct(t.value, true);
     t.style.setProperty('--pct', v + '%');
     var lab = document.getElementById('briVal');
@@ -4474,9 +4501,24 @@ function bindDim() {
   function repaintSegRow(key) {
     var host = settingsHost();
     if (!host) return;
+    if (!(key in SEG_OPTS)) { repaintRangeRow(key); return; }   /* 滑瓣行：同步数值与填充，别重画成分段按钮 */
     var node = host.querySelector ? host.querySelector('[data-row="' + key + '"]') : null;
     if (!node) return;
     node.innerHTML = segRowInline(key);
+  }
+
+  /* 滑瓣行同步：恢复默认设置等外部改动后，把滑瓣位置、数值、填充对齐 */
+  function repaintRangeRow(key) {
+    var host = settingsHost();
+    if (!host || !host.querySelector) return;
+    var sl = host.querySelector('[data-act="pref-range"][data-key="' + key + '"]');
+    if (!sl) return;
+    var lo = num(sl.getAttribute('min'), 0), hi = num(sl.getAttribute('max'), 100);
+    var cur = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
+    sl.value = String(cur);
+    sl.style.setProperty('--pct', Math.round((cur - lo) / (hi - lo) * 100) + '%');
+    var lab = document.getElementById(key + 'Val');
+    if (lab) lab.textContent = rangeText(sl.getAttribute('data-kind'), cur);
   }
 
   function segRowInline(key) {
@@ -4642,12 +4684,13 @@ function bindDim() {
         segRow('唤醒亮度', 'bright', [{ v: 40, t: '40%' }, { v: 70, t: '70%' }, { v: 100, t: '100%' }]) +
         '<div class="set-sec">自动亮度</div>' +
         segRow('夜间自动调暗', 'autoBriNight', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        segRow('夜间开始', 'nightBriStart', [{ v: 19, t: '19:00' }, { v: 20, t: '20:00' }, { v: 21, t: '21:00' }, { v: 22, t: '22:00' }, { v: 23, t: '23:00' }]) +
-        segRow('夜间结束', 'nightBriEnd', [{ v: 5, t: '05:00' }, { v: 6, t: '06:00' }, { v: 7, t: '07:00' }, { v: 8, t: '08:00' }, { v: 9, t: '09:00' }]) +
-        segRow('夜间亮度', 'nightBri', [{ v: 10, t: '10%' }, { v: 20, t: '20%' }, { v: 30, t: '30%' }, { v: 50, t: '50%' }]) +
+        rangeRow('夜间开始', 'nightBriStart', 0, 23, 'time') +
+        rangeRow('夜间结束', 'nightBriEnd', 0, 23, 'time') +
+        rangeRow('夜间亮度', 'nightBri', 5, 100, 'pct') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
-        segRow('离家亮度', 'awayBri', [{ v: 5, t: '5%' }, { v: 10, t: '10%' }, { v: 20, t: '20%' }, { v: 30, t: '30%' }]) +
-        '<div class="cfg-desc">到了时段自动把屏幕调到指定亮度（支持跨午夜，如 22:00–07:00）；' +
+        rangeRow('离家亮度', 'awayBri', 5, 100, 'pct') +
+        '<div class="cfg-desc">时间拖滑瓣选（0–23 点整点，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
+        '亮度也是拖的（5–100%）。到了时段自动把屏幕调到指定亮度；' +
         '所有人都离家后自动调到离家亮度，任何一人回家就恢复「唤醒亮度」。' +
         '两条规则同时命中按离家算；手动拖过亮度条后，自动规则要等下一次切换才接管。' +
         '「离家熄屏」开着时，离家会直接熄屏，这条亮度规则轮不上。</div>' +
@@ -6022,6 +6065,7 @@ function boot() {
     applyPrefs: applyPrefs, applyScreenPolicy: applyScreenPolicy, screenAuthRow: screenAuthRow,
     /* 自动亮度（夜间时段 + 离家）：test-ui 验判定与泵的行为 */
     autoBriPump: autoBriPump, autoBriWant: autoBriWant, autoBriNightOn: autoBriNightOn, autoBriAwayOn: autoBriAwayOn,
+    rangeRow: rangeRow, repaintRangeRow: repaintRangeRow,
     /* 字号角色档：test-ui 用桩节点验 --fsz-n/-v/-s 一次算出的像素 */
     setColumns: setColumns,
     battGuard: battGuard, battSwitchLabel: battSwitchLabel, battSwitchSheetHtml: battSwitchSheetHtml, battSwitchNoise: battSwitchNoise,
