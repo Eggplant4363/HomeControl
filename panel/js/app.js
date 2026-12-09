@@ -4431,15 +4431,6 @@ function bindDim() {
     actLog('auto-bri ' + (sig || 'off'));
   }
 
-  /* 设置页里的亮度滑块（进度条）：拖动即时生效 */
-  function briSliderRow() {
-    var cur = currentBrightPct();
-    return '<div class="set-row" data-row="briLive"><div class="set-k">当前亮度</div>' +
-      '<div class="set-v"><b id="briVal">' + cur + '%</b></div></div>' +
-      '<div class="bri-slider"><input class="slider" type="range" min="5" max="100" step="1" value="' + cur +
-      '" data-act="bri-live" style="--pct:' + cur + '%"></div>';
-  }
-
   /* 滑瓣行的数值文案：time → 0–23 点（0 点显示 00:00）；pct → 百分比 */
   function rangeText(kind, v) { return kind === 'time' ? pad(v) + ':00' : v + '%'; }
 
@@ -4447,31 +4438,23 @@ function bindDim() {
      控件不摊在页面上占地方）。值显示按 min..max 夹住。 */
   function rangeRow(label, key, min, max, kind) {
     var cur = Math.max(min, Math.min(max, num(prefs()[key], min)));
-    return '<div class="set-row" data-row="' + esc(key) + '" data-act="bri-pick" data-key="' + esc(key) + '">' +
+    return '<div class="set-row" data-row="range-' + esc(key) + '" data-act="bri-pick" data-key="' + esc(key) + '">' +
       '<div class="set-k">' + esc(label) + '</div>' +
       '<div class="set-v"><b id="' + esc(key) + 'Val">' + esc(rangeText(kind, cur)) + '</b><span class="set-arrow">›</span></div></div>';
   }
 
-  /* 滑块事件：input 拖着走、change 松手（两者都接，老 WebView 有时只给其中一个） */
+  /* 滑瓣事件：input 拖着走、change 松手（两者都接，老 WebView 有时只给其中一个）。
+     滑瓣只活在小窗里（pref-range）：拖一下立即写偏好，行内值和小窗值一起同步。 */
   function onBriInput(ev) {
     var t = ev.target;
     if (!t || !t.getAttribute) return;
-    var act = t.getAttribute('data-act');
-    /* 自动亮度的滑瓣行（夜间开始/结束/夜间亮度/离家亮度）：拖一下立即生效，数字跟着变 */
-    if (act === 'pref-range') {
-      var key = t.getAttribute('data-key'), kind = t.getAttribute('data-kind');
-      var lo = num(t.getAttribute('min'), 0), hi = num(t.getAttribute('max'), 100);
-      var rv = Math.max(lo, Math.min(hi, Math.round(num(t.value, lo))));
-      setPref(key, rv);
-      t.style.setProperty('--pct', Math.round((rv - lo) / (hi - lo) * 100) + '%');
-      setBriLabel(key, rangeText(kind, rv));
-      return;
-    }
-    if (act !== 'bri-live') return;
-    var v = setBrightPct(t.value, true);
-    t.style.setProperty('--pct', v + '%');
-    var lab = document.getElementById('briVal');
-    if (lab) lab.textContent = v + '%';
+    if (t.getAttribute('data-act') !== 'pref-range') return;
+    var key = t.getAttribute('data-key'), kind = t.getAttribute('data-kind');
+    var lo = num(t.getAttribute('min'), 0), hi = num(t.getAttribute('max'), 100);
+    var rv = Math.max(lo, Math.min(hi, Math.round(num(t.value, lo))));
+    setPref(key, rv);
+    t.style.setProperty('--pct', Math.round((rv - lo) / (hi - lo) * 100) + '%');
+    setBriLabel(key, rangeText(kind, rv));
   }
 
   /* ---------------- 时间滚轮（苹果时钟闹钟那种：时/分两列，无限滚动） ---------------- */
@@ -4495,7 +4478,7 @@ function bindDim() {
   /** 一个时间设置行：列表行只读——名字 + 当前值（HH:MM）+ 小箭头；点行弹小窗（滚轮在小窗里） */
   function wheelRowHtml(key, label) {
     var total = briTimeMin(prefs()[key]);
-    return '<div class="set-row" data-row="' + esc(key) + '" data-act="time-pick" data-key="' + esc(key) + '">' +
+    return '<div class="set-row" data-row="range-' + esc(key) + '" data-act="time-pick" data-key="' + esc(key) + '">' +
       '<div class="set-k">' + esc(label) + '</div>' +
       '<div class="set-v"><b id="' + esc(key) + 'Val">' + pad(Math.floor(total / 60) % 24) + ':' + pad(total % 60) + '</b>' +
       '<span class="set-arrow">›</span></div></div>';
@@ -4578,7 +4561,7 @@ function bindDim() {
   /* ---------------- 数值小窗（picker 对话框） ---------------- */
   /* 设计原则：渐进披露——列表行只报当前值，控件（滚轮/滑瓣）只在用户要改时弹出来；
      小窗居中、不遮满屏；拖动即生效（改 = 应用），「完成」只负责关窗。 */
-  var PICK_LABEL = { nightBriStart: '夜间开始', nightBriEnd: '夜间结束', nightBri: '夜间亮度', awayBri: '离家亮度' };
+  var PICK_LABEL = { bright: '当前亮度', nightBriStart: '夜间开始', nightBriEnd: '夜间结束', nightBri: '夜间亮度', awayBri: '离家亮度' };
   var pickEls = null, pickKind = null, pickKey = null;
 
   function pickEnsure() {
@@ -4602,6 +4585,8 @@ function bindDim() {
   }
 
   /** 小窗内容：time → 时/分滚轮（3 可见行，小窗不高）；bri → 5–50% 滑瓣 */
+  /* 亮度小窗的滑瓣范围：自动亮度是调暗用 5–50%；「当前亮度」是主控制 5–100% */
+  var PICK_BRI_RANGE = { nightBri: [5, 50], awayBri: [5, 50], bright: [5, 100] };
   function pickHtml(kind, key) {
     var title = esc(PICK_LABEL[key] || key);
     if (kind === 'time') {
@@ -4613,11 +4598,12 @@ function bindDim() {
         '<div class="wheel-col">:</div>' + wheelColHtml(key, 'm', 60, m, 3) + '</div>' +
         '<button class="btn pick-done" data-act="pick-done">完成</button>';
     }
-    var v = Math.max(5, Math.min(50, num(prefs()[key], 10)));
+    var rg = PICK_BRI_RANGE[key] || [5, 100], lo = rg[0], hi = rg[1];
+    var v = Math.max(lo, Math.min(hi, num(prefs()[key], lo)));
     return '<div class="pick-title">' + title + '</div>' +
       '<div class="pick-value" id="' + esc(key) + 'PickVal">' + v + '%</div>' +
-      '<div class="pick-bri"><input class="slider" type="range" min="5" max="50" step="1" value="' + v +
-      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="pct" style="--pct:' + Math.round((v - 5) / 45 * 100) + '%"></div>' +
+      '<div class="pick-bri"><input class="slider" type="range" min="' + lo + '" max="' + hi + '" step="1" value="' + v +
+      '" data-act="pref-range" data-key="' + esc(key) + '" data-kind="pct" style="--pct:' + Math.round((v - lo) / (hi - lo) * 100) + '%"></div>' +
       '<button class="btn pick-done" data-act="pick-done">完成</button>';
   }
 
@@ -4855,7 +4841,7 @@ function bindDim() {
     }
     if (tab === 'screen') {
       return '<div class="set-sec">屏幕</div>' +
-        briSliderRow() +
+        rangeRow('当前亮度', 'bright', 5, 100, 'pct') +
         segRow('空闲自动调暗', 'autoDim', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('离家熄屏 · 回家亮屏', 'awayScreen', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('没人碰多久后熄屏', 'awayOff', [{ v: 2000, t: '2 秒' }, { v: 5000, t: '5 秒' }, { v: 15000, t: '15 秒' }]) +
@@ -4868,11 +4854,6 @@ function bindDim() {
         rangeRow('夜间亮度', 'nightBri', 5, 50, 'pct') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         rangeRow('离家亮度', 'awayBri', 5, 50, 'pct') +
-        '<div class="cfg-desc">点一行会在小窗里调：时间是时/分两列滚轮（无限滚动，0 点就是 00:00，支持跨午夜，如 22:00–07:00）；' +
-        '亮度是 5–50% 滑瓣（调暗用，不给拉到最亮）。改了就立即生效。到了时段自动把屏幕调到指定亮度；' +
-        '所有人都离家后自动调到离家亮度，任何一人回家就恢复「唤醒亮度」。' +
-        '两条规则同时命中按离家算；手动拖过亮度条后，自动规则要等下一次切换才接管。' +
-        '「离家熄屏」开着时，离家会直接熄屏，这条亮度规则轮不上。</div>' +
         segRow('夜间调暗', 'night', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('防烧屏位移', 'burn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
@@ -5274,10 +5255,7 @@ function bindDim() {
         if (pkey === 'bright') {
           if (S.dimOn) exitDim();
           setBacklight(num(prefs().bright, 100) / 100);
-          var live = document.getElementById('briVal');
-          var sl = el.sheet ? el.sheet.querySelector('[data-act="bri-live"]') : null;
-          if (live) live.textContent = num(prefs().bright, 100) + '%';
-          if (sl) { sl.value = String(num(prefs().bright, 100)); sl.style.setProperty('--pct', num(prefs().bright, 100) + '%'); }
+          setBriLabel('bright', num(prefs().bright, 100) + '%');
         }
         return;
       }
@@ -5294,6 +5272,7 @@ function bindDim() {
         scheduleEntityRefresh();
         applyScreenPolicy();
         autoBriPump(true);   /* 恢复默认后规则全关：把压着的亮度放回基线 */
+        setBriLabel('bright', num(prefs().bright, 100) + '%');
         gridClassOnly();
         renderTabs();
         toast('已恢复默认设置');
