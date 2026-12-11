@@ -14,8 +14,8 @@ TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$TOOLS_DIR/../.." && pwd)"
 
 OUT_NAME="homecontrol.apk"
-VERSION_CODE=133
-VERSION_NAME="0.7.96"
+VERSION_CODE=134
+VERSION_NAME="0.7.97"
 VARIANT="debug"
 while [ $# -gt 0 ]; do
   case "$1" in
