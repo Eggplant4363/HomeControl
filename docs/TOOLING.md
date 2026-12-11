@@ -45,7 +45,7 @@
 
 **真机测试的熄屏坑**：面板闲置 90s 自动熄屏后，`bindDim` 的 `wake` 是 document 捕获级监听器，会把之后第一下发往任何控件的点击吞掉用来唤醒（`stopPropagation` + 400ms 吞噬窗口）——合成点击「莫名无效」先想这个。`fulltest.js` 用 8s 心跳（document 级合成 mouseup → `scheduleDim` 重置计时）+ 每个点击用例前 `ensureAwake()` 规避。
 
-Linux 侧自建工具链的最小布局（rootless，全部在 `~` 下）：`~/platform-tools/`（adb）、`~/jdk17/`（Temurin 17）、`~/android-sdk/build-tools/<ver>/` + `~/android-sdk/platforms/android-34/`。
+Linux 侧工具链布局（rootless）：默认放在**项目内** `tools/platform-tools/`（adb）、`tools/jdk17/`（Temurin 17）、`tools/android-sdk/build-tools/<ver>/` + `tools/android-sdk/platforms/android-34/`——三个目录都已 gitignore（约 600MB 不进仓库），`env.sh` 与 `tools/lib/cdp.js` 优先在这里找；想放别处（比如 `~` 下）用 `HC_ADB` / `HC_JAVA_HOME` / `HC_ANDROID_SDK` 覆盖即可。
 
 ## 门禁与离线测试（不需要设备）
 

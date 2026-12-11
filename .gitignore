@@ -14,6 +14,12 @@ app/assets/certs/
 tools/build/
 build-release/
 
+# ── 工具链二进制（adb / JDK / Android SDK，约 600MB，不进仓库）──
+# env.sh 与 tools/lib/cdp.js 会优先在这里找；也可以用 HC_* 环境变量指到别处
+tools/platform-tools/
+tools/jdk17/
+tools/android-sdk/
+
 # ── 本机与设备私有数据（不要进仓库）──────────────────────────
 # ha.json 里有本机 HA 地址与长期访问令牌，只提交 ha.json.example
 ha.json

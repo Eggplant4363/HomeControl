@@ -29,7 +29,8 @@ function resolveAdb() {
   if (!IS_WIN) {
     const r = spawnSync('which', ['adb'], { encoding: 'utf8' });
     if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
-    const cands = [path.join(os.homedir(), 'platform-tools', 'adb'),
+    const cands = [path.join(ROOT, 'tools', 'platform-tools', 'adb'),
+                   path.join(os.homedir(), 'platform-tools', 'adb'),
                    path.join(os.homedir(), 'Android', 'Sdk', 'platform-tools', 'adb'),
                    '/usr/bin/adb', '/usr/local/bin/adb'];
     for (const c of cands) if (fs.existsSync(c)) return c;

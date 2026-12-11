@@ -13,12 +13,16 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   exit 1
 fi
 
+# 项目根（env.sh 在 tools/linux/ 下）：工具链优先用项目内 tools/ 里的副本（已 gitignore）
+_env_self="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+_env_tools="$(dirname "$_env_self")"
+
 # --- adb ---
 if [ -z "${HC_ADB:-}" ]; then
   if command -v adb >/dev/null 2>&1; then
     HC_ADB="$(command -v adb)"
   else
-    for _c in "$HOME/platform-tools/adb" "$HOME/Android/Sdk/platform-tools/adb" /usr/bin/adb /usr/local/bin/adb; do
+    for _c in "$_env_tools/platform-tools/adb" "$HOME/platform-tools/adb" "$HOME/Android/Sdk/platform-tools/adb" /usr/bin/adb /usr/local/bin/adb; do
       [ -x "$_c" ] && { HC_ADB="$_c"; break; }
     done
   fi
@@ -31,14 +35,14 @@ export HC_ADB
 
 # --- Android SDK / build-tools / android.jar / JDK（build.sh 用；找不到不报错，用时再查）---
 if [ -z "${HC_ANDROID_SDK:-}" ]; then
-  for _c in "$HOME/android-sdk" "$HOME/Android/Sdk" /opt/android-sdk /usr/lib/android-sdk; do
+  for _c in "$_env_tools/android-sdk" "$HOME/android-sdk" "$HOME/Android/Sdk" /opt/android-sdk /usr/lib/android-sdk; do
     [ -d "$_c" ] && { HC_ANDROID_SDK="$_c"; break; }
   done
 fi
 export HC_ANDROID_SDK
 
 if [ -z "${HC_JAVA_HOME:-}" ]; then
-  for _c in "$HOME/jdk17" "$HOME/jdk-17" /usr/lib/jvm/default-java /usr/lib/jvm/java-17-openjdk-amd64; do
+  for _c in "$_env_tools/jdk17" "$HOME/jdk17" "$HOME/jdk-17" /usr/lib/jvm/default-java /usr/lib/jvm/java-17-openjdk-amd64; do
     [ -x "$_c/bin/javac" ] && { HC_JAVA_HOME="$_c"; break; }
   done
 fi
