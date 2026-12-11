@@ -3,7 +3,7 @@
 'use strict';
 const cdp = require('./lib/cdp.js');
 
-const SERIAL = process.argv[2] || '';
+const SERIAL = process.argv[2] || process.env.HC_DEVICE || '';
 
 async function main() {
   const raw = cdp.adbOut(SERIAL, ['shell', 'cat', '/sdcard/HomeControl/ha.json']);
@@ -20,7 +20,7 @@ async function main() {
     'return new Promise(function (res) { setTimeout(function () { res(JSON.stringify({ got: got, codes: codes })); }, 6000); });' +
     '})()';
   const out = await cdp.evaluate(conn.ws, expr, true);
-  await cdp.closeAll();
+  await cdp.closeAll(conn.ws, conn.edge);
   console.log('并发 5 个 REST：回调 ' + out);
   const j = JSON.parse(out);
   if (j.got !== 5) { console.log('REST FAIL（期望 5 个回调，实际 ' + j.got + '）'); process.exit(1); }

@@ -41,6 +41,9 @@
 | `./tools/linux/deploy.sh` | `deploy.ps1` | 复用 push.sh；验收看 logcat `first states … 实体 N`（logcat 输出是 `\r\n`，脚本已 `tr -d '\r'`） |
 | `./tools/linux/verify.sh` | `verify.ps1` | `--reboot` 默认关（网络 adb 重启后可能失联，需物理电源兜底）；报告写 `docs/verify-report.md` |
 | `./tools/linux/smoke.sh` | `smoke.ps1` | 点击改用 CDP（`tools/linux/smoke-tap.js` 找一张 light/switch 卡真点），不再依赖固定像素坐标；CDP 不通时退回老坐标并告警 |
+| `node tools/linux/fulltest.js` | （新增） | 全功能测试：单条 CDP 连接跑 11 个功能域（渲染/桥/开关/场景/设置/音乐/通知/诊断/熄屏/编辑/无 JS 错），纯 DOM+logcat 断言不截图，用例自己收尾恢复现场 |
+
+**真机测试的熄屏坑**：面板闲置 90s 自动熄屏后，`bindDim` 的 `wake` 是 document 捕获级监听器，会把之后第一下发往任何控件的点击吞掉用来唤醒（`stopPropagation` + 400ms 吞噬窗口）——合成点击「莫名无效」先想这个。`fulltest.js` 用 8s 心跳（document 级合成 mouseup → `scheduleDim` 重置计时）+ 每个点击用例前 `ensureAwake()` 规避。
 
 Linux 侧自建工具链的最小布局（rootless，全部在 `~` 下）：`~/platform-tools/`（adb）、`~/jdk17/`（Temurin 17）、`~/android-sdk/build-tools/<ver>/` + `~/android-sdk/platforms/android-34/`。
 

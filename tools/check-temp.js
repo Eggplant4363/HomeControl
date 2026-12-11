@@ -4,7 +4,7 @@
 'use strict';
 const cdp = require('./lib/cdp.js');
 
-const SERIAL = process.argv[2] || '';
+const SERIAL = process.argv[2] || process.env.HC_DEVICE || '';
 
 async function main() {
   const conn = await cdp.connectWebView({ serial: SERIAL });
@@ -24,7 +24,7 @@ async function main() {
     ' toastShown: toast ? /(^|\\s)show(\\s|$)/.test(toast.className) : false });' +
     '})()';
   const out = await cdp.evaluate(conn.ws, expr, false);
-  await cdp.closeAll();
+  await cdp.closeAll(conn.ws, conn.edge);
   const j = JSON.parse(out);
   console.log('adjustTemp(noTemp 空调) → ' + out);
   if (j.skip) { console.log('TEMP SKIP ' + j.skip); process.exit(1); }

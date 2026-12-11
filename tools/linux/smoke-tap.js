@@ -10,6 +10,11 @@ const cdp = require(path.join(__dirname, '..', 'lib', 'cdp.js'));
   const serial = process.argv[2] || process.env.HC_DEVICE || '';
   const { ws } = await cdp.connectWebView({ serial });
   try {
+    /* 熄屏防护：面板闲置熄屏后 wake（document 捕获级）会吞掉第一下点击用来唤醒，
+       先唤醒并等 400ms 吞噬窗口过去，再点卡片（见 TOOLING.md「真机测试的熄屏坑」） */
+    const dim = await cdp.evaluate(ws, '(function(){var d=document.getElementById("dim");return !!(d&&/show/.test(d.className));})()');
+    await cdp.evaluate(ws, '(document.dispatchEvent(new MouseEvent("mousedown",{bubbles:false})),1)');
+    if (dim) await cdp.sleep(700);
     const clicked = await cdp.evaluate(ws, `(function(){
       var tiles = document.querySelectorAll('#grid .tile[data-entity]:not(.na)');
       for (var i = 0; i < tiles.length; i++) {

@@ -7,7 +7,7 @@
 'use strict';
 const cdp = require('./lib/cdp.js');
 
-const SERIAL = process.argv[2] || '';
+const SERIAL = process.argv[2] || process.env.HC_DEVICE || '';
 const WANT_HTTPS = process.argv.indexOf('--https') >= 0;
 const PUBLIC_HOST = 'homeass.cchong.cc';
 
@@ -29,7 +29,7 @@ async function main() {
   console.log('  自签证书     https://self-signed.badssl.com/ → ' + await probe(ws, 'https://self-signed.badssl.com/', ''));
   console.log('  域名不匹配   https://wrong-site.badssl.com/ → ' + await probe(ws, 'https://wrong-site.badssl.com/', ''));
 
-  await cdp.closeAll();
+  await cdp.closeAll(conn.ws, conn.edge);
 
   const log = cdp.adbOut(SERIAL, ['shell', 'logcat -d -v time -s HomePanel:*']);
   const lines = log.split(/\r?\n/);
