@@ -28,6 +28,22 @@
 | `powershell -File tools\smoke.ps1 -Serial <号>` | 点击链路冒烟 | 用固定像素点击（换分辨率要改，见 REFACTOR §4） |
 | `powershell -File tools\release.ps1 -Version 0.7.15` | 发 GitHub Release（面板「检查更新」的源） | 需要 `$env:GITHUB_TOKEN`（Contents 读写）；tag 用 `vX.Y.Z`、附件必须是 `.apk`；默认上传 `dist/homecontrol.apk`，可用 `-Apk` 指定；签名钥匙要和已装机版本一致，否则覆盖安装会失败 |
 
+## Linux 工具链（tools/linux/）
+
+与上面 PowerShell 脚本一一对应的 bash 移植，供非 Windows 开发机使用（已在 Ubuntu 24.04 + 网络 adb 平板上验证通过）。`tools/lib/cdp.js` 已跨平台（自动找 adb，Linux 直接 spawn，不再走 `cmd /c`），`check-*`/`e2e-*` 等 node 脚本两边通用。
+
+共用环境由 `tools/linux/env.sh` 导出（`source` 或直接跑脚本均可）：`HC_ADB`（PATH → `~/platform-tools/adb` 等）、`HC_ANDROID_SDK`、`HC_JAVA_HOME`、`HC_DEVICE`（单设备在线时自动选中；`host:port` 目标会先 `adb connect`）。
+
+| 命令 | 对应 | 备注 |
+| --- | --- | --- |
+| `./tools/linux/build.sh` | `build.ps1` | `--variant debug\|release`、`--version-code/--version-name`；build-tools 取 SDK 下最新，android.jar 缺 34 时回退最新 platform |
+| `./tools/linux/push.sh` | `push.ps1` | `--build/--restart/--mock/--prod/--version-code/--serial` |
+| `./tools/linux/deploy.sh` | `deploy.ps1` | 复用 push.sh；验收看 logcat `first states … 实体 N`（logcat 输出是 `\r\n`，脚本已 `tr -d '\r'`） |
+| `./tools/linux/verify.sh` | `verify.ps1` | `--reboot` 默认关（网络 adb 重启后可能失联，需物理电源兜底）；报告写 `docs/verify-report.md` |
+| `./tools/linux/smoke.sh` | `smoke.ps1` | 点击改用 CDP（`tools/linux/smoke-tap.js` 找一张 light/switch 卡真点），不再依赖固定像素坐标；CDP 不通时退回老坐标并告警 |
+
+Linux 侧自建工具链的最小布局（rootless，全部在 `~` 下）：`~/platform-tools/`（adb）、`~/jdk17/`（Temurin 17）、`~/android-sdk/build-tools/<ver>/` + `~/android-sdk/platforms/android-34/`。
+
 ## 门禁与离线测试（不需要设备）
 
 | 命令 | 断言 | 前提 |

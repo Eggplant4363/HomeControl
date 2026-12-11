@@ -23,7 +23,8 @@ tools/
   push.ps1             推面板到 /sdcard/HomeControl/panel 并重启 App（-Restart / -Mock / -Prod / -Build）
   verify.ps1           上墙验收：设备/安装/默认桌面/重启自动拉起/无脚本错误，产出 docs/verify-report.md
   smoke.ps1            上机冒烟：推面板→重启→查 page finished/无 JSBERR→点一张卡→查 ACT 日志
-  lib/cdp.js           共享 CDP 客户端（Edge 与设备 WebView 两条路；e2e/shot/probe 都用它，别再手抄 WS 握手）
+  linux/               上述脚本的 bash 移植（非 Windows 开发机用）：env.sh 共用环境 + build/push/deploy/verify/smoke，smoke 点击走 CDP 不再用固定像素
+  lib/cdp.js           共享 CDP 客户端（Edge 与设备 WebView 两条路；e2e/shot/probe 都用它，别再手抄 WS 握手；已跨平台）
   lint-es5.js          Chromium 57 语法闸门（Chrome 57 会报错的写法 FAIL；能跑但不合风格的走 note）
   lint-css.js          CSS 闸门：Chromium 57 不生效但不报错的写法（布局会悄悄变形）
   test-ha.js           协议 + 自动布局单测（假 HA 跑在 Node 里，WS + REST + history + registry）

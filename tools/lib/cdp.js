@@ -21,7 +21,22 @@ const crypto = require('crypto');
 const { spawnSync, spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const ADB = process.env.HC_ADB || 'D:\\Software\\platform-tools\\adb.exe';
+const IS_WIN = process.platform === 'win32';
+
+/** adb 位置：HC_ADB 优先；Linux 再按 PATH 与常见安装位置探测 */
+function resolveAdb() {
+  if (process.env.HC_ADB) return process.env.HC_ADB;
+  if (!IS_WIN) {
+    const r = spawnSync('which', ['adb'], { encoding: 'utf8' });
+    if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
+    const cands = [path.join(os.homedir(), 'platform-tools', 'adb'),
+                   path.join(os.homedir(), 'Android', 'Sdk', 'platform-tools', 'adb'),
+                   '/usr/bin/adb', '/usr/local/bin/adb'];
+    for (const c of cands) if (fs.existsSync(c)) return c;
+  }
+  return 'D:\\Software\\platform-tools\\adb.exe';
+}
+const ADB = resolveAdb();
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -33,16 +48,26 @@ function httpGet(url, timeoutMs) {
   });
 }
 
-/** adb 调用（经 cmd 调用，stderr 丢给 nul：adb 的进度都走 stderr）
- *  注意：带空格时才加引号——cmd 在 node spawn 下「引号包住的可执行路径」会静默不出输出 */
+/** adb 调用（stderr 丢弃：adb 的进度都走 stderr）
+ *  Windows 经 cmd 调用，注意带空格时才加引号——cmd 在 node spawn 下「引号包住的可执行路径」会静默不出输出；
+ *  Linux 直接 spawnSync，不过 shell，路径带空格也没问题 */
 function adb(serial, args) {
-  const exe = /\s/.test(ADB) ? '"' + ADB + '"' : ADB;
-  const line = exe + ' ' + (serial ? '-s ' + serial + ' ' : '') + args.join(' ') + ' 2>nul';
-  spawnSync('cmd', ['/c', line], { stdio: 'ignore' });
+  if (IS_WIN) {
+    const exe = /\s/.test(ADB) ? '"' + ADB + '"' : ADB;
+    const line = exe + ' ' + (serial ? '-s ' + serial + ' ' : '') + args.join(' ') + ' 2>nul';
+    spawnSync('cmd', ['/c', line], { stdio: 'ignore' });
+  } else {
+    spawnSync(ADB, (serial ? ['-s', serial] : []).concat(args), { stdio: 'ignore' });
+  }
 }
 
-/** 需要拿到输出时用临时文件中转——沙箱里管道式 stdio 会 EPERM，工作区内的文件方式没问题 */
+/** 需要拿到输出时：Windows 沙箱里管道式 stdio 会 EPERM，用工作区内的临时文件中转；
+ *  Linux 直接捕获 stdout */
 function adbOut(serial, args) {
+  if (!IS_WIN) {
+    const r = spawnSync(ADB, (serial ? ['-s', serial] : []).concat(args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    return (r.stdout || '').replace(/\r/g, '').trim();
+  }
   const dir = path.join(ROOT, 'build');
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, 'hc-adb-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.txt');
@@ -54,6 +79,15 @@ function adbOut(serial, args) {
 }
 
 function findEdge() {
+  if (!IS_WIN) {
+    // Linux：按 PATH 找常见浏览器（PC 侧无头测试用；真机检查用不到）
+    const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'];
+    for (const n of names) {
+      const r = spawnSync('which', [n], { encoding: 'utf8' });
+      if (r.status === 0 && r.stdout.trim()) return r.stdout.trim();
+    }
+    return null;
+  }
   return ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
           'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
           'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find(p => fs.existsSync(p)) || null;
@@ -99,7 +133,7 @@ async function connectWebView(opts) {
     const line = ps.split('\n').find(l => l.indexOf('com.homecontrol.panel') >= 0);
     pid = line ? (line.trim().split(/\s+/)[1] || '') : '';
   }
-  if (!/^\d+$/.test(pid)) throw new Error('com.homecontrol.panel 没在跑（先 tools\\push.ps1 -Restart）');
+  if (!/^\d+$/.test(pid)) throw new Error('com.homecontrol.panel 没在跑（先 tools/push.ps1 -Restart 或 tools/linux/push.sh --restart）');
   adb(serial, ['forward', 'tcp:' + port, 'localabstract:webview_devtools_remote_' + pid]);
   await sleep(250);
   const edge = null;                     // 直接连设备上的 WebView，不需要 Edge
