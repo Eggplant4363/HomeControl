@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.97` / `versionCode 134`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.98` / `versionCode 135`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -78,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 # 构建（路径由 tools\env.ps1 解析：SDK / build-tools / android.jar / JDK / adb，可用 HC_ANDROID_SDK 等环境变量覆盖）
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1                                  # debug 变体，含假 HA + 调试开关
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Variant release -OutName homecontrol-release.apk   # 正式包：不含 MockHaServer
-powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -VersionCode 134 -VersionName "0.7.97"   # 发新包：版本号 +1（默认值就是当前版本 134 / 0.7.97）
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -VersionCode 135 -VersionName "0.7.98"   # 发新包：版本号 +1（默认值就是当前版本 135 / 0.7.98）
 
 # 安装
 adb install -r .\dist\homecontrol.apk
@@ -110,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Prod     # 生产形�
 - **平板内直接配置**：长按右上角状态胶囊 0.8 秒 → 「连接设置」弹层，填地址 + 令牌点「保存并重连」（写入 `ha.json` 后自动 reload）；点「改用模拟数据」删掉 `ha.json` 回到模拟模式。这样上墙后不用再摸电脑
 - **夜间 / 空闲熄屏**：空闲 90 秒（夜间 23:00–07:00 只需 20 秒）自动把整屏压成**纯黑**（以前是半透明遮罩，底下卡片的残影会透出来），中间留一个 220px 粗体纯白的大号时间 + 一行日期副行（`11月18日 · 周三`），时间在整屏正中；**不再有「轻触屏幕唤醒」那行提示**——整屏纯黑上只有时间，本身就在说「碰一下」，多余的字反而破坏黑夜里的干净画面；轻触任意位置唤醒，唤醒那一下不会误触下面的卡片。**有音乐在放时**时间抬到上方、底部浮出「封面 + 曲名 + 艺术家 + 进度条 + 已播/总时长」（`panel/js/dimscreen.js` 的 `DimScreen`：只读 `MusicUI.isPlaying()` / `MusicUI.playing()` 和音乐页已有的 `#mFill`/`#mPos`/`#mDur`，不碰播放逻辑、不改播放状态；暂停或退出音乐页后 1 秒内自动收起，没放歌时不占位、时钟也不跳位）。回归：`node tools/check-dim.js <序列>`（读 `getComputedStyle` 断言纯黑、不透明度 1、时钟 ≥200px/≥700 粗）+ `node tools/e2e-dim.js`（24 项：提示节点已删、日期格式、放歌时四要素 + 时钟不跳位、暂停收起）。参数在 `panel/js/config.js` 的 `dim` 段
 - **连背光一起调**：压暗时通过 `window.setAttributes()` 把本窗口的 `screenBrightness` 降到 `dim.brightness`（默认 0.35），退出时传 `-1` 恢复系统亮度。只作用本窗口、不需要 WRITE_SETTINGS 权限；夜里是真的不刺眼、也省电，不是只盖一层黑遮罩
-- **防烧屏位移**：每 5 分钟把 `#app` 整体随机平移 1~2px（`cfg.burnIn.shiftEverySec` / `maxShift`，`panel/js/app.js` 的 `startPixelShift()`），配合 `scale(1.01)` 盖住边缘。像素级偏移肉眼看不出来，但静态的时钟、卡片边框不会长期压在同一个物理像素上
+- **防烧屏位移**：默认每 60 秒把 `#app` 在 5×5 个离散位置之间确定性轮换，单位偏移覆盖 `[-2,2]×[-2,2]`，`maxShift` 只取 1～2，实际位移 = 单位偏移 × `maxShift`（`cfg.burnIn.shiftEverySec` / `maxShift`，`panel/js/app.js` 的 `startPixelShift()`），配合 `scale(1.01)` 盖住边缘。`refreshEveryMin` 默认 `0`，可设 60～180 分钟做一次低频整页刷新，补充处理 LCD 残影；该刷新不单独开 timer，只在位移 tick 中判断，因此最多延迟一个 `shiftEverySec` 周期。暗屏时两种动作都暂停；退出暗屏后不会立即补刷，会等下一次位移 tick 再判断。关闭「防烧屏位移」会清掉位移并停止轮换；若关闭时没有 timer，再开启会从偏移表起点重新开始。
 - **记住房间**：选中的房间存 localStorage['hc.room']，凌晨静默重载 / 应用重启后回到同一个房间，不会跳回「全部」；如果那个房间在真实 HA 里已经不存在，自动回落到「全部」
 - **误触撤销**：点卡片开关后，底部提示条给 5 秒「撤销」（`toggle()` 里调 `toast(text,'撤销',fn)`，`fn` 发反向 `turn_on`/`turn_off`）。墙上触摸屏手臂伸过去容易蹭到旁边卡片，撤销比重做一次便宜。整条提示可点——Chromium 57 里 pointer-events:none 的父元素即使子元素设 `auto` 也点不到（elementFromPoint 能命中但事件不派发），所以带动作时给 .toast.act 整条放开
 - **亮度条直接拖**：可调光的灯（`light` 且 `supported_color_modes` 含亮度）卡片上有一条 22px 高的进度条，手指按住任意位置就能拖，拖动中每 140ms 推一次 `light.turn_on {brightness_pct}`，本地先改、不跟着 HA 回包抖；关灯时条留在原位画到 0（半透明），一眼看出这盏灯能调。能力判断在 `panel/js/app.js` 的 `pctMeta()`，拖完那一下的 click 会被吞掉，不会顺手关灯
@@ -335,7 +335,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 
 1. 面板设置里关掉「传感器卡片」和「离线设备」——卡片从 60+ 降到 20 左右，滚动立刻顺很多
 2. 面板设置里把「每行卡片」调成 5 或「卡片大小」调成紧凑（同样面积少滚几屏）
-3. 关掉「防烧屏位移」（每 5 分钟一次 `transform` 重绘，旧机器上一次就是上百毫秒）
+3. 关掉「防烧屏位移」（默认每 60 秒一次离散偏移轮换；想避免这类 `transform` 重绘时可关闭）
 4. 设备侧：关闭系统动画/关闭 MIUI 省电限制、用 5G WiFi（已连 501_5G）
 
 ### 设置页（显示 / 交互 / 屏幕）
@@ -987,4 +987,3 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 脚本会打印每张卡的 `名称 | 状态`，方便确认有没有挤压、截断、名称被状态顶掉。
 注意：列数参数必须传**数字**，传 JSON 会被 PowerShell 吃掉双引号（localStorage 里存成 `{cols:6}` 而失效）。
-

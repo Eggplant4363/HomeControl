@@ -24,7 +24,7 @@ stats(): {"renders":3,"entityEvents":18335,"tiles":3,"entities":1264}
 静置 15s：innerHTML 写入 0 次、textContent 1.5ms、mutation 0
 ```
 
-**结论：空闲路径本来就是增量的**（`renderGrid` 的 sig、`updateTile` 的值守卫一直在生效），所以稳态浪费不在渲染上，而在**周期性任务**：摄像头每 8s 拉 JPEG、`.rev` 每 1.5s 一次桥 stat、曲线历史批量请求、每 300s 整页重栅格，以及 Java 侧每次请求新建线程 + 每次 SSL 错误重读配置。因此这一轮的改动重点是「少做不该做的事」，不是「把渲染写得更聪明」。
+**结论：空闲路径本来就是增量的**（`renderGrid` 的 sig、`updateTile` 的值守卫一直在生效），所以稳态浪费不在渲染上，而在**周期性任务**：摄像头每 8s 拉 JPEG、`.rev` 每 1.5s 一次桥 stat、曲线历史批量请求、防烧屏位移引起的重栅格，以及 Java 侧每次请求新建线程 + 每次 SSL 错误重读配置。因此这一轮的改动重点是「少做不该做的事」，不是「把渲染写得更聪明」。防烧屏现在默认每 60 秒轮换一个离散偏移；可选的整页刷新默认关闭，避免在低配设备上叠加重绘。
 
 ---
 
@@ -43,7 +43,7 @@ stats(): {"renders":3,"entityEvents":18335,"tiles":3,"entities":1264}
 | A9 | `renderSheet()`：markup 先拼成字符串，`html === S.sheetHtml` 就 return | 弹层开着时**每个状态事件**都重排整块 + 重绑 5 个 listener |
 | A10 | `dimCfg()` 透传 `brightness`（原来 `enterDim` 的 `num(dimCfg().brightness, 0.35)` 恒走兜底） | 这是功能 bug：`config.js` 的 `dim.brightness` 形同虚设 |
 | A11 | **删 `watchReload()`** 与 boot 里的调用 | 每 1.5s 一次桥 `mtime('/sdcard/HomeControl/panel/.rev')`，正式包里 `.rev` 永远不存在 → 一辈子白跑；开发热更新由文件尾部的 `watchDevReload()`（每 2s，60s 内没等到就自停）承担 |
-| A12 | `startPixelShift()` 的 `step()` 顶部 `if (S.dimOn) return;` | 暗屏时整页重栅格（防烧屏的位移）没有意义 |
+| A12 | `startPixelShift()` 的 `step()` 顶部 `if (S.dimOn) return;` | 暗屏时整页重栅格（防烧屏的位移）没有意义；现在暗屏同时暂停位移与可选的整页刷新。退出暗屏后不会立即补刷，到期判断依赖恢复后的下一次位移 tick |
 | A13 | `openDiagSheet()` 删重复的第二次 `freezeGrid(true)` | 两次冻结 + 两次解锁 |
 | A14 | `sortCards(list)` 预计算 `item._k` / `item._p` | 比较器每次拼 `name+'\u0000'+entity`，排序 O(n log n) 次拼串 |
 | A15 | `sparkPaint()` 并发上限 2（数 `S.sparkBusy` 里在飞的数量） | 一次 20s 批量发 N 条 `restHistory`，每条都是新线程 + 新 TLS 握手 |

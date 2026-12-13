@@ -10,6 +10,15 @@
 
   var el = {};
   var toastTimer = null;
+  /* 防烧屏：确定性轮换 5×5 偏移，保证 maxShift=2 时确实覆盖到 ±2px；
+   * 旧随机逻辑可能连续抽到相同或很接近的位置，这里按顺序遍历所有位置。 */
+  var BURN_IN_OFFSETS = [
+    [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2],
+    [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
+    [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0],
+    [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
+    [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]
+  ];
   var S = { lastErr: '', lastProbe: null,
     states: {},
     room: cfg.defaultRoom || cfg.rooms[0].id,
@@ -28,6 +37,9 @@
     dragFired: false,
     dimOn: false,
     dimTimer: null,
+    shiftTimer: null,
+    shiftIndex: 0,
+    refreshAt: 0,
     /* 自动亮度：briAutoReal = 上一次评估出的规则签名（''=无规则）；briMin = 上次泵过的分钟 */
     briAutoReal: null,
     briMin: '',
@@ -1097,9 +1109,9 @@
   function applyPrefs() {
     var p = prefs();
     if (p.burn) {
-      if (!S.shiftTimer) startPixelShift();
-    } else if (S.shiftTimer) {
-      clearInterval(S.shiftTimer); S.shiftTimer = null;
+      if (!S.shiftTimer) { S.shiftIndex = 0; startPixelShift(); }
+    } else {
+      if (S.shiftTimer) { clearInterval(S.shiftTimer); S.shiftTimer = null; }
       var app = document.getElementById('app');
       if (app) app.style.transform = '';
     }
@@ -3807,27 +3819,51 @@
     } catch (e) { return; }
     setTimeout(function () { location.reload(); }, 4000);
   }
-  /* 防烧屏：整体位移。像素级偏移看不出来，但静态的时钟/卡片边框不会一直压在同一个物理像素上 */
-function startPixelShift() {
-  if (!prefs().burn) return;
-  var bi = cfg.burnIn || {};
-  var every = num(bi.shiftEverySec, 300);
-  var max = num(bi.maxShift, 2);
-  var app = document.getElementById('app');
-  if (!app || every <= 0 || max <= 0) return;
-  var step = function () {
-    /* 暗屏时整页重栅格毫无意义（遮罩盖着，画面也没内容在变） */
-    if (S.dimOn) return;
-    var dx = Math.round((Math.random() * 2 - 1) * max);
-    var dy = Math.round((Math.random() * 2 - 1) * max);
-    if (!dx && !dy) dx = max;
-    /* 缩一点点盖住位移留下的边，不然边缘会露出 1~2px 底色 */
-    app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.01)';
-    actLog('shift ' + dx + ',' + dy);
-  };
-  step();
-  S.shiftTimer = setInterval(step, every * 1000);
-}
+  /* 防烧屏：确定性轮换整体位移。像素级偏移看不出来，但静态的时钟/卡片边框不会一直压在同一个物理像素上。
+   * 旧随机 ±max 会连续抽到同一位置；改为 5×5 偏移循环，保证 maxShift=2 时覆盖 ±2px。
+   * refreshEveryMin 是可选的低频整页刷新，用于补充处理 LCD 残影；默认 0 关闭。
+   * transform 只作用 #app 合成层，不触发整页布局；scale(1.01) 盖住位移露出的边缘。 */
+  function burnRefreshDue(now) {
+    var min = num(cfg.burnIn && cfg.burnIn.refreshEveryMin, 0);
+    return min > 0 && now - S.refreshAt >= min * 60000;
+  }
+
+  function startPixelShift() {
+    if (!prefs().burn) return;
+    var bi = cfg.burnIn || {};
+    var every = Math.max(10, num(bi.shiftEverySec, 60));
+    var max = Math.min(2, Math.max(1, num(bi.maxShift, 2)));
+    var app = document.getElementById('app');
+    if (!app) return;
+    startBurnRefresh();
+    var step = function () {
+      /* 暗屏时整页重栅格毫无意义（遮罩盖着，画面也没内容在变） */
+      if (S.dimOn) return;
+      var now = Date.now();
+      /* 可选刷新先于位移，避免同一 tick 同时做两件重绘工作。 */
+      if (burnRefreshDue(now)) {
+        S.refreshAt = now;
+        S.shiftIndex = 0;
+        location.reload();
+        return;
+      }
+      var idx = S.shiftIndex % BURN_IN_OFFSETS.length;
+      S.shiftIndex = (S.shiftIndex + 1) % BURN_IN_OFFSETS.length;
+      var dx = BURN_IN_OFFSETS[idx][0] * max;
+      var dy = BURN_IN_OFFSETS[idx][1] * max;
+      /* 缩一点点盖住位移留下的边，不然边缘会露出 1~2px 底色 */
+      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.01)';
+      actLog('shift ' + dx + ',' + dy);
+    };
+    step();
+    S.shiftTimer = setInterval(step, every * 1000);
+  }
+
+  /* 周期性整页刷新是可选的补充机制，不单独开定时器，避免与位移定时器叠加。
+   * 这里只记录起始时间；到期判断由 startPixelShift() 的 tick 统一执行。 */
+  function startBurnRefresh() {
+    S.refreshAt = Date.now();
+  }
 
 function bindDim() {
     /* 唤醒的那一下不能穿透到下面的卡片：唤醒后 400ms 内的指针事件一律吞掉 */
@@ -6168,8 +6204,7 @@ function boot() {
     /* 定时刷新设备列表（设置里可关）；熄屏/编辑/弹层时会自己跳过 */
     scheduleEntityRefresh();
     applyPrefs();
-  bindDim();
-  startPixelShift();
+    bindDim();
     /* 负一屏：音乐页自己接管右滑手势和渲染（panel/js/music.js） */
     if (window.MusicUI) window.MusicUI.attach();
 

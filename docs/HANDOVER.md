@@ -26,7 +26,7 @@ Home Assistant 的地址与长期访问令牌，以及一台在线的平板。
 | 保存前探活 | 200 / 401 / `SocketTimeoutException` 三种结果分别提示，失败不关弹层 |
 | 夜间熄屏 + 背光 | `setBrightness 0.35` 且 `dumpsys window windows` 出现 `sbrt=0.35`；唤醒后 `setBrightness -1.0`、`sbrt` 消失；遮罩本身用 `node tools/check-dim.js <序列>`（断言背景 `rgb(0, 0, 0)`、不透明度 1、时钟 ≥200px/≥700 粗） |
 | 卡片比例 | 字号跟卡片走：读 `#grid` 上的 `--fsz/--fsz-t` 与 `.t-icon`/`.t-name`/`.t-val` 的计算值，切 `cols`/`size` 后它们必须跟着变（平板 2 视口 4 列 md ≈ 37.9/17.8/47.4px，6 列 sm ≈ 31.8/15/39.8px——**不低于改之前的 36/15/40**；平板 5 视口 ≈ 54.9/25.8/68.7px）。规则与标定表见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 5c |
-| 防烧屏位移 | `JSB ACT shift 2,1 / 0,1 / 1,1 / -1,-1`；像素级 diff 85% |
+| 防烧屏位移 | 历史记录（非本轮验证）：旧实现曾看到 `JSB ACT shift 2,1 / 0,1 / 1,1 / -1,-1`；像素级 diff 85%。本轮静态复核后仍需按当前 5×5 偏移表另行真机验证 |
 | 热更新（替代 adb reverse） | push 后 `JSB ACT hot reload` → `page finished`，pid 不变 |
 | 内存基线 | 10 分钟 300+ 次推送：DOM 节点 357→359、渲染 8→334，**无 DOM 泄漏** |
 

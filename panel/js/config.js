@@ -24,10 +24,12 @@ window.PANEL_CONFIG = {
     /* 夜间背光（0~1，只作用本窗口；退出调暗恢复系统亮度） */
     brightness: 0.35
   },
-  /* 防烧屏：每隔一段时间把整个界面挪 1~2px（长时间常亮时，静态元素不会把像素烤出残影） */
+  /* 防烧屏：确定性轮换一组偏移；暗屏时暂停，省掉整页重栅格。
+     refreshEveryMin 是可选的补充机制（LCD 残影可设 60～180；0 关闭）。 */
   burnIn: {
-    shiftEverySec: 300,
-    maxShift: 2
+    shiftEverySec: 60,
+    maxShift: 2,
+    refreshEveryMin: 0
   },
   /* 负一屏 · 音乐（右滑进入）
      kind: 'mock' 演示音源 | 'subsonic' 任何 Subsonic 兼容服务 | 'daoliyu' 道理鱼
