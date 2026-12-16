@@ -9,7 +9,7 @@ Home Assistant 的地址与长期访问令牌，以及一台在线的平板。
 
 ## 一、已真机验证（有 logcat／截图／系统属性证据）
 
-设备：MI PAD 2（A3P4661B1BA6），Android 5.1 / MIUI 9.6 / WebView Chromium 57，1024×768 CSS @2x。
+设备：MI PAD 2（A3P4661B1BA6），现刷 LineageOS 13 / Android 6.0.1（已 root）/ WebView Chromium 57，1024×768 CSS @2x；早期真机验证在 Android 5.1 / MIUI 9.6 上完成。
 
 ### 壳 App（目标 ①）
 
@@ -22,7 +22,7 @@ Home Assistant 的地址与长期访问令牌，以及一台在线的平板。
 | 假死自愈 | 自检钩子阻塞主线程 60s → 45s 时 `watchdog: no heartbeat for 45s, reloading` → 页面自恢复。**熄屏时看门狗直接跳过**（Doze 会冻结 WebView 的 JS 定时器，旧版因此在熄屏状态下每 45s 重载一次；见 [docs/REFACTOR.md](docs/REFACTOR.md) R1） |
 | 离家熄屏 | 造两台合成 `person.*` 全 `not_home` → `AndroidBridge.screenTimeout()` 变短（默认 5s）；改回 `home` → 还原设备原值；关掉开关 → 也还原。MIUI 不认超时的 ROM 走全黑兜底（`AndroidBridge.blackoutState()`）。回归：`node tools/check-away.js <序列>`；`WRITE_SETTINGS` 授权见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 5b |
 | 双击返回键逃生口 | 1.5s 内两次 BACK → 进入系统设置（默认桌面被替换时的后路） |
-| 平板内改配置 | 长按状态胶囊 → 写 `/sdcard/HomeControl/ha.json`（`writeText ok: ... (54 chars)`）→ 重连 |
+| 平板内改配置 | 点开或长按 0.8 秒状态胶囊 → 写 `/sdcard/HomeControl/ha.json`（`writeText ok: ... (54 chars)`）→ 重连 |
 | 保存前探活 | 200 / 401 / `SocketTimeoutException` 三种结果分别提示，失败不关弹层 |
 | 夜间熄屏 + 背光 | `setBrightness 0.35` 且 `dumpsys window windows` 出现 `sbrt=0.35`；唤醒后 `setBrightness -1.0`、`sbrt` 消失；遮罩本身用 `node tools/check-dim.js <序列>`（断言背景 `rgb(0, 0, 0)`、不透明度 1、时钟 ≥200px/≥700 粗） |
 | 卡片比例 | 字号跟卡片走：读 `#grid` 上的 `--fsz/--fsz-t` 与 `.t-icon`/`.t-name`/`.t-val` 的计算值，切 `cols`/`size` 后它们必须跟着变（平板 2 视口 4 列 md ≈ 37.9/17.8/47.4px，6 列 sm ≈ 31.8/15/39.8px——**不低于改之前的 36/15/40**；平板 5 视口 ≈ 54.9/25.8/68.7px）。规则与标定表见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 5c |
@@ -110,7 +110,7 @@ HA 里的域分布：`sensor×600 button×139 switch×105 select×93 event×91 n
 
 1. **建令牌**：HA 网页 → 左下角用户名 → 安全 → 长期访问令牌 → 创建，复制出来（形如 `eyJ0eXAiOiJKV1Qi...`）。
 2. **在平板上填**（推荐，不需要电脑）：
-   - 长按右上角状态胶囊 → 「连接设置」
+   - 点开或长按 0.8 秒右上角状态胶囊 → 「连接设置」
    - 地址只写 base 即可，例如 `192.168.1.10:8123`（也可 `http://…` / `https://…` / `wss://…/api/websocket`；**地址与令牌会被自动规整**）
    - 令牌粘贴进去（换行/空格会被自动去掉）
    - 点「保存并重连」→ 先探活：`200` 提示「令牌有效，已保存，正在重连…」；`401` 提示令牌被拒；超时提示「连不上这个地址」
@@ -166,7 +166,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\verify.ps1
 
 | 动作 | 期望 |
 | --- | --- |
-| 长按右上角胶囊 | 连接设置弹层 |
+| 点开或长按 0.8 秒右上角胶囊 | 连接设置弹层 |
 | 点「保存并重连」（地址空） | 提示需填地址，不写文件 |
 | 长按左上角时间 | 诊断页（版本/内存/网络/连通测试） |
 | 点场景「⋯ 更多 N」 | 场景与脚本列表 |
@@ -209,4 +209,4 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Restart
 3. **设备→PC 方向网络不通**：Windows 防火墙静默丢包（6 个端口全部 `SocketTimeoutException` 而非 refused），加规则需管理员权限。
    因此真实协议验证改用**设备内假 HA**（`MainActivity` 反射起 `MockHaServer`，127.0.0.1:8123）。它只在 **debug 变体**里编译，且要 `/sdcard/HomeControl/debug.flag` + `/sdcard/HomeControl/mockha.enabled` 同时存在才起——正式包里既没有这个类也没有调试通道。
 4. **没有 npm 依赖**：Node 24 自带的 npm 在这台机器上坏了（`Class extends value undefined`），所有工具脚本零依赖手写。
-5. **不自动拉起被杀进程**：MIUI 拒绝第三方后台自启广播，靠「默认桌面」角色解决；没有加 AlarmManager（force-stop 会清闹钟，且与双击返回键逃生口冲突）。
+5. **不自动拉起被杀进程**：靠「默认桌面」角色 + 前台服务解决开机与常驻；没有加 AlarmManager（force-stop 会清闹钟，且与双击返回键逃生口冲突）。LineageOS 13 不拦第三方自启广播，但 2GB 内存下 LMK 仍可能杀后台，前台服务已覆盖大部分场景。

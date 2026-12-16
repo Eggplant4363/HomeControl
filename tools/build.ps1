@@ -9,8 +9,8 @@
 [CmdletBinding()]
 param(
     [string]$OutName = "homecontrol.apk",
-    [int]$VersionCode = 135,
-    [string]$VersionName = "0.7.98",
+    [int]$VersionCode = 138,
+    [string]$VersionName = "0.7.101",
     [string]$Variant = "debug"          # debug | release
 )
 
@@ -20,7 +20,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $sdk = $AndroidSdk
 $bt = $BuildTools
 $androidJar = $AndroidJar
-# ��һ�εĲ�����ɾ����apksigner ��͵���д�������ľ� APK ���ܴ��ϲ�һ�µ� v2 ժҪ
+# ��һ�εĲ�����ɾ����apksigner ��͵���д�������ľ�?APK ���ܴ��ϲ�һ�µ� v2 ժҪ
 $staleApk = Join-Path $root ("dist\" + $OutName)
 if (Test-Path $staleApk) { Remove-Item $staleApk -Force -ErrorAction SilentlyContinue }
 $javaHome = $JavaHome
@@ -36,7 +36,7 @@ foreach ($p in @($bt, $androidJar, $javac)) {
 
 # �������һ���м����Ŀ¼��debug �� release �� javac Դ����ͬ��debug �� app/src_debug����
 # ���� build\classes ���� release ����һ�� debug �� MockHaServer.class һ�� dex ��ȥ
-# ��ɳ��� build\classes ���� reparse point������ɾҲɾ��������ľ� class����
+# ��ɳ���?build\classes ���� reparse point������ɾҲɾ��������ľ�?class����
 $b = Join-Path $root $(if ($Variant -eq "release") { "build-release" } else { "build" })
 $dist = Join-Path $root "dist"
 # ����ɾ������ reparse point��DSH �ļ�ɳ����д�� build/ ����ʱ�ļ����ɷ�������
@@ -129,13 +129,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.IO.Compression
 $unsigned = Join-Path $b "unsigned.apk"
 $aligned = Join-Path $b "aligned.apk"
-# ɳ�����һ�ι������µ��ļ����� reparse point��Copy-Item -Force �������ǻ�ʧ�ܣ�
+# ɳ�����һ�ι������µ��ļ�����?reparse point��Copy-Item -Force �������ǻ�ʧ�ܣ�
 # ZipFile::Open(Update) ����being used by another process������ɾ�ٿ���
 foreach ($stale in @($unsigned, $aligned)) {
     if (Test-Path $stale) { Remove-Item $stale -Force -ErrorAction SilentlyContinue }
 }
 Copy-Item $baseApk $unsigned -Force
-# 刚复制出来的文件偶尔被杀软/索引服务短暂占用（Open 报 being used by another process），重试几次
+# 刚复制出来的文件偶尔被杀�?索引服务短暂占用（Open �?being used by another process），重试几次
 $zip = $null
 for ($try = 1; $try -le 6; $try++) {
     try { $zip = [System.IO.Compression.ZipFile]::Open($unsigned, [System.IO.Compression.ZipArchiveMode]"Update"); break }

@@ -35,7 +35,7 @@
 | --- | --- |
 | `MainActivity.java`（~1085 行） | 壳的全部：见下面 §3 |
 | `TlsPolicy.java`（新，163 行） | TLS 策略：局域网 trustAll、域名真校验（自带 ISRG 锚） |
-| `BootReceiver.java` | 开机/QUICKBOOT 自启（MIUI 拒绝后台自启广播，靠 `CATEGORY_HOME` 角色兜住） |
+| `BootReceiver.java` | 开机/QUICKBOOT 自启（早期 MIUI 拒绝后台自启广播；现 LineageOS 上靠 `CATEGORY_HOME` 角色兜住，默认桌面角色仍有效） |
 | `app/src_debug/com/homecontrol/panel/MockHaServer.java` | **只有 debug 变体编译**（849 行假 HA，`127.0.0.1:8123`），release dex 里不存在这个类 |
 
 ---
@@ -97,7 +97,7 @@
 
 - **局域网**（`isPrivateHost()`：`localhost` / IPv4 字面量 / IPv6 字面量）：trustAll + hostname verifier 恒 `true`。自建 HA 常自签证书，信任边界就是这台设备所在的网络。
 - **域名**：走 `TlsPolicy.context()`（系统信任库优先，失败后用 APK 里的锚补验一次：`app/certs/isrgrootx1.pem`、`app/certs/isrg-root-x2.pem`，构建时拷进 `assets/certs/`）。逐环验签名 + `checkValidity()`，最后一环必须落在自带锚上，否则抛 `CertificateException`。
-  - 为什么需要自带锚：MI PAD 2 的 Android 5.1 信任库里没有 ISRG 根证书（Let's Encrypt 2019 之后才进 Android 信任库），所以「真校验」在这块板上原本只能靠 trustAll 假装。
+  - 为什么需要自带锚：MI PAD 2 的信任库里没有 ISRG 根证书（Let's Encrypt 2019 之后才进 Android 信任库；早期 Android 5.1 与现 LineageOS 13 / Android 6.0.1 都一样缺），所以「真校验」在这块板上原本只能靠 trustAll 假装。
   - 实测链：`CN=*.cchong.cc` ← `YE2` ← `Root YE` ← `ISRG Root X2` ←（交叉签）`ISRG Root X1`，4 环，PC JDK17 与平板都验过（`build/TlsTest.java` 是复现脚本）。
 - **WebView 那条通道**（负一屏音频流、`wss://`）用不了 Java 的锚（Chromium 有自己的信任库，Android 5.1 里根本没有 ISRG 根）。所以 `onReceivedSslError`（`MainActivity.java:209`）按**主机范围**放行：局域网 + 面板自己配置的服务器（`sslHostAllowed` 从 `ha.json` 的 `url`、`music.json` 的 `base`、弹层里填的地址抽主机；`schemeHost` 手工解析，因为 `java.net.URL` 不认 `ws:`/`wss:`），其余一律 `cancel()`。**不看错误码**：同一张 LE 证书在 https 页面里 Chromium 报 2（不受信任），在 WebSocket 握手里报 3，Chromium 57 的分类不可靠，护栏是主机白名单本身。实测：`wss://homeass.cchong.cc` 现在 `proceed 3` 并且实时推送通（`first states 433ms`）；配成第三方站点（badssl）时 Java 侧 REST 仍严格拒绝（`SSLHandshakeException: untrusted root`）。Java 侧的真校验在 `TlsPolicy`：逐环验签 + 有效期 + 主机名。
 
@@ -129,10 +129,10 @@
 |---|---|
 | 亮屏（home） | `addFlags(FLAG_KEEP_SCREEN_ON)` + `wakeScreen()`（`FULL_WAKE_LOCK\|ACQUIRE_CAUSES_WAKEUP`，限时自动释放）+ 还原保存的 `SCREEN_OFF_TIMEOUT` / `stay_on_while_plugged_in` + 关掉全黑 |
 | 熄屏（away） | `clearFlags(FLAG_KEEP_SCREEN_ON)` + 把 `SCREEN_OFF_TIMEOUT` 压到 `awayOff`（默认 5s）+ 清掉充电常亮 + 反射 `goToSleep`（不可用就靠超时）+ `offMs+1500ms` 后若屏幕仍亮 → `setBlackout(true)` |
-| 全黑兜底 | `#blackout`（JS 建的纯黑遮罩）+ 本窗口亮度 0.02 —— MIUI 不认我们写的超时（它有自己的省电策略），这条让屏幕看起来灭了 |
+| 全黑兜底 | `#blackout`（JS 建的纯黑遮罩）+ 本窗口亮度 0.02 —— 部分 ROM（早期 MIUI）不认我们写的超时，这条让屏幕看起来灭了 |
 | 卸载/退出 | `onDestroy` 还原两项系统设置，不把设备留在短熄屏值上 |
 
-改系统设置要 `WRITE_SETTINGS`（Android 6+ 是特殊权限：`Settings.System.canWrite()`；设置页有「去系统设置允许」按钮。MIUI 平板 5 那个授权页 `unable to resolve Intent`，开发用 `adb shell appops set com.homecontrol.panel WRITE_SETTINGS allow`，重装 APK 会重置）。Android 5.x 装包即有，所以平板 2 不需要授权。
+改系统设置要 `WRITE_SETTINGS`（Android 6+ 是特殊权限：`Settings.System.canWrite()`；设置页有「去系统设置允许」按钮。MIUI 平板 5 那个授权页 `unable to resolve Intent`，开发用 `adb shell appops set com.homecontrol.panel WRITE_SETTINGS allow`，重装 APK 会重置）。Android 5.x 装包即有；平板 2 刷 LineageOS 13 / Android 6.0.1 后属于 Android 6+，若 `screenTimeout()` 写不进（logcat 有 `WRITE_SETTINGS` 相关告警），用上面那条 appops 命令授权。
 
 回归：`node tools/check-away.js <序列>`（造合成人 → 判离家 → 读 `AndroidBridge.screenTimeout()` 变短 → 判回家 → 读还原）。
 
@@ -218,10 +218,10 @@ dist/homecontrol.apk（debug，含假 HA） / dist/homecontrol-release.apk（rel
 
 | 设备 | 系统 | WebView | 通道 | 备注 |
 | --- | --- | --- | --- | --- |
-| MI PAD 2（latte，`A3P4661B1BA6`） | Android 5.1 / SDK 22，MIUI 9.6，user 构建无 root | Chromium 57（2017，不能升级） | USB adb；`adb tcpip 5555` + `adb connect 10.10.1.78:5555`（重启后 tcpip 失效，要重新插线跑一次） | 1024×768@2x；无 `pidof`；CDP 的 `/json/list` 不给 `webSocketDebuggerUrl`（只有 id）；信任库没有 ISRG 根 |
+| MI PAD 2（latte，`10.10.1.228:5555`） | LineageOS 13 / Android 6.0.1 / SDK 23，已 root（SuperSU 2.45），x86 架构，2 GB RAM | 系统 WebView（Chromium 57 级，2017，不能升级） | 无线 adb：`adb connect 10.10.1.228:5555`（重启后需重新插线跑 `adb tcpip 5555`） | 1024×768@2x；无 `pidof`；CDP 的 `/json/list` 不给 `webSocketDebuggerUrl`（只有 id）；信任库没有 ISRG 根 |
 | Xiaomi Pad 5（nabu，`10.10.1.188`） | Android 13 / SDK 33 | 新 Chromium | 无线调试：配对端口与连接端口是**两个不同端口**（`adb pair` + `adb connect`），每次开「无线调试」两个端口都会变（本次连接 `10.10.1.188:34049`，guid `adb-a30703c6-OjSXZn`） | targetSdk 22 → 装完要 `pm grant` 存储权限；Doze 会冻结定时器（看门狗门控同样适用，另加 `cmd deviceidle whitelist +com.homecontrol.panel`） |
 
-面板布局存在 WebView 的 `localStorage['hc.edit']`（不在 `/sdcard`），所以新装一台平板是空布局，要在设备上「编辑 → ＋添加卡片」；MI PAD 2 的布局没法拷过去（没有 root，也拿不到别的 app 的 data 目录）。
+面板布局存在 WebView 的 `localStorage['hc.edit']`（不在 `/sdcard`），所以新装一台平板是空布局，要在设备上「编辑 → ＋添加卡片」。MI PAD 2 刷了 LineageOS 并有 root 之后，理论上可以直接读 app 私有目录把布局拷到新机（`adb shell su -c ...` 进 `/data/data/com.homecontrol.panel/app/...`）；但**换 WebView 版本仍被系统卡住**（LineageOS 13 只带一个 2017 年级别的 WebView provider，换不了），所以布局迁移的瓶颈已经从「有没有 root」变成「WebView provider 能不能换」——在能换 provider 之前，拷布局也只是把旧 Chromium 的 localStorage 搬到另一台旧 Chromium 上。
 
 ---
 
@@ -246,5 +246,5 @@ dist/homecontrol.apk（debug，含假 HA） / dist/homecontrol-release.apk（rel
 2. **不用 `adb reverse` 做热更新**：这台设备的 adbd 太老，`adb reverse` 报 `protocol fault` 还会打死 adb server → 改用「push 后写 `.rev` 时间戳 + 页面轮询 `mtime`」。
 3. **设备 → PC 方向不通**：Windows 防火墙三个 profile 都开着且未放行入站（6 个端口全 `SocketTimeoutException`），加规则要管理员 → 协议验证用设备内假 HA（debug 变体）。
 4. **没有 npm 依赖**：Node 的 npm 在这台机器上坏了（`Class extends value undefined`），所有工具脚本零依赖手写。
-5. **不自动拉起被杀进程**：MIUI 拒绝第三方后台自启广播 → 靠「默认桌面」角色；没加 AlarmManager（force-stop 会清闹钟，且与双击返回键逃生口冲突）。
+5. **不自动拉起被杀进程**：MIUI 拒绝第三方后台自启广播 → 靠「默认桌面」角色；没加 AlarmManager（force-stop 会清闹钟，且与双击返回键逃生口冲突）。（MI PAD 2 刷 LineageOS 后这条不再受 MIUI 限制，但 LineageOS 13 的 Doze 也会冻结后台，所以「默认桌面 + 看门狗」的策略仍然有效。）
 6. **配置放 `/sdcard`**：方便 `adb push` 与面板自己写；代价是世界可读（含长期令牌）。迁移到 app 私有目录是 REFACTOR.md 里的待办（要同时改 JS 读写点和 push/deploy）。

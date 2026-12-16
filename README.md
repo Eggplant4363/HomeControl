@@ -1,6 +1,6 @@
 # HomeControl · 小米平板2 中控屏
 
-一块挂在墙上的 Home Assistant 中控屏：自研轻量 Web 面板 + 极简安卓壳，跑在 **MI PAD 2**（Android 5.1 / WebView Chromium 57 / x86_64 / 2GB RAM，未 root）上，风格参考米家。
+一块挂在墙上的 Home Assistant 中控屏：自研轻量 Web 面板 + 极简安卓壳，跑在 **MI PAD 2**（LineageOS 13 / Android 6.0.1 / WebView Chromium 57 / x86 / 2GB RAM，已 root）上，风格参考米家。
 
 ## 目录
 
@@ -52,7 +52,7 @@ ha.json.example        HA 地址 + 令牌的配置样例
 
 ## 为什么不用 HA 官方前端
 
-平板的系统 WebView 是 **Chromium 57（2017）**，无 root 无法升级。HA 2023+ 前端依赖 ES2019+/现代 CSS，在这块板上跑不起来。所以面板自研，并遵守实测得出的硬约束：
+平板的系统 WebView 是 **Chromium 57（2017）**。平板 2 已刷 LineageOS 13（Android 6.0.1）并取得 root，但系统 WebView 提供方仍然换不掉，升级不了。HA 2023+ 前端依赖 ES2019+/现代 CSS，在这块板上跑不起来。所以面板自研，并遵守实测得出的硬约束：
 
 - 可用：CSS Grid、CSS 变量、fetch、Promise、WebSocket、localStorage、ES6 class、async/await
 - 不可用：**flex gap**（用 margin 代替）、**backdrop-filter**、**可选链 `?.`**
@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.98` / `versionCode 135`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.101` / `versionCode 138`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -95,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Prod     # 生产形�
 ## 中控屏行为（上墙相关）
 
 - **默认桌面**：壳 App 声明了 `CATEGORY_HOME`，设为默认桌面后开机会直接进面板，不需要解锁或点图标
-- **更新 APK 后会掉回桌面**：`adb install -r` 会杀掉正在运行的面板进程，且 Android 5.1 上更新安装不会再收到开机广播，所以装完必须 `adb shell am start -n com.homecontrol.panel/.MainActivity`（或重启设备）
+- **更新 APK 后会掉回桌面**：`adb install -r` 会杀掉正在运行的面板进程，且部分 ROM 上更新安装不会再收到开机广播，所以装完必须 `adb shell am start -n com.homecontrol.panel/.MainActivity`（或重启设备）
 - **上墙验收**：`powershell -ExecutionPolicy Bypass -File .\tools\verify.ps1` 依次检查 设备在线 / 应用已装 / 按 HOME 进面板 / 系统启动完成 / 重启后自动拉起 / 屏幕常亮 / 无脚本错误，结果写 `docs/verify-report.md` 并留重启后截图 `docs/screens/panel-verify.png`
 - **使用手册**：docs/USAGE.md（接 HA 的两种方式、日常操作、夜间调暗、诊断页、逃生口、更新 APK 的注意事项）
 - **架构**：docs/ARCHITECTURE.md（panel/ 与 Java 壳两层职责、页面地址来源、debug.flag 开关矩阵、MainActivity 职责按行号、TLS 两类主机两套规则、看门狗参数、数据流、构建七步、验证入口）
@@ -103,11 +103,11 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Prod     # 生产形�
 - **性能**：docs/PERFORMANCE.md（Chromium 57 上没有 CPU profile，改用函数级计时 + MutationObserver + logcat + meminfo；基线数字、批次 A/B/C 每条改了什么、改后数字、有意不动的既有优化、下一轮候选）
 - **工具链**：docs/TOOLING.md（每个脚本跑什么、需要什么前提、失败了怎么办；含 env.ps1 变量表与端口表）
 - **全屏常亮**：`FLAG_KEEP_SCREEN_ON`，并带 `SHOW_WHEN_LOCKED / DISMISS_KEYGUARD`，锁屏时也能盖上来
-- **保活（不被系统回收）**：壳 App 起一个前台服务（`app/src/com/homecontrol/panel/KeepAliveService.java`，常驻通知「中控屏运行中」，`FLAG_NO_CLEAR` 划不掉，`START_STICKY` 被杀后系统会重启它）。小米平板2 的日志证据：退出时**没有任何崩溃记录**、也没有 `onStop`，心跳直接断在后台 → 是 MIUI 省电把后台进程杀了。装了这版后还建议在 MIUI「安全中心 → 自启动管理」里放行「中控屏」
+- **保活（不被系统回收）**：壳 App 起一个前台服务（`app/src/com/homecontrol/panel/KeepAliveService.java`，常驻通知「中控屏运行中」，`FLAG_NO_CLEAR` 划不掉，`START_STICKY` 被杀后系统会重启它）。平板当前刷的是 LineageOS 13（无 MIUI 省电干预，但 2GB 内存下 LMK 仍可能杀后台），前台服务 + 看门狗已覆盖大部分场景
 - **断线自愈**：JS 心跳 4s；看门狗只在**屏幕亮着**时判卡死（熄屏 + Doze 会冻结 WebView 定时器，老版本因此在熄屏后每 45s 重载一次，整夜不停），首帧前给 180s 宽限（慢网络下 `first states` 实测可到 35s，原来 45s 阈值会把启动中的页面打断）；页面加载失败按 3s / 10s 重试，最多 10 次后停在「已停止自动重试」而不是无限重试
 - **逃生口**：1.5 秒内连按两次返回键 → 打开系统设置（恢复原桌面：设置 → 主屏幕 → 系统桌面）
 - **配置读取**：`/sdcard/HomeControl/url.txt` 指定页面地址（`file://` 或 `http(s)://`）；`/sdcard/HomeControl/ha.json` 提供 HA 地址与令牌
-- **平板内直接配置**：长按右上角状态胶囊 0.8 秒 → 「连接设置」弹层，填地址 + 令牌点「保存并重连」（写入 `ha.json` 后自动 reload）；点「改用模拟数据」删掉 `ha.json` 回到模拟模式。这样上墙后不用再摸电脑
+- **平板内直接配置**：点 / 长按 0.8 秒右上角状态胶囊 → 「连接设置」弹层，填地址 + 令牌点「保存并重连」（写入 `ha.json` 后自动 reload）；点「改用模拟数据」删掉 `ha.json` 回到模拟模式。这样上墙后不用再摸电脑
 - **夜间 / 空闲熄屏**：空闲 90 秒（夜间 23:00–07:00 只需 20 秒）自动把整屏压成**纯黑**（以前是半透明遮罩，底下卡片的残影会透出来），中间留一个 220px 粗体纯白的大号时间 + 一行日期副行（`11月18日 · 周三`），时间在整屏正中；**不再有「轻触屏幕唤醒」那行提示**——整屏纯黑上只有时间，本身就在说「碰一下」，多余的字反而破坏黑夜里的干净画面；轻触任意位置唤醒，唤醒那一下不会误触下面的卡片。**有音乐在放时**时间抬到上方、底部浮出「封面 + 曲名 + 艺术家 + 进度条 + 已播/总时长」（`panel/js/dimscreen.js` 的 `DimScreen`：只读 `MusicUI.isPlaying()` / `MusicUI.playing()` 和音乐页已有的 `#mFill`/`#mPos`/`#mDur`，不碰播放逻辑、不改播放状态；暂停或退出音乐页后 1 秒内自动收起，没放歌时不占位、时钟也不跳位）。回归：`node tools/check-dim.js <序列>`（读 `getComputedStyle` 断言纯黑、不透明度 1、时钟 ≥200px/≥700 粗）+ `node tools/e2e-dim.js`（24 项：提示节点已删、日期格式、放歌时四要素 + 时钟不跳位、暂停收起）。参数在 `panel/js/config.js` 的 `dim` 段
 - **连背光一起调**：压暗时通过 `window.setAttributes()` 把本窗口的 `screenBrightness` 降到 `dim.brightness`（默认 0.35），退出时传 `-1` 恢复系统亮度。只作用本窗口、不需要 WRITE_SETTINGS 权限；夜里是真的不刺眼、也省电，不是只盖一层黑遮罩
 - **防烧屏位移**：默认每 60 秒把 `#app` 在 5×5 个离散位置之间确定性轮换，单位偏移覆盖 `[-2,2]×[-2,2]`，`maxShift` 只取 1～2，实际位移 = 单位偏移 × `maxShift`（`cfg.burnIn.shiftEverySec` / `maxShift`，`panel/js/app.js` 的 `startPixelShift()`），配合 `scale(1.01)` 盖住边缘。`refreshEveryMin` 默认 `0`，可设 60～180 分钟做一次低频整页刷新，补充处理 LCD 残影；该刷新不单独开 timer，只在位移 tick 中判断，因此最多延迟一个 `shiftEverySec` 周期。暗屏时两种动作都暂停；退出暗屏后不会立即补刷，会等下一次位移 tick 再判断。关闭「防烧屏位移」会清掉位移并停止轮换；若关闭时没有 timer，再开启会从偏移表起点重新开始。
@@ -176,7 +176,7 @@ adb push music.json /sdcard/HomeControl/music.json
 
 ## 接入真实 Home Assistant
 
-**最快的方式**：面板上长按右上角状态胶囊 → 填 HA 地址（如 `http://192.168.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
+**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.168.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
 
 地址和令牌会被自动规整，不用记格式：
 
@@ -273,7 +273,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Mock -Restart
 
 ### 性能与卡顿（老平板上为什么会卡）
 
-这台平板是 2015 年的 x86 Android 5.1，WebView 固定在 Chromium 57，2GB 内存。
+这台平板是 2015 年的 x86 设备，跑 LineageOS 13（Android 6.0.1，已 root），WebView 固定在 Chromium 57，2GB 内存。
 用 `adb shell "dumpsys gfxinfo com.homecontrol.panel"` 量出来的底子就不好：
 
 | 场景 | 帧数 | Janky | p90 | 主要成因 |
@@ -283,7 +283,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Mock -Restart
 | 连点 4 个设置项 | 67 | 68.7% | 69ms / p95 97ms | Slow UI 39、Slow draw 44 |
 | 完全空转 3 秒 | 5 | — | 129ms | Slow draw 3 |
 
-所以「卡」主要是**这台设备的 2D 合成速度**（MIUI 的 `MiuiPerfService … Slow issue draw commands`
+所以「卡」主要是**这台设备的 2D 合成速度**（旧 MIUI 上的 `MiuiPerfService … Slow issue draw commands`
 也是这个意思），不是设置页本身有重活。设置页能做的优化已经做了：
 
 - **点设置项不再重建整个弹层**：只切 `.seg` 的高亮，走 `syncSegRows(key)`
@@ -336,7 +336,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 1. 面板设置里关掉「传感器卡片」和「离线设备」——卡片从 60+ 降到 20 左右，滚动立刻顺很多
 2. 面板设置里把「每行卡片」调成 5 或「卡片大小」调成紧凑（同样面积少滚几屏）
 3. 关掉「防烧屏位移」（默认每 60 秒一次离散偏移轮换；想避免这类 `transform` 重绘时可关闭）
-4. 设备侧：关闭系统动画/关闭 MIUI 省电限制、用 5G WiFi（已连 501_5G）
+4. 设备侧：关闭系统动画/关闭系统的后台省电限制、用 5G WiFi（已连 501_5G）
 
 ### 设置页（显示 / 交互 / 屏幕）
 
@@ -392,10 +392,10 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
    小于 50KB 视为不完整，落地前先写 `.part` 再 `renameTo`。
 4. **安装**：用 `UpdateProvider`（authority `com.homecontrol.panel.upd`，只暴露 cache 目录里那一个文件）给出
    `content://` URI，然后依次尝试 `ACTION_INSTALL_PACKAGE` / `ACTION_VIEW` 的 content:// 与 file:// 两种形态
-   （Android 7 起不再允许 `file://`）。MIUI 5.1 上只有 `ACTION_VIEW + content://` 能起来，所以是「按顺序试」而不是写死一条。
+   （Android 7 起不再允许 `file://`）。旧 MIUI（Android 5.1）上只有 `ACTION_VIEW + content://` 能起来，所以是「按顺序试」而不是写死一条。
 5. **权限**：Android 8+ 一般要求「安装未知应用」授权。面板不预先拦，先直接起安装器；
    起不来时才提示「去授权」（跳 `ACTION_MANAGE_UNKNOWN_APP_SOURCES`），授权回来点「继续安装」即可，
-   不用重新检查/重新下载。Android 5.1（平板2）没有这一步。
+   不用重新检查/重新下载。Android 6.0（平板2 当前系统）没有这一步。
 
 **0.7.40 修掉的「升级拿到的还是旧版」**（2026-11-17 平板实测定位）：
 
@@ -480,7 +480,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 排查/联调时不用真发版：`node tools\dev-release.js 8795 0.7.16` 会在本机起一个假 Release
 （把 `dist/homecontrol.apk` 当附件、JSON 里写本机局域网 IP），再在面板里 `window.__HC_UPDATE_API = 'http://<pc>:8795/release.json'` 指过去，就能把「检查 → 下载 → 安装」跑完整。
 
-真机验收（2026-11-13，MI PAD 2 / Android 5.1 / Chromium 57）：
+真机验收（2026-11-13，MI PAD 2 / Android 5.1 / Chromium 57；平板 2 现运行 LineageOS 13 / Android 6.0.1）：
 ① 真实 GitHub → 「仓库还没有发布任何版本」（网络 + TLS + 404 映射通）；
 ② 指向本地镜像 → 「发现新版本 v0.7.15（177 KB）」→ 下载 0%…100% → 「下载完成，点下面的按钮安装」；
 ③ 点安装 → 系统安装器弹出（`mCurrentFocus=com.android.packageinstaller/.PackageInstallerActivity`，截图 `build/padupd-6-installer.png`）。
@@ -602,7 +602,7 @@ Chromium 57 跑不了 WebRTC/HLS，但 **能直接播 MJPEG**（`<img src>` + `m
    - 或写在 `/sdcard/HomeControl/ha.json` 里同名的 `camStream` 字段（部署时写一次，不用改面板源码）
 4. 面板行为：卡片缩略图变成**实时流**（左上角绿点），详情页大图带「实时 · MJPEG」徽标、按钮变「重连画面」；拉流失败自动退回快照；没配 `camStream` 就还是原来的 8 秒快照
 
-> 为什么不用 go2rtc 的 WebRTC：这块板子 WebView 是 Chromium 57 且无 root 不能升级，WebRTC 用不了；MJPEG 是它唯一能「连续动」的格式（5–15fps，延迟 0.5–1.5s）。
+> 为什么不用 go2rtc 的 WebRTC：这块板子 WebView 是 Chromium 57，平板 2 虽已 root 但系统 WebView 提供方换不掉、升级不了，WebRTC 用不了；MJPEG 是它唯一能「连续动」的格式（5–15fps，延迟 0.5–1.5s）。
 
 ### 摄像头
 
@@ -858,7 +858,7 @@ JSB ACT first states 333ms · 实体 37
 保险起见加了个自检：节点数超过「基线 × 1.6 + 80」就自动重载并提示；打开诊断页时会打一条 `JSB ACT mem <当前>/<基线> limit <上限>`，现场可以直接看数字。
 ## 闪退排查：日志与一键上传（0.7.68+）
 
-老平板（MI PAD 2 / Android 5.1）偶尔「自动闪退」，logcat 一重启就没了、没 root 也读不到 dropbox，所以面板自己记一份：
+老平板（MI PAD 2，早期跑 Android 5.1 且未 root）偶尔「自动闪退」，logcat 一重启就没了、读不到 dropbox，所以面板自己记一份：
 
 | 位置 | 内容 |
 | --- | --- |

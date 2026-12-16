@@ -88,6 +88,11 @@ public class MainActivity extends Activity {
     /** 离家熄屏/在家亮屏：当前策略（true=该亮着），以及熄屏前原来的屏幕超时 */
     private volatile boolean screenHome = true;
     private android.os.PowerManager.WakeLock wakeLock;
+    /** 网络保活锁：应用存活期间常持。没有它，「电池 + 熄屏」会让系统睡过去把 WiFi
+        一起睡掉（MI PAD 2 实测：电池护栏窗口熄屏后 WiFi 断了一个多小时，亮屏才恢复）。
+        拿着它 CPU 不睡、WiFi 链路保持在线，MQTT / person 探测在熄屏时也是活的。
+        屏幕照旧正常熄灭（这是 PARTIAL 锁，不霸着屏幕）。 */
+    private android.os.PowerManager.WakeLock netLock;
     private volatile boolean blackout = false;
     /** 最近一次面板设定的背光百分比（1..100）；-1 = 没设过，按系统亮度换算 */
     private volatile int lastBriPct = -1;
@@ -264,6 +269,15 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        /* 网络保活：见 netLock 字段注释。应用活着就一直拿着——屏幕照灭，链路不断 */
+        try {
+            android.os.PowerManager npm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            netLock = npm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "HomeControl::netKeepAwake");
+            netLock.acquire();
+            Log.i(TAG, "net keep-awake lock acquired");
+        } catch (Throwable t) {
+            Log.w(TAG, "net wake lock failed: " + t);
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(9, 12, 18));
@@ -871,8 +885,12 @@ public class MainActivity extends Activity {
         }
         try {
             if (savedScreenOffMs < 0) {
-                savedScreenOffMs = android.provider.Settings.System
+                int cur = android.provider.Settings.System
                         .getInt(getContentResolver(), android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 60000);
+                /* 低于 10 秒的值只可能是离家策略自己压的（系统设置 UI 最短 15 秒），不可信：
+                   多半是离家期间进程被杀重启，把被压短的 5 秒当成「原值」存了进来。
+                   用常见默认兜底，免得「回家亮屏」每次都恢复成 5 秒。 */
+                savedScreenOffMs = cur >= 10000 ? cur : 60000;
             }
             android.provider.Settings.System.putInt(
                     getContentResolver(), android.provider.Settings.System.SCREEN_OFF_TIMEOUT, ms);
@@ -983,6 +1001,11 @@ public class MainActivity extends Activity {
         goImmersive();
         lastBeat = System.currentTimeMillis();
         if (web != null) web.onResume();
+        /* 屏幕刚亮（电源键/解锁）：告诉面板进入自动调暗宽限期，
+           别几秒内就被夜间/离家规则把亮度拍回百分之几 */
+        if (web != null) {
+            try { web.evaluateJavascript("void (window.__hcWakeGrace && window.__hcWakeGrace())", null); } catch (Throwable t) { }
+        }
     }
 
     @Override
@@ -1057,6 +1080,9 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { }
         try {
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        } catch (Throwable t) { }
+        try {
+            if (netLock != null && netLock.isHeld()) netLock.release();
         } catch (Throwable t) { }
         /* 面板退掉了就别把设备留在「短熄屏 + 不保持唤醒」上：还原原来的两项设置 */
         try {
@@ -1385,17 +1411,41 @@ public class MainActivity extends Activity {
             return readConfig(canon);
         }
 
-        /** 调屏幕背光（只作用于本窗口，不需要 WRITE_SETTINGS 权限）。
-            负数 = 恢复系统亮度。上墙后夜里整屏压暗但背光还 100% 时太刺眼，也省电。 */
+        /** 调屏幕背光：优先 root 直写 sysfs，无 root 则退回窗口亮度（MIUI 最低只到 2%）。
+            负数 = 恢复系统亮度。上墙后夜里整屏压暗但背光还 100% 时太刺眼，也省电。
+            root 模式可突破窗口亮度 0.02 的下限，夜间可压到 0（纯黑）。 */
         @JavascriptInterface
         public void setBrightness(float v) {
             final float val = v;
-            lastBriPct = val < 0 ? -1 : Math.max(1, Math.min(100, Math.round(val * 100)));
+            lastBriPct = val < 0 ? -1 : Math.max(0, Math.min(100, Math.round(val * 100)));
             wantBriPct = lastBriPct;
             ui.post(new Runnable() {
                 @Override
                 public void run() {
                     try {
+                        /* root 可用时尝试 sysfs 直写，突破 2% 下限 */
+                        if (hasRoot() && val >= 0 && val < 0.05f) {
+                            int pct = Math.round(val * 100);
+                            File blDir = findBacklightDir();
+                            if (blDir != null) {
+                                File maxF = new File(blDir, "max_brightness");
+                                File curF = new File(blDir, "brightness");
+                                if (maxF.exists() && curF.exists()) {
+                                    java.io.FileReader fr = new java.io.FileReader(maxF);
+                                    java.io.BufferedReader br = new java.io.BufferedReader(fr);
+                                    String maxLine = br.readLine();
+                                    br.close();
+                                    int max = maxLine != null ? Integer.parseInt(maxLine.trim()) : 255;
+                                    int target = Math.max(0, Math.min(max, Math.round(pct * max / 100f)));
+                                    java.io.FileWriter fw = new java.io.FileWriter(curF);
+                                    fw.write(String.valueOf(target));
+                                    fw.flush();
+                                    fw.close();
+                                    Log.i(TAG, "setBrightness sysfs " + target + "/" + max);
+                                    return;
+                                }
+                            }
+                        }
                         WindowManager.LayoutParams lp = getWindow().getAttributes();
                         lp.screenBrightness = val < 0 ? -1f : (val < 0.02f ? 0.02f : (val > 1f ? 1f : val));
                         getWindow().setAttributes(lp);
@@ -1405,6 +1455,20 @@ public class MainActivity extends Activity {
                     }
                 }
             });
+        }
+
+        /** 找 sysfs 背光设备目录（不同设备路径不同） */
+        private File findBacklightDir() {
+            File base = new File("/sys/class/backlight");
+            if (!base.exists() || !base.isDirectory()) return null;
+            File[] dirs = base.listFiles();
+            if (dirs == null) return null;
+            for (File d : dirs) {
+                if (new File(d, "brightness").exists() && new File(d, "max_brightness").exists()) {
+                    return d;
+                }
+            }
+            return null;
         }
 
         /** 当前亮度百分比（HA 的「中控屏亮度」传感器与设置页滑块都读它） */
@@ -2139,6 +2203,186 @@ public class MainActivity extends Activity {
                 @Override
                 public void run() {
                     finish();
+                }
+            });
+        }
+
+        /* ============ 系统性能优化（root 可选） ============ */
+
+        /** 检测 root 可用性：su -c "id" 返回 uid=0 就算有 root */
+        private volatile Boolean rootAvailable = null;
+
+        @JavascriptInterface
+        public boolean hasRoot() {
+            if (rootAvailable != null) return rootAvailable;
+            try {
+                Process p = Runtime.getRuntime().exec(new String[]{ "su", "-c", "id" });
+                java.io.InputStream is = p.getInputStream();
+                java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is));
+                String line = br.readLine();
+                p.waitFor();
+                if (line != null && line.contains("uid=0")) {
+                    rootAvailable = Boolean.TRUE;
+                    return true;
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "hasRoot failed: " + t);
+            }
+            rootAvailable = Boolean.FALSE;
+            return false;
+        }
+
+        /** 设置 CPU 调度器模式（需要 root）：performance / powersave / ondemand / conservative / schedutil */
+        @JavascriptInterface
+        public boolean setCpuGovernor(String mode) {
+            if (!hasRoot()) return false;
+            if (mode == null) return false;
+            String allowed[] = { "performance", "powersave", "ondemand", "conservative", "schedutil" };
+            boolean ok = false;
+            for (String a : allowed) if (a.equals(mode)) { ok = true; break; }
+            if (!ok) return false;
+            try {
+                String cmd = "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo " + mode + " > $f 2>/dev/null; done";
+                Process p = Runtime.getRuntime().exec(new String[]{ "su", "-c", cmd });
+                int exit = p.waitFor();
+                Log.i(TAG, "setCpuGovernor " + mode + " -> exit " + exit);
+                return exit == 0;
+            } catch (Throwable t) {
+                Log.w(TAG, "setCpuGovernor failed: " + t);
+                return false;
+            }
+        }
+
+        /** 读取当前 CPU 调度器（第一个在线 CPU） */
+        @JavascriptInterface
+        public String getCpuGovernor() {
+            try {
+                java.io.FileReader fr = new java.io.FileReader("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor");
+                java.io.BufferedReader br = new java.io.BufferedReader(fr);
+                String line = br.readLine();
+                br.close();
+                return line == null ? "" : line.trim();
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+
+        /* ============ 系统信息显示 ============ */
+
+        /** 读 /proc/meminfo 和 /proc/swaps，返回 JSON 字符串 */
+        @JavascriptInterface
+        public String memInfo() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("{");
+            try {
+                java.io.FileReader fr = new java.io.FileReader("/proc/meminfo");
+                java.io.BufferedReader br = new java.io.BufferedReader(fr);
+                String line;
+                long memTotal = 0, memFree = 0, memAvailable = 0;
+                while ((line = br.readLine()) != null) {
+                    if (line.startsWith("MemTotal:")) {
+                        memTotal = Long.parseLong(line.replaceAll("[^0-9]", "").trim());
+                    } else if (line.startsWith("MemFree:")) {
+                        memFree = Long.parseLong(line.replaceAll("[^0-9]", "").trim());
+                    } else if (line.startsWith("MemAvailable:")) {
+                        memAvailable = Long.parseLong(line.replaceAll("[^0-9]", "").trim());
+                    }
+                }
+                br.close();
+                sb.append("\"memTotal\":").append(memTotal).append(",");
+                sb.append("\"memFree\":").append(memFree).append(",");
+                sb.append("\"memAvailable\":").append(memAvailable).append(",");
+            } catch (Throwable t) {
+                Log.w(TAG, "memInfo meminfo failed: " + t);
+                sb.append("\"memTotal\":0,\"memFree\":0,\"memAvailable\":0,");
+            }
+            try {
+                java.io.FileReader fr = new java.io.FileReader("/proc/swaps");
+                java.io.BufferedReader br = new java.io.BufferedReader(fr);
+                boolean hasSwap = false;
+                long swapTotal = 0;
+                String line;
+                while ((line = br.readLine()) != null) {
+                    if (line.startsWith("Filename") || line.startsWith("filename")) continue;
+                    hasSwap = true;
+                    String[] parts = line.split("\\s+");
+                    if (parts.length >= 3) {
+                        try { swapTotal += Long.parseLong(parts[2]); } catch (Exception e) { }
+                    }
+                }
+                br.close();
+                sb.append("\"swapOn\":").append(hasSwap).append(",");
+                sb.append("\"swapTotalKB\":").append(swapTotal);
+            } catch (Throwable t) {
+                Log.w(TAG, "memInfo swaps failed: " + t);
+                sb.append("\"swapOn\":false,\"swapTotalKB\":0");
+            }
+            sb.append("}");
+            return sb.toString();
+        }
+
+        /* ============ 动画控制 ============ */
+
+        /** 关闭/开启系统动画（窗口动画、过渡动画、动画时长缩放） */
+        @JavascriptInterface
+        public boolean setAnimations(float scale) {
+            try {
+                android.provider.Settings.Global.putFloat(getContentResolver(), "window_animation_scale", scale);
+                android.provider.Settings.Global.putFloat(getContentResolver(), "transition_animation_scale", scale);
+                android.provider.Settings.Global.putFloat(getContentResolver(), "animator_duration_scale", scale);
+                Log.i(TAG, "setAnimations scale=" + scale);
+                return true;
+            } catch (Throwable t) {
+                Log.w(TAG, "setAnimations failed: " + t);
+                return false;
+            }
+        }
+
+        /** 读取当前动画缩放值 */
+        @JavascriptInterface
+        public float getAnimations() {
+            try {
+                return android.provider.Settings.Global.getFloat(getContentResolver(), "window_animation_scale", 1f);
+            } catch (Throwable t) {
+                return 1f;
+            }
+        }
+
+        /* ============ 电池优化白名单 ============ */
+
+        /** 检查本应用是否在电池优化白名单中 */
+        @JavascriptInterface
+        public boolean isIgnoringBatteryOptimizations() {
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+                if (pm == null) return false;
+                if (Build.VERSION.SDK_INT >= 23) {
+                    return pm.isIgnoringBatteryOptimizations(getPackageName());
+                }
+                /* Android 5.x: no Doze, effectively not subject to battery optimization */
+                return true;
+            } catch (Throwable t) {
+                Log.w(TAG, "isIgnoringBatteryOptimizations failed: " + t);
+                return false;
+            }
+        }
+
+        /** 请求加入电池优化白名单（API 23+ 弹系统对话框；5.x 直接返回 true） */
+        @JavascriptInterface
+        public void requestIgnoreBatteryOptimizations() {
+            if (Build.VERSION.SDK_INT < 23) return;
+            ui.post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                        i.setData(Uri.fromParts("package", getPackageName(), null));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        Log.i(TAG, "requested battery optimization exemption");
+                    } catch (Throwable t) {
+                        Log.w(TAG, "requestIgnoreBatteryOpt failed: " + t);
+                    }
                 }
             });
         }

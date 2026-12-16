@@ -10,14 +10,16 @@
 
   var el = {};
   var toastTimer = null;
-  /* 防烧屏：确定性轮换 5×5 偏移，保证 maxShift=2 时确实覆盖到 ±2px；
+  /* 防烧屏：确定性轮换 7×7 偏移，保证 maxShift=2 时确实覆盖到 ±6px；
    * 旧随机逻辑可能连续抽到相同或很接近的位置，这里按顺序遍历所有位置。 */
   var BURN_IN_OFFSETS = [
-    [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2],
-    [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1],
-    [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0],
-    [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1],
-    [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]
+    [-3, -3], [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [3, -3],
+    [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2],
+    [-3, -1], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [3, -1],
+    [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0],
+    [-3, 1], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [3, 1],
+    [-3, 2], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [3, 2],
+    [-3, 3], [-2, 3], [-1, 3], [0, 3], [1, 3], [2, 3], [3, 3]
   ];
   var S = { lastErr: '', lastProbe: null,
     states: {},
@@ -40,9 +42,11 @@
     shiftTimer: null,
     shiftIndex: 0,
     refreshAt: 0,
-    /* 自动亮度：briAutoReal = 上一次评估出的规则签名（''=无规则）；briMin = 上次泵过的分钟 */
+    /* 自动亮度：briAutoReal = 上一次评估出的规则签名（''=无规则）；briMin = 上次泵过的分钟；
+       briGraceUntil = 唤醒宽限期截止时刻（ms 时间戳）：宽限期内自动调暗规则不压亮度 */
     briAutoReal: null,
     briMin: '',
+    briGraceUntil: 0,
     status: { connected: false, text: '连接中…' },
     real: false,
     names: null,
@@ -1058,7 +1062,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10 };
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -1122,6 +1126,9 @@
     applyTheme(p.theme);
     applyScreenPolicy();      /* 关掉了「离家熄屏」就立刻恢复常亮 */
     applyDimLyric();          /* 息屏歌词字号跟着设置走 */
+    applyAnimOff();           /* 动画开关 */
+    applyCpuPerf();           /* CPU 调度器 */
+    applyBattWhitelist();     /* 电池优化白名单 */
   }
 
   /* 息屏歌词字号：当前行按 lyricSize，下一行按同比例缩（CSS 默认 36/20 ≈ .55）。
@@ -1133,6 +1140,38 @@
     var nx = document.getElementById('dimLrNext');
     if (ln) ln.style.fontSize = sz + 'px';
     if (nx) nx.style.fontSize = Math.round(sz * 0.55) + 'px';
+  }
+
+  /* 关闭/开启系统动画：通过 AndroidBridge.setAnimations 控制全局动画缩放 */
+  function applyAnimOff() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setAnimations) {
+        AndroidBridge.setAnimations(prefs().animOff ? 0 : 1);
+      }
+    } catch (e) { }
+  }
+
+  /* CPU 调度器：有 root 时设 performance，无 root 则静默跳过 */
+  function applyCpuPerf() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setCpuGovernor) {
+        if (prefs().cpuPerf) {
+          AndroidBridge.setCpuGovernor('performance');
+        }
+      }
+    } catch (e) { }
+  }
+
+  /* 电池优化白名单：检查状态，未加入则提示用户授权 */
+  function applyBattWhitelist() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.isIgnoringBatteryOptimizations) {
+        var ignored = AndroidBridge.isIgnoringBatteryOptimizations();
+        if (!ignored && prefs().battWhitelist) {
+          AndroidBridge.requestIgnoreBatteryOptimizations();
+        }
+      }
+    } catch (e) { }
   }
 
   /* ---------------- 皮肤（深色 / 明亮） ---------------- */
@@ -3820,9 +3859,9 @@
     setTimeout(function () { location.reload(); }, 4000);
   }
   /* 防烧屏：确定性轮换整体位移。像素级偏移看不出来，但静态的时钟/卡片边框不会一直压在同一个物理像素上。
-   * 旧随机 ±max 会连续抽到同一位置；改为 5×5 偏移循环，保证 maxShift=2 时覆盖 ±2px。
+   * 旧随机 ±max 会连续抽到同一位置；改为 7×7 偏移循环，保证 maxShift=2 时覆盖 ±6px。
    * refreshEveryMin 是可选的低频整页刷新，用于补充处理 LCD 残影；默认 0 关闭。
-   * transform 只作用 #app 合成层，不触发整页布局；scale(1.01) 盖住位移露出的边缘。 */
+   * transform 只作用 #app 合成层，不触发整页布局；scale(1.02) 盖住位移露出的边缘。 */
   function burnRefreshDue(now) {
     var min = num(cfg.burnIn && cfg.burnIn.refreshEveryMin, 0);
     return min > 0 && now - S.refreshAt >= min * 60000;
@@ -3851,8 +3890,8 @@
       S.shiftIndex = (S.shiftIndex + 1) % BURN_IN_OFFSETS.length;
       var dx = BURN_IN_OFFSETS[idx][0] * max;
       var dy = BURN_IN_OFFSETS[idx][1] * max;
-      /* 缩一点点盖住位移留下的边，不然边缘会露出 1~2px 底色 */
-      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.01)';
+      /* 缩一点点盖住位移留下的边，不然边缘会露出 6px 底色 */
+      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.02)';
       actLog('shift ' + dx + ',' + dy);
     };
     step();
@@ -3878,6 +3917,7 @@ function bindDim() {
     };
     var wake = function (ev) {
       if (guard(ev)) return;
+      briGraceTouch();   /* 用户在：宽限期内自动调暗不压亮度 */
       if (S.dimOn) {
         swallowUntil = new Date().getTime() + 400;
         if (ev && ev.preventDefault) ev.preventDefault();
@@ -4454,11 +4494,24 @@ function bindDim() {
     if (autoBriNightOn()) return 'night:' + Math.max(1, Math.min(100, num(p.nightBri, 20)));
     return '';
   }
+  /* 唤醒宽限期：用户碰屏/亮屏后的 BRI_GRACE_MS 内，自动调暗规则不压亮度（见 autoBriPump）。
+     Java 侧 onResume（电源键亮屏）会调 __hcWakeGrace。 */
+  var BRI_GRACE_MS = 3 * 60 * 1000;
+  function briGraceTouch() { S.briGraceUntil = new Date().getTime() + BRI_GRACE_MS; }
+  window.__hcWakeGrace = briGraceTouch;
   /* 泵：每分钟一次 + 人员/设置变化时立即。规则「切换」了才动手（无规则↔夜间↔离家，
      或等级改了）：规则没切换时屏幕不归它管——用户中途手动拖亮度条不会被抢回去。
      force=true（规则设置本身被改）时立即重算；熄屏待机期间亮度归调暗管，泵不碰。 */
   function autoBriPump(force) {
     if (S.dimOn) return;
+    /* 唤醒宽限：用户碰过屏后的 BRI_GRACE_MS 内不让自动调暗把亮度压回去——
+       否则刚唤醒屏幕几秒内就被「夜间/离家」规则拍回百分之几，看着像没亮屏
+       （2026-12-16 夜实测：夜间亮度 5% 一唤醒就被压回）。
+       宽限期内清掉「已应用」记录，宽限期一过泵会按当前规则重新压上。 */
+    if (new Date().getTime() < (S.briGraceUntil || 0)) {
+      S.briAutoReal = null;
+      return;
+    }
     var sig = autoBriWant();
     if (!force && sig === S.briAutoReal) return;
     S.briAutoReal = sig;
@@ -4908,6 +4961,7 @@ function bindDim() {
         segRow('夜间调暗', 'night', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('防烧屏位移', 'burn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        segRow('关闭系统动画', 'animOff', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         dimContentHtml();
     }
     if (tab === 'music') {
@@ -4953,12 +5007,18 @@ function bindDim() {
       if (window.HCUpdate) return window.HCUpdate.sectionHtml();
       return '<div class="set-sec">升级</div><div class="sheet-desc">这个版本没有升级模块。</div>';
     }
-    return '<div class="set-sec">这台平板</div>' + aboutRowsHtml() +
-      '<div class="set-sec">维护</div>' +
-      /* 「完成」由 panelSheetHtml 的全局按钮提供，这里不再重复一个 */
-      '<div class="cfg-actions"><button class="btn" data-act="pref-reset">恢复默认设置</button>' +
-      '<button class="btn" data-act="panel-reload">重新加载面板</button></div>' +
-      diagLogHtml();
+    if (tab === 'about') {
+      return '<div class="set-sec">系统性能</div>' +
+        segRow('CPU 调度', 'cpuPerf', [{ v: true, t: '性能' }, { v: false, t: '默认' }]) +
+        '<div class="set-sec">电池优化</div>' +
+        segRow('忽略电池优化', 'battWhitelist', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        '<div class="set-sec">这台平板</div>' + aboutRowsHtml() + memInfoRow() +
+        '<div class="set-sec">维护</div>' +
+        '<div class="cfg-actions"><button class="btn" data-act="pref-reset">恢复默认设置</button>' +
+        '<button class="btn" data-act="panel-reload">重新加载面板</button></div>' +
+        diagLogHtml();
+    }
+    return '';
   }
 
   /** 诊断日志：文件位置 + 大小 + 上传/另存/清空（实际干活在 panel/js/diaglog.js） */
@@ -5017,6 +5077,21 @@ function bindDim() {
       infoRow('实体', Object.keys(S.states || {}).length + ' 个') +
       infoRow('视口', window.innerWidth + '×' + window.innerHeight + ' @' + (window.devicePixelRatio || 1) + 'x') +
       infoRow('内核', (m ? m[1] : '未知') + ' · WebView');
+  }
+
+  /* 系统内存/交换信息（P4）：读 AndroidBridge.memInfo() */
+  function memInfoRow() {
+    try {
+      if (typeof AndroidBridge !== 'undefined' && AndroidBridge.memInfo) {
+        var info = JSON.parse(AndroidBridge.memInfo());
+        var totalMB = Math.round((info.memTotal || 0) / 1024);
+        var availMB = Math.round((info.memAvailable || 0) / 1024);
+        var swapMB = Math.round((info.swapTotalKB || 0) / 1024);
+        return infoRow('内存', totalMB + ' MB 总 / ' + availMB + ' MB 可用') +
+          infoRow('交换分区', info.swapOn ? (swapMB + ' MB') : '未启用');
+      }
+    } catch (e) { }
+    return '';
   }
 
   function panelSheetHtml() {
@@ -5301,6 +5376,9 @@ function bindDim() {
         if (pkey.indexOf('batt') === 0) battGuard();
         if (pkey === 'entRefresh') scheduleEntityRefresh();
         if (pkey === 'awayScreen' || pkey === 'awayOff') applyScreenPolicy();
+        if (pkey === 'animOff') applyAnimOff();
+        if (pkey === 'cpuPerf') applyCpuPerf();
+        if (pkey === 'battWhitelist') applyBattWhitelist();
         return;
       }
       if (act === 'screen-auth') {
@@ -5312,7 +5390,7 @@ function bindDim() {
       }
       if (act === 'pref-reset') {
         resetPrefs();
-        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri'].forEach(repaintSegRow);
+        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri', 'animOff', 'cpuPerf', 'battWhitelist'].forEach(repaintSegRow);
         scheduleEntityRefresh();
         applyScreenPolicy();
         autoBriPump(true);   /* 恢复默认后规则全关：把压着的亮度放回基线 */
