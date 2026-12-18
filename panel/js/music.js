@@ -82,6 +82,10 @@
     if (window.__PANEL_ACTLOG__) window.__PANEL_ACTLOG__('music ' + what);
     else if (window.AndroidBridge && AndroidBridge.log) AndroidBridge.log('MUSIC ' + what);
   }
+  /* 回调主面板把歌词当状态上报 HA（app.js 暴露 window.__HC_MUSIC_REPORT__） */
+  function notifyHA() {
+    try { if (window.__HC_MUSIC_REPORT__) window.__HC_MUSIC_REPORT__(); } catch (e) { }
+  }
   function bridge() { return window.AndroidBridge || null; }
 
   /** 秒 → 3:07（负值 / 非法都当 0） */
@@ -986,10 +990,12 @@
     });
     a.addEventListener('play', function () {
       S.playing = true; paintTransport(); markPlaying(); startTick();
+      notifyHA();
       if (S.track && S.status !== 'error' && S.status !== 'mock') setStatus('ok', '正在播放');
     });
     a.addEventListener('pause', function () {
       S.playing = false; paintTransport(); markPlaying();
+      notifyHA();
       if (S.track && S.status !== 'error' && S.status !== 'mock') setStatus('ok', '已暂停');
     });
     a.addEventListener('error', function () {
@@ -1055,6 +1061,7 @@
     markRecent(track && track.id);
     S.track = track;
     S.lyrics = null; S.lyricIdx = -1; paintLyrics();
+    notifyHA();
     paintNow();
     paintList();          /* 切歌要重建列表（当前行要挪位置），这里不是每事件路径 */
     setStatus(S.status === 'error' ? 'error' : (S.status === 'mock' ? 'mock' : 'ok'), S.status === 'mock' ? '演示音源 · ' + (track.artist || '') : '正在播放');
@@ -1208,6 +1215,7 @@
     S.qt = 0;
     paintNow(); paintTransport(); paintLyrics(); paintList();
     setStatus('ok', '已停止');
+    notifyHA();
     return true;
   }
 
@@ -1840,7 +1848,7 @@
   function updateLyric() {
     var L = S.lyrics && S.lyrics.lines;
     if (!L || !L.length) return;
-    if (lyricIdxNow() !== S.lyricIdx) paintLyrics();
+    if (lyricIdxNow() !== S.lyricIdx) { paintLyrics(); notifyHA(); }
   }
 
   function paintVol() {

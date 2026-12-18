@@ -9,8 +9,8 @@
 [CmdletBinding()]
 param(
     [string]$OutName = "homecontrol.apk",
-    [int]$VersionCode = 138,
-    [string]$VersionName = "0.7.101",
+    [int]$VersionCode = 139,
+    [string]$VersionName = "0.7.102",
     [string]$Variant = "debug"          # debug | release
 )
 

@@ -1205,7 +1205,8 @@
     get conn() { return 'binary_sensor.homecontrol_panel_' + selfSlug() + '_connected'; },
     get batt() { return 'sensor.homecontrol_panel_' + selfSlug() + '_battery'; },
     get charg() { return 'binary_sensor.homecontrol_panel_' + selfSlug() + '_charging'; },
-    get dark() { return 'switch.homecontrol_panel_' + selfSlug() + '_dark_mode'; }
+    get dark() { return 'switch.homecontrol_panel_' + selfSlug() + '_dark_mode'; },
+    get lyric() { return 'sensor.homecontrol_panel_' + selfSlug() + '_lyric'; }
   };
   var selfWritten = {};      /* 我们最后写出去的值 */
   var selfWriteAt = {};      /* 写出去的时刻：HA 的值比这晚 2 秒以上才算「别人改的」，
@@ -1246,11 +1247,40 @@
     }
   }
 
+  /* 歌词当状态上报 HA：music.js 在行变化/播放/暂停/切歌/停止时回调 __HC_MUSIC_REPORT__；reportSelf 每 60 秒兜底刷新 */
+  function reportLyric() {
+    if (!S.real) return;
+    var mu = window.MusicUI;
+    var title = '', artist = '', album = '', line = '', next = '', playing = false;
+    if (mu) {
+      try {
+        var t = mu.playing ? mu.playing() : null;
+        if (t) { title = t.title || ''; artist = t.artist || ''; album = t.album || ''; }
+        playing = !!(mu.isPlaying && mu.isPlaying());
+        var L = mu.lyrics ? mu.lyrics() : null;
+        var idx = mu.lyricLine ? mu.lyricLine() : -1;
+        if (L && L.lines && idx >= 0 && idx < L.lines.length) {
+          line = L.lines[idx].text || '';
+          if (idx + 1 < L.lines.length) next = L.lines[idx + 1].text || '';
+        }
+      } catch (e) { }
+    }
+    if (line.length > 200) line = line.slice(0, 200);
+    var state = line || (playing ? '…' : 'off');
+    selfPost(SELF.lyric, state, {
+      friendly_name: 'HomeControl 面板 · 歌词',
+      title: title, artist: artist, album: album,
+      next_line: next, playing: playing,
+      last_seen: new Date().toISOString(), by: 'panel'
+    });
+  }
+
   function reportSelf() {
     if (!S.real) return;
     var info = selfInfo();
     var online = !!(S.status && S.status.connected);
     var seen = new Date().toISOString();
+    reportLyric();
     var name = 'HomeControl 面板（' + info.model + '）';
     selfPost(SELF.main, online ? 'online' : 'offline', {
       friendly_name: name, model: info.model, app_version: info.ver, sdk: info.sdk,
@@ -3817,9 +3847,13 @@
   }
 
   function enterDim() {
-    actLog('dim enter');
-    S.briAutoReal = null;                        /* 熄屏期间亮度归调暗管：自动规则暂停，exitDim 再重评 */
-    setBacklight(num(dimCfg().brightness, 0.35));
+    /* 背光优先级（2026-12-17 需求）：夜间/离家自动调暗 ＞ 空闲遮罩亮度。
+       规则命中时遮罩背光跟着规则走（夜间 5% 就是真 5%，不再被遮罩兜底的 35% 顶掉）；
+       没有规则命中才用 dim.brightness（config.js 可配，默认 0.35）。 */
+    var sig = autoBriWant();
+    actLog('dim enter' + (sig ? ' ' + sig : ''));
+    S.briAutoReal = null;                        /* 遮罩态泵不碰亮度；exitDim 时再按规则重评 */
+    setBacklight(sig ? parseInt(sig.split(':')[1], 10) / 100 : num(dimCfg().brightness, 0.35));
     if (S.sheetItem || S.sheetEntity) { scheduleDim(); return; }
     if (el.dim) {
       /* 纯黑不透明：以前按 level/nightLevel 写成半透明，底下卡片的残影会透出来 */
@@ -5554,6 +5588,7 @@ function bindDim() {
   window.__PANEL_ACTLOG__ = function (w) { actLog(w); };
   window.__PANEL_CANCEL_TAP__ = cancelPanelTap;
   window.__PANEL_OPEN_MUSIC_CFG__ = function () { openMusicCfgSheet(); };
+  window.__HC_MUSIC_REPORT__ = function () { reportLyric(); };
 
   /* ---------------- 事件通知（notify.js）宿主 ---------------- */
   /* 通知/关注清单用的名字：优先卡片的 displayName（带房间/设备前缀），没卡片退到 HA 的 friendly_name */
