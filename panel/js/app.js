@@ -1062,7 +1062,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true };
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -1357,8 +1357,105 @@
     }, function () { patch(sw, on ? 'off' : 'on', null); });
   }
 
+  /* ---------------- 软件停充（没插座时的替代方案：root 直接写充电芯片 enable_charging） ---------------- */
+  /* 实测 2026-12-20/21：写 0 停充确实断电（转电池放电），但 100% 恒压区芯片约 30 秒
+     自动回充（和读无关，静默也恢复）——硬件特性。所以停充状态下每拍用 Android 电池
+     状态（不碰 sysfs）检测复活并立即重新停充（拉锯）；停没停自己记在 hc.battSoftOn，
+     电量走 selfInfo()/HA 实体，全程不读 sysfs 节点。 */
+  function battSoftOn() {
+    try { return localStorage.getItem('hc.battSoftOn') !== '0'; } catch (e) { return true; }
+  }
+  function battSoftSave(on) {
+    try { localStorage.setItem('hc.battSoftOn', on ? '1' : '0'); } catch (e) { }
+  }
+  function battSoftWrite(on) {
+    try {
+      if (typeof AndroidBridge === 'undefined' || !AndroidBridge.setCharging) return false;
+      var ok = AndroidBridge.setCharging(on) !== false;
+      if (ok) battSoftWriteAt = Date.now();
+      return ok;
+    } catch (e) { return false; }
+  }
+  var battSoftFailAt = 0;
+  var battSoftWriteAt = 0;
+  var battSoftReAt = 0;
+  /* 芯片是否在充电：用 Android 电池状态（CHARGING/FULL = 充电），不读 sysfs */
+  function battSoftCharging() {
+    try {
+      if (typeof AndroidBridge === 'undefined' || !AndroidBridge.battery) return false;
+      return JSON.parse(AndroidBridge.battery()).charging === true;
+    } catch (e) { return false; }
+  }
+  /* 拉锯：恒压区芯片会自动回充，停充状态下检测到就立即重新停充；自己写完 10 秒宽限防状态滞后误判 */
+  function battSoftRevive(level) {
+    try {
+      if (Date.now() - battSoftWriteAt < 10000) return;
+      if (!battSoftCharging()) return;
+      battSoftWrite(false);
+      var now = Date.now();
+      if (now - battSoftReAt > 300000) {
+        battSoftReAt = now;
+        actLog('battGuard 软件 ' + level + '%：检测到芯片回充，已重新停充');
+      }
+    } catch (e) { }
+  }
+  /* 逻辑和插座版一致：≥95 / ≤15 硬护栏；开了自动保养再按 battLow–battHigh 区间；区间内保持上次决策 */
+  function battSoftGuard(p) {
+    var level = battReadLevel();
+    if (level < 0) return battAlive('软件停充：读不到电量');
+    var prevOn = battSoftOn();
+    var wantOn = prevOn, why = '';
+    if (level >= BATT_RAIL_HIGH) { wantOn = false; why = '护栏'; }
+    else if (level <= BATT_RAIL_LOW) { wantOn = true; why = '护栏'; }
+    else if (p.battGuard) {
+      var low = num(p.battLow, 40), high = num(p.battHigh, 80);
+      if (level >= high) { wantOn = false; why = '保养'; }
+      else if (level <= low) { wantOn = true; why = '保养'; }
+    }
+    if (wantOn === prevOn && S.battSoftSynced) {
+      if (!prevOn) battSoftRevive(level);
+      return battAlive(level + '%，软件停充' + (prevOn ? '充电中' : '已停充') +
+        (p.battGuard ? '，区间 ' + num(p.battLow, 40) + '–' + num(p.battHigh, 80) + '%' : ''));
+    }
+    if (!battSoftWrite(wantOn)) {
+      var now = Date.now();
+      if (now - battSoftFailAt > 600000) {
+        battSoftFailAt = now;
+        actLog('battGuard 软件停充：写入失败（root 被拒或充电节点不存在）');
+      }
+      return;
+    }
+    battSoftFailAt = 0;
+    S.battSoftSynced = true;
+    if (wantOn !== prevOn) {
+      battSoftSave(wantOn);
+      S.battLast = { at: Date.now(), act: wantOn ? 'on' : 'off', level: level };
+      actLog('battGuard 软件 ' + level + '% → ' + (wantOn ? '恢复充电' : '停止充电') + '（' + why + '）');
+      toast('电池' + (why === '护栏' ? '保护' : '保养') + '（软件停充）：' + (wantOn ? '已恢复充电' : '已停止充电，平板用电池供电') + '（' + level + '%）');
+    }
+  }
+  /* 软件停充开关变化：关掉时若正处于停充，恢复充电，别把设备丢在没人管的停充状态里 */
+  function applyBattSoft() {
+    try {
+      if (prefs().battSoft) {
+        if (typeof AndroidBridge !== 'undefined' && AndroidBridge.hasRoot && !AndroidBridge.hasRoot()) {
+          toast('软件停充需要 root：当前设备不可用，护栏不会动作');
+        }
+        return;
+      }
+      if (!battSoftOn()) {
+        battSoftWrite(true);
+        battSoftSave(true);
+        S.battSoftSynced = false;
+        actLog('battGuard 软件停充已关闭 → 恢复充电');
+      }
+    } catch (e) { }
+  }
+
   function battGuard() {
     var p = prefs();
+    /* 软件停充开着就优先于插座方案（不管有没有选充电开关实体） */
+    if (p.battSoft) return battSoftGuard(p);
     var sw = p.battSwitch;
     if (!sw) return;
     var level = battReadLevel();
@@ -5010,6 +5107,7 @@ function bindDim() {
     if (tab === 'batt') {
       return '<div class="set-sec">电池保养</div>' +
         segRow('自动保养', 'battGuard', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        segRow('软件停充', 'battSoft', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         '<div class="set-row"><div class="set-k">充电开关</div><div class="set-v">' +
         '<button class="btn" data-act="batt-switch">' + esc(battSwitchLabel()) + '</button></div></div>' +
         pickRowHtml('battLow') +
@@ -5017,7 +5115,10 @@ function bindDim() {
         '<div class="set-row"><div class="set-k">最近动作</div><div class="set-v">' + esc(battLastLabel()) + '</div></div>' +
         '<div class="sheet-desc">只要选了充电开关，这两条硬保护就一直生效、不随「自动保养」开关走：' +
         '电量 ≥' + BATT_RAIL_HIGH + '% 一定断电（防鼓包），≤' + BATT_RAIL_LOW + '% 一定通电（防趴窝）。' +
-        '守护跑在面板里，面板没在跑的时候它管不到，所以只能当「尽量别充太满」用。</div>';
+        '「软件停充」开着时不用插座：面板直接控制充电芯片（需 root），停充期间平板用电池供电，' +
+        '硬护栏与保养区间和插座方案一样，且它优先于充电开关。' +
+        '注意：100% 恒压区芯片约 30 秒会自动回充，护栏检测到回充会立即重新停充（拉锯），但无法完全阻止；' +
+        '真要断电还得靠智能插座。守护跑在面板里，面板没在跑的时候它管不到，所以只能当「尽量别充太满」用。</div>';
     }
     if (tab === 'notify') return window.HCNotify ? window.HCNotify.sectionHtml() : '<div class="set-sec">通知</div><div class="sheet-desc">这个版本没有通知模块。</div>';
     if (tab === 'cards') {
@@ -5408,6 +5509,7 @@ function bindDim() {
         else if (pkey === 'allCards') renderGrid(true);
         else if (pkey === 'sensors' || pkey === 'offline') renderGrid(true);
         if (pkey.indexOf('batt') === 0) battGuard();
+        if (pkey === 'battSoft') applyBattSoft();
         if (pkey === 'entRefresh') scheduleEntityRefresh();
         if (pkey === 'awayScreen' || pkey === 'awayOff') applyScreenPolicy();
         if (pkey === 'animOff') applyAnimOff();
@@ -5424,7 +5526,8 @@ function bindDim() {
       }
       if (act === 'pref-reset') {
         resetPrefs();
-        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri', 'animOff', 'cpuPerf', 'battWhitelist'].forEach(repaintSegRow);
+        applyBattSoft();   /* 软件停充被重置回「关」：若正停充就恢复充电 */
+        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'battSoft', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri', 'animOff', 'cpuPerf', 'battWhitelist'].forEach(repaintSegRow);
         scheduleEntityRefresh();
         applyScreenPolicy();
         autoBriPump(true);   /* 恢复默认后规则全关：把压着的亮度放回基线 */

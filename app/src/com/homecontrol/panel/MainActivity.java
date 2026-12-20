@@ -2212,15 +2212,24 @@ public class MainActivity extends Activity {
         /** 检测 root 可用性：su -c "id" 返回 uid=0 就算有 root */
         private volatile Boolean rootAvailable = null;
 
+        /** su 绝对路径兜底：App 进程的 PATH 不一定包含 su 所在目录（实测 exec("su") 会因此静默失败） */
+        private String suBin() {
+            String c[] = { "/system/xbin/su", "/system/bin/su", "/sbin/su", "/system/sbin/su" };
+            for (String p : c) if (new java.io.File(p).canExecute()) return p;
+            return "su";
+        }
+
         @JavascriptInterface
         public boolean hasRoot() {
             if (rootAvailable != null) return rootAvailable;
             try {
-                Process p = Runtime.getRuntime().exec(new String[]{ "su", "-c", "id" });
+                String su = suBin();
+                Process p = Runtime.getRuntime().exec(new String[]{ su, "-c", "id" });
                 java.io.InputStream is = p.getInputStream();
                 java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(is));
                 String line = br.readLine();
-                p.waitFor();
+                int exit = p.waitFor();
+                Log.i(TAG, "hasRoot via " + su + " exit=" + exit + " out=" + line);
                 if (line != null && line.contains("uid=0")) {
                     rootAvailable = Boolean.TRUE;
                     return true;
@@ -2243,7 +2252,7 @@ public class MainActivity extends Activity {
             if (!ok) return false;
             try {
                 String cmd = "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo " + mode + " > $f 2>/dev/null; done";
-                Process p = Runtime.getRuntime().exec(new String[]{ "su", "-c", cmd });
+                Process p = Runtime.getRuntime().exec(new String[]{ suBin(), "-c", cmd });
                 int exit = p.waitFor();
                 Log.i(TAG, "setCpuGovernor " + mode + " -> exit " + exit);
                 return exit == 0;
@@ -2264,6 +2273,23 @@ public class MainActivity extends Activity {
                 return line == null ? "" : line.trim();
             } catch (Throwable t) {
                 return "";
+            }
+        }
+
+        /** 软件停充（需要 root）：MI PAD 2 的 bq2589x 充电芯片。on=false 停止充电（平板转电池供电），true 恢复充电。
+         *  芯片节点只写不读；实测 100% 恒压区芯片约 30 秒自动回充（与读无关），由 JS 护栏检测电池状态后重写。 */
+        @JavascriptInterface
+        public boolean setCharging(boolean on) {
+            if (!hasRoot()) return false;
+            try {
+                String cmd = "echo " + (on ? 1 : 0) + " > /sys/class/power_supply/bq2589x_charger/enable_charging";
+                Process p = Runtime.getRuntime().exec(new String[]{ suBin(), "-c", cmd });
+                int exit = p.waitFor();
+                Log.i(TAG, "setCharging " + on + " -> exit " + exit);
+                return exit == 0;
+            } catch (Throwable t) {
+                Log.w(TAG, "setCharging failed: " + t);
+                return false;
             }
         }
 
