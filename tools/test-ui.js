@@ -909,6 +909,53 @@ eq(bs.indexOf('台式电脑 童锁') < 0, true, '功能开关（童锁）被藏�
 eq(api.battSwitchLabel(), '未选择', '没选开关时显示「未选择」');
 api.setStates({});
 
+/* ---------------- 软件停充快速拉锯（0.7.107）：powered 检测 + 2 秒泵 ---------------- */
+console.log('软件停充快速拉锯（powered + 快速泵）');
+var savedSoftPrefs = windowStub.localStorage.getItem('hc.prefs');
+var savedSoftBridge = windowStub.AndroidBridge;
+var savedSoftOn = windowStub.localStorage.getItem('hc.battSoftOn');
+var softBat = { charging: false, powered: false };
+var softWrites = [];
+windowStub.AndroidBridge = {
+  battery: function () { return JSON.stringify(softBat); },
+  setCharging: function (on) { softWrites.push(on); return true; }
+};
+/* 回充检测必须带外部供电位：100% 时 status=FULL 恒真，没插充电器不能判成回充 */
+softBat = { charging: true, powered: false };
+eq(api.battSoftCharging(), false, 'charging=true 但 powered=false → 不算回充（拔充电器的假信号）');
+softBat = { charging: true, powered: true };
+eq(api.battSoftCharging(), true, 'charging + powered → 算充电中');
+softBat = { charging: false, powered: true };
+eq(api.battSoftCharging(), false, '供电但没在充 → 不算充电');
+/* 快速泵：停充状态 + 芯片回充 → 立即再停一次 */
+windowStub.localStorage.setItem('hc.prefs', JSON.stringify({ battSoft: true }));
+windowStub.localStorage.setItem('hc.battSoftOn', '0');
+softBat = { charging: true, powered: true };
+softWrites = [];
+api.battSoftFast();
+eq(softWrites.length, 1, '快速泵：停充中检测到回充 → 停充一次');
+eq(softWrites[0], false, '快速泵：写 false（停充）');
+/* 10 秒宽限：写完立刻再调不会重复写 */
+api.battSoftFast();
+eq(softWrites.length, 1, '快速泵：写完 10 秒宽限内 → 不重复写');
+/* 充电（未停）状态：泵不干预 */
+windowStub.localStorage.setItem('hc.battSoftOn', '1');
+softWrites = [];
+api.battSoftFast();
+eq(softWrites.length, 0, '快速泵：充电状态 → 不写');
+/* 软件停充开关关着：泵不干预 */
+windowStub.localStorage.setItem('hc.battSoftOn', '0');
+windowStub.localStorage.setItem('hc.prefs', JSON.stringify({ battSoft: false }));
+softWrites = [];
+api.battSoftFast();
+eq(softWrites.length, 0, '快速泵：软件停充关 → 不写');
+/* 还原现场 */
+windowStub.AndroidBridge = savedSoftBridge;
+if (savedSoftPrefs == null) windowStub.localStorage.removeItem('hc.prefs');
+else windowStub.localStorage.setItem('hc.prefs', savedSoftPrefs);
+if (savedSoftOn == null) windowStub.localStorage.removeItem('hc.battSoftOn');
+else windowStub.localStorage.setItem('hc.battSoftOn', savedSoftOn);
+
 /* ---------------- 电池保养：兜底实体查找（_2 后缀）+ 95/15 硬护栏 ---------------- */
 console.log('电池保养：兜底实体与硬护栏');
 var PREFIX = 'sensor.homecontrol_panel_mi_pad_2_battery';

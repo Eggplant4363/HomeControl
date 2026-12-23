@@ -1384,9 +1384,13 @@
 
   /* ---------------- 软件停充（没插座时的替代方案：root 直接写充电芯片 enable_charging） ---------------- */
   /* 实测 2026-12-20/21：写 0 停充确实断电（转电池放电），但 100% 恒压区芯片约 30 秒
-     自动回充（和读无关，静默也恢复）——硬件特性。所以停充状态下每拍用 Android 电池
-     状态（不碰 sysfs）检测复活并立即重新停充（拉锯）；停没停自己记在 hc.battSoftOn，
-     电量走 selfInfo()/HA 实体，全程不读 sysfs 节点。 */
+     自动回充（和读无关，静默也恢复）——硬件特性。所以停充状态下检测复活并立即重新
+     停充（拉锯）；停没停自己记在 hc.battSoftOn，电量走 selfInfo()/HA 实体，全程不读
+     sysfs 节点。0.7.107 起拉锯改快速泵（battSoftFast，2 秒一拍）：30 秒拍的回充窗口
+     太长，恒压区回充电流 ≥ 放电电流，电池下不来、永远钉在 100%；2 秒检测把充电窗口
+     压到 ~2 秒涓流、放电窗口 ~30 秒，净效果是电量缓慢降进保养区间。
+     回充检测必须同时满足 charging && powered：100% 时 status=FULL 恒真，没插充电器
+     也会误判「回充」（0.7.107 前就吃过这个假信号）。 */
   function battSoftOn() {
     try { return localStorage.getItem('hc.battSoftOn') !== '0'; } catch (e) { return true; }
   }
@@ -1395,8 +1399,8 @@
   }
   function battSoftWrite(on) {
     try {
-      if (typeof AndroidBridge === 'undefined' || !AndroidBridge.setCharging) return false;
-      var ok = AndroidBridge.setCharging(on) !== false;
+      if (typeof window.AndroidBridge === 'undefined' || !window.AndroidBridge.setCharging) return false;
+      var ok = window.AndroidBridge.setCharging(on) !== false;
       if (ok) battSoftWriteAt = Date.now();
       return ok;
     } catch (e) { return false; }
@@ -1404,11 +1408,12 @@
   var battSoftFailAt = 0;
   var battSoftWriteAt = 0;
   var battSoftReAt = 0;
-  /* 芯片是否在充电：用 Android 电池状态（CHARGING/FULL = 充电），不读 sysfs */
+  /* 芯片是否在充电：用 Android 电池状态（CHARGING/FULL = 充电）且外部真的供电，不读 sysfs */
   function battSoftCharging() {
     try {
-      if (typeof AndroidBridge === 'undefined' || !AndroidBridge.battery) return false;
-      return JSON.parse(AndroidBridge.battery()).charging === true;
+      if (typeof window.AndroidBridge === 'undefined' || !window.AndroidBridge.battery) return false;
+      var b = JSON.parse(window.AndroidBridge.battery());
+      return b.charging === true && b.powered === true;
     } catch (e) { return false; }
   }
   /* 拉锯：恒压区芯片会自动回充，停充状态下检测到就立即重新停充；自己写完 10 秒宽限防状态滞后误判 */
@@ -1422,6 +1427,16 @@
         battSoftReAt = now;
         actLog('battGuard 软件 ' + level + '%：检测到芯片回充，已重新停充');
       }
+    } catch (e) { }
+  }
+  /* 快速拉锯泵（0.7.107）：停充期间 2 秒一拍，检测到芯片回充立即再停。
+     只在「软件停充开着 + 正处于停充状态 + 桥可用」时干活；写完 10 秒宽限由 battSoftRevive 自带 */
+  function battSoftFast() {
+    try {
+      if (!prefs().battSoft) return;
+      if (battSoftOn()) return;
+      if (typeof window.AndroidBridge === 'undefined' || !window.AndroidBridge.setCharging) return;
+      battSoftRevive(battReadLevel());
     } catch (e) { }
   }
   /* 逻辑和插座版一致：≥95 / ≤15 硬护栏；开了自动保养再按 battLow–battHigh 区间；区间内保持上次决策 */
@@ -1463,7 +1478,7 @@
   function applyBattSoft() {
     try {
       if (prefs().battSoft) {
-        if (typeof AndroidBridge !== 'undefined' && AndroidBridge.hasRoot && !AndroidBridge.hasRoot()) {
+        if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge.hasRoot && !window.AndroidBridge.hasRoot()) {
           toast('软件停充需要 root：当前设备不可用，护栏不会动作');
         }
         return;
@@ -6393,6 +6408,7 @@ function boot() {
       if (beat % 8 === 0) camPaint();
       if (beat % 4 === 0) heartbeat();
       if (beat % 20 === 0) sparkPaint();
+      if (beat % 2 === 0) battSoftFast();
       if (beat % 30 === 0) battGuard();
       if (beat % 60 === 0) reportSelf();
     }, 1000);
@@ -6519,6 +6535,7 @@ function boot() {
     setColumns: setColumns,
     battGuard: battGuard, battSwitchLabel: battSwitchLabel, battSwitchSheetHtml: battSwitchSheetHtml, battSwitchNoise: battSwitchNoise,
     battReadLevel: battReadLevel, selfBattEntity: selfBattEntity, battLastLabel: battLastLabel,
+    battSoftCharging: battSoftCharging, battSoftFast: battSoftFast, battSoftOn: battSoftOn,
     BATT_RAIL_HIGH: BATT_RAIL_HIGH, BATT_RAIL_LOW: BATT_RAIL_LOW,
     setIcon: setIcon, iconsFor: iconsFor, iconSheetHtml: iconSheetHtml
   };

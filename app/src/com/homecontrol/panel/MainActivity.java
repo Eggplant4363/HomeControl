@@ -1344,7 +1344,7 @@ public class MainActivity extends Activity {
         /** 电池状态：注册成 HA 实体时上报电量。sticky intent，不用注册 receiver */
         @JavascriptInterface
         public String battery() {
-            int level = -1, scale = 100, status = 0;
+            int level = -1, scale = 100, status = 0, plugged = 0;
             try {
                 android.content.Intent bi = getApplicationContext().registerReceiver(
                         null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
@@ -1352,12 +1352,17 @@ public class MainActivity extends Activity {
                     level = bi.getIntExtra("level", -1);
                     scale = bi.getIntExtra("scale", 100);
                     status = bi.getIntExtra("status", 0);
+                    plugged = bi.getIntExtra("plugged", 0);
                 }
             } catch (Throwable t) { }
             int pct = (level < 0 || scale <= 0) ? -1 : Math.round(level * 100f / scale);
             boolean charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
                     || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
-            return "{\"level\":" + pct + ",\"charging\":" + (charging ? "true" : "false") + "}";
+            /* powered：外部是否真的供电。100% 时 status=FULL 恒真，没插充电器也算「充电中」，
+               软件停充的拉锯检测必须带这个位，否则拔着充电器也会误判「芯片回充」 */
+            boolean powered = plugged != 0;   /* plugged 无对应常量：0 = 未供电 */
+            return "{\"level\":" + pct + ",\"charging\":" + (charging ? "true" : "false")
+                    + ",\"powered\":" + (powered ? "true" : "false") + "}";
         }
 
 
