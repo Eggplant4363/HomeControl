@@ -227,12 +227,10 @@
     var cfg = readCfg();
     var list = readWatch();
     var h = '<div class="set-sec">事件通知</div>' +
-      '<div class="cfg-desc">盯着一些设备，它们的状态一有变化就在这块屏上提醒你。开机、断线重连不会刷屏。</div>' +
       segRow2('事件通知', cfg.on, 'notify-toggle') +
       segRow2('提醒时唤醒屏幕', cfg.wake, 'notify-wake') +
       '<div class="set-sec">关注清单（' + list.length + '）</div>';
     if (!list.length) {
-      h += '<div class="cfg-desc">还没关注任何设备。点下面按钮挑几个——门磁、人体、漏水这类最实用。</div>';
     } else {
       for (var i = 0; i < list.length; i++) h += watchRowHtml(list[i]);
     }
@@ -248,8 +246,7 @@
     var watching = {};
     var list = readWatch(), i;
     for (i = 0; i < list.length; i++) if (list[i]) watching[list[i].entity] = 1;
-    var out = '<div class="set-sec">添加关注</div>' +
-      '<div class="cfg-desc">挑一个设备加入关注清单。门磁/人体/漏水这类 binary_sensor 默认按「变为开」提醒。</div>';
+    var out = '<div class="set-sec">添加关注</div>';
     if (!cands.length) {
       out += '<div class="cfg-desc">还没有可关注的设备（先连上 Home Assistant 并读到状态）。</div>';
     } else {

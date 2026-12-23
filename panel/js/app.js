@@ -1531,7 +1531,6 @@
     S.sheetItem = null;
     S.sheetEntity = null;
     el.sheetInner.innerHTML = '<div class="sheet-title">HA 播放歌单</div>' +
-      '<div class="sheet-desc">HA 里点「播放」而这台平板当前没在放歌时，先播这个歌单的第一首。</div>' +
       '<div class="empty">正在载入歌单…</div>';
     el.mask.className = 'mask show';
     el.sheet.className = 'sheet show';
@@ -1542,10 +1541,7 @@
 
   function battSwitchSheetHtml() {
     var cur = prefs().battSwitch || '';
-    var html = '<div class="sheet-title">充电开关</div>' +
-      '<div class="sheet-desc">选一个智能开关当这台平板的充电器电源。电量低于「开始充电」就打开它、高于「停止充电」就关掉它；' +
-      '不管「自动保养」开没开，电量 ≥' + BATT_RAIL_HIGH + '% 都会强制断电、≤' + BATT_RAIL_LOW + '% 都会强制通电。' +
-      '这里只列出真正能断电的开关，设备的功能开关（静音/指示灯之类）已藏掉。</div>';
+    var html = '<div class="sheet-title">充电开关</div>';
     var keys = S.states ? Object.keys(S.states) : [];
     var list = [];
     for (var i = 0; i < keys.length; i++) {
@@ -2929,8 +2925,7 @@
 
   /** 全部场景/脚本的弹层（从「更多」进） */
   function sceneSheetHtml() {
-    var html = '<div class="sheet-title">场景与脚本</div>' +
-      '<div class="sheet-desc">共 ' + cfg.scenes.length + ' 个，点一行立即执行。</div>';
+    var html = '<div class="sheet-title">场景与脚本</div>';
     cfg.scenes.forEach(function (s) {
       html += '<div class="s-item" data-act="scene-run" data-entity="' + esc(s.entity) + '">' +
         '<div class="s-ico">' + svg(s.icon) + '</div>' +
@@ -3227,7 +3222,6 @@
 
   function renameHtml(tile) {
     return '<div class="sheet-title">重命名</div>' +
-      '<div class="sheet-desc">只改这台屏上显示的名字，不会同步回 Home Assistant。留空表示用回默认名称。</div>' +
       '<div class="rn-row"><input class="rn-in" id="rnIn" type="text" value="' + esc(displayName(tile)) + '"></div>' +
       '<div class="cfg-actions"><button class="btn primary" data-act="rename-save">保存</button>' +
       '<button class="btn" data-act="rename-cancel">取消</button></div>';
@@ -3256,7 +3250,6 @@
       cells += '<button class="ic-cell' + (k === cur ? ' sel' : '') + '" data-act="icon-set:' + k + '" title="' + k + '">' + svg(k) + '</button>';
     }
     return '<div class="sheet-title">卡片图标</div>' +
-      '<div class="sheet-desc">改这台屏上这张卡显示的图标。图标颜色仍随状态变（开=实心、关=浅灰、离线=更暗）。「恢复默认」回到自动识别。</div>' +
       '<div class="icon-grid">' + cells + '</div>' +
       '<div class="cfg-actions"><button class="btn" data-act="icon-default">恢复默认</button>' +
       '<button class="btn primary" data-act="icon-done">完成</button></div>';
@@ -4996,13 +4989,9 @@ function bindDim() {
   function storeSectionHtml() {
     var S2 = window.HCStore;
     if (!S2) return '<div class="set-sec">配置中枢没加载（store.js 缺失）</div>';
-    var sm = S2.summary(), st = S2.status();
-    var kb = Math.max(1, Math.round(sm.bytes / 102.4) / 10);
+    var st = S2.status();
     var dev = S2.deviceTag ? S2.deviceTag() : '';
     var h = '<div class="set-sec">配置</div>' +
-      '<div class="cfg-desc">设置项 ' + sm.prefs + ' 项 · 追加卡 ' + sm.added + ' · 隐藏卡 ' + sm.hidden +
-      ' · 手加卡 ' + sm.extra + ' · 改名 ' + sm.names + ' · 图标 ' + sm.icons +
-      ' · 隐藏房间 ' + sm.hiddenRooms + ' · 约 ' + kb + ' KB</div>' +
       '<div class="p-row"><div class="p-name">保存成文件</div><button class="btn" data-act="store-file">存到平板</button></div>' +
       '<div class="p-row"><div class="p-name">从文件恢复</div><button class="btn" data-act="store-load">读取</button></div>' +
       '<div class="set-sec">HA 账户（按设备分开备份）</div>' +
@@ -5012,7 +5001,7 @@ function bindDim() {
         : '本设备还没备份过（别的设备的备份不会动）') + '</div>' +
       '<div class="p-row"><div class="p-name">备份到 HA 账户</div><button class="btn" data-act="store-push">备份</button></div>' +
       '<div class="p-row"><div class="p-name">从本设备备份恢复</div><button class="btn" data-act="store-pull">恢复</button></div>' +
-      '<div class="cfg-desc">只在你点按钮时读写；开机、改设置都不会自动上传或自动恢复。</div>' +
+      '<div class="set-row"><div class="set-k">备份方式</div><div class="set-v"><b>只手动备份 / 恢复，不会自动上传或自动恢复</b></div></div>' +
       (st.msg ? '<div class="cfg-desc">上次：' + esc(st.msg) + '</div>' : '');
     return h;
   }
@@ -5023,7 +5012,6 @@ function bindDim() {
     var p = prefs();
     var sz = num(p.lyricSize, 36);
     var h = '<div class="set-sec">息屏显示</div>' +
-      '<div class="cfg-desc">待机页（空闲/夜间调暗）上显示的内容，按当前视口缩样预览：</div>' +
       infoRow('时钟', '整屏正中 · ' + (p.night ? '夜间抬到上方' : '居中')) +
       infoRow('日期', '月日 · 星期') +
       infoRow('天气', p.wxOn ? '显示' : '隐藏') +
@@ -5112,13 +5100,8 @@ function bindDim() {
         '<button class="btn" data-act="batt-switch">' + esc(battSwitchLabel()) + '</button></div></div>' +
         pickRowHtml('battLow') +
         pickRowHtml('battHigh') +
-        '<div class="set-row"><div class="set-k">最近动作</div><div class="set-v">' + esc(battLastLabel()) + '</div></div>' +
-        '<div class="sheet-desc">只要选了充电开关，这两条硬保护就一直生效、不随「自动保养」开关走：' +
-        '电量 ≥' + BATT_RAIL_HIGH + '% 一定断电（防鼓包），≤' + BATT_RAIL_LOW + '% 一定通电（防趴窝）。' +
-        '「软件停充」开着时不用插座：面板直接控制充电芯片（需 root），停充期间平板用电池供电，' +
-        '硬护栏与保养区间和插座方案一样，且它优先于充电开关。' +
-        '注意：100% 恒压区芯片约 30 秒会自动回充，护栏检测到回充会立即重新停充（拉锯），但无法完全阻止；' +
-        '真要断电还得靠智能插座。守护跑在面板里，面板没在跑的时候它管不到，所以只能当「尽量别充太满」用。</div>';
+        '<div class="set-row"><div class="set-k">硬保护</div><div class="set-v"><b>≥' + BATT_RAIL_HIGH + '% 断电 · ≤' + BATT_RAIL_LOW + '% 通电</b></div></div>' +
+        '<div class="set-row"><div class="set-k">最近动作</div><div class="set-v">' + esc(battLastLabel()) + '</div></div>';
     }
     if (tab === 'notify') return window.HCNotify ? window.HCNotify.sectionHtml() : '<div class="set-sec">通知</div><div class="sheet-desc">这个版本没有通知模块。</div>';
     if (tab === 'cards') {
