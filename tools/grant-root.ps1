@@ -1,4 +1,4 @@
-# SuperSU 授权工具：把「默认操作」设为「允许」，让 App 请求 root 时自动放行，
+﻿# SuperSU 授权工具：把「默认操作」设为「允许」，让 App 请求 root 时自动放行，
 # 重装 APK 后不用每次再点弹窗（弹窗在锁屏/熄屏/没人点时几秒就被拒）。
 # 全程 uiautomator dump 按文本定位，不依赖固定像素坐标。
 # 用法: powershell -ExecutionPolicy Bypass -File .\tools\grant-root.ps1 [-Serial 10.10.1.228:5555]
