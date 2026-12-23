@@ -93,6 +93,11 @@ public class MainActivity extends Activity {
         拿着它 CPU 不睡、WiFi 链路保持在线，MQTT / person 探测在熄屏时也是活的。
         屏幕照旧正常熄灭（这是 PARTIAL 锁，不霸着屏幕）。 */
     private android.os.PowerManager.WakeLock netLock;
+    /** WiFi radio 保活锁：PARTIAL_WAKE_LOCK 只保 CPU 不睡，管不到 WiFi radio 的 power save。
+        屏幕熄灭后 radio 进省电模式，TCP 长连接（MQTT/HA/ADB）会断（2026-12-23 实测：离家熄屏
+        后平板 ping 通但 MQTT/ADB 全断）。这把锁让 radio 保持全速，链路不断。
+        和 netLock 同生命周期：onCreate 拿、onDestroy 放。 */
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
     private volatile boolean blackout = false;
     /** 最近一次面板设定的背光百分比（1..100）；-1 = 没设过，按系统亮度换算 */
     private volatile int lastBriPct = -1;
@@ -277,6 +282,29 @@ public class MainActivity extends Activity {
             Log.i(TAG, "net keep-awake lock acquired");
         } catch (Throwable t) {
             Log.w(TAG, "net wake lock failed: " + t);
+        }
+        /* WiFi radio 保活：见 wifiLock 字段注释。PARTIAL 锁保不住 radio 的 power save，
+           这把锁补上——屏幕灭了 MQTT/HA/ADB 的 TCP 长连接才不断 */
+        try {
+            android.net.wifi.WifiManager wm = (android.net.wifi.WifiManager)
+                    getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (wm != null) {
+                /* WIFI_MODE_FULL_HIGH_PERF = 3（API 21+）：全速 + 高优先级。
+                   老 ROM 不认这个值会抛异常，回退到 FULL = 1 */
+                int mode;
+                try {
+                    mode = (Integer) android.net.wifi.WifiManager.class
+                            .getField("WIFI_MODE_FULL_HIGH_PERF").get(null);
+                } catch (Throwable t) {
+                    mode = 1; /* WIFI_MODE_FULL */
+                }
+                wifiLock = wm.createWifiLock(mode, "HomeControl::netKeepAwake");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire();
+                Log.i(TAG, "wifi radio lock acquired (mode=" + mode + ")");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "wifi radio lock failed: " + t);
         }
 
         root = new FrameLayout(this);
@@ -1083,6 +1111,9 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { }
         try {
             if (netLock != null && netLock.isHeld()) netLock.release();
+        } catch (Throwable t) { }
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         } catch (Throwable t) { }
         /* 面板退掉了就别把设备留在「短熄屏 + 不保持唤醒」上：还原原来的两项设置 */
         try {
