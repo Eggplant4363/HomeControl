@@ -1599,6 +1599,10 @@
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
     var rows = [];
+    /* 「不使用充电开关」置顶：switch 实体上百个，清除按钮埋底部根本找不到（0.7.108 修） */
+    rows.push('<div class="p-row"><div class="p-name">不使用充电开关</div>' +
+      '<button class="p-sw' + (cur ? '' : ' on') + '" data-act="batt-switch-set:">' +
+      (cur ? '选择' : '已选') + '</button></div>');
     for (var j = 0; j < list.length; j++) {
       var it = list[j], sel = it.id === cur;
       rows.push('<div class="p-row"><div class="p-name">' + esc(it.name) +
@@ -5593,11 +5597,12 @@ function bindDim() {
         return;
       }
       if (act.indexOf('batt-switch-set:') === 0) {
-        setPref('battSwitch', act.slice(16));
+        var sid = act.slice(16);
+        setPref('battSwitch', sid);
         closeSheet();
         setTimeout(openSettingsView, 60);
         battGuard();
-        toast('已设置充电开关，开始守护');
+        toast(sid ? '已设置充电开关，开始守护' : '已清除充电开关');
         return;
       }
       if (act === 'batt-switch-clear') {

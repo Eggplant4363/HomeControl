@@ -907,6 +907,12 @@ eq(bs.indexOf('水壶 保温') < 0, true, '功能开关（保温）被藏掉');
 eq(bs.indexOf('除湿机 提示音') < 0, true, '功能开关（提示音）被藏掉');
 eq(bs.indexOf('台式电脑 童锁') < 0, true, '功能开关（童锁）被藏掉');
 eq(api.battSwitchLabel(), '未选择', '没选开关时显示「未选择」');
+/* 0.7.108：「不使用充电开关」置顶行——switch 上百个时清除按钮埋底部找不到 */
+eq(bs.indexOf('不使用充电开关') >= 0, true, '充电开关列表顶部有「不使用充电开关」行');
+eq(bs.indexOf('不使用充电开关') < bs.indexOf('涂鸦插座 插口1'), true, '清除行排在所有开关之前');
+eq(bs.indexOf('data-act="batt-switch-set:"') >= 0, true, '清除行按钮走空 id 的 set 动作');
+var bsJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+ok(bsJs.indexOf("toast(sid ? '已设置充电开关，开始守护' : '已清除充电开关')") >= 0, 'set 处理：空 id 时提示已清除');
 api.setStates({});
 
 /* ---------------- 软件停充快速拉锯（0.7.107）：powered 检测 + 2 秒泵 ---------------- */
