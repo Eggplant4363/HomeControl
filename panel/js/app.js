@@ -65,7 +65,7 @@
   var HVAC = { off: '已关闭', cool: '制冷', heat: '制热', heat_cool: '冷暖', auto: '自动', dry: '除湿', fan_only: '送风', unavailable: '不可用' };
   var FAN_NAME = { auto: '自动', low: '低', medium: '中', high: '高', middle: '中', silent: '静音' };
   var COVER_STATE = { open: '已打开', closed: '已关闭', opening: '打开中…', closing: '关闭中…' };
-  var MEDIA_STATE = { playing: '播放中', paused: '已暂停', idle: '待机', off: '关', on: '开', unavailable: '离线' };
+  var MEDIA_STATE = { playing: '播放中', paused: '已暂停', buffering: '缓冲中', idle: '待机', off: '关', on: '开', unavailable: '离线' };
   var WEATHER = {
     sunny: ['晴', 'sun'], 'clear-night': ['晴', 'moon'], partlycloudy: ['多云', 'cloud'],
     cloudy: ['阴', 'cloud'], rainy: ['雨', 'rain'], pouring: ['大雨', 'rain'],
@@ -492,6 +492,15 @@
     return String(st) + (attrs.unit_of_measurement ? '<span class="u">' + esc(attrs.unit_of_measurement) + '</span>' : '');
   }
 
+  /** 小卡读数：选择卡的当前选项可能很长（「有线和无线开关」），截断免得撑破排版 */
+  function tinyRead(tile, st, attrs) {
+    if (tile.type === 'select' && !isNa(st)) {
+      var s = String(st);
+      if (s.length > 5) return esc(s.slice(0, 5)) + '…';
+    }
+    return valHtml(tile, st, attrs);
+  }
+
   function valClass(tile, st) {
     if (tile.type === 'light' || tile.type === 'switch') return st === 'on' ? 't-val lit' : 't-val muted';
     if (tile.type === 'media') return st === 'playing' || st === 'on' ? 't-val lit' : 't-val muted';
@@ -847,9 +856,10 @@
          灯和开关的 valHtml 在「开着且真有数值」时才吐内容，所以关着时右边是空的，不占位 */
       var readHalf = isNumberSensor(tile, attrsH) || binarySensor(tile) ||
         tile.type === 'light' || tile.type === 'switch' ||
-        tile.type === 'climate' || tile.type === 'weather';
+        tile.type === 'climate' || tile.type === 'weather' ||
+        tile.type === 'select' || tile.type === 'number' || tile.type === 'media';
       var valHalf = readHalf
-        ? '<span class="t-hval' + (isNa(stH) ? ' muted' : '') + '" data-role="hval">' + valHtml(tile, stH, attrsH) + '</span>'
+        ? '<span class="t-hval' + (isNa(stH) ? ' muted' : '') + '" data-role="hval">' + tinyRead(tile, stH, attrsH) + '</span>'
         : '';
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' +
         '<span class="t-mini" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
@@ -863,11 +873,13 @@
       var stT = stateOf(tile.entity), attrsT = attrsOf(tile.entity);
       /* 读数和控制是两种卡：能读出可信数字的（传感器/空调/天气）用大字读数卡，
          其余（灯、开关、窗帘、摄像头、场景）用控制卡——圆钮就是可以按的东西。 */
-      var readTiny = isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather';
+      /* 选择/数字/音箱也是「读数卡」：当前挡位/数值/播放状态就是它的状态，圆钮颜色表达不了 */
+      var readTiny = isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
+        tile.type === 'select' || tile.type === 'number' || tile.type === 'media';
       /* 控制卡只写名称：圆钮的颜色就是状态，不需要再写一个「开」 */
       var line = '<div class="t-line' + (readTiny ? ' t-line-c' : '') + '" data-role="cardname">' + esc(displayName(tile)) + '</div>';
       var core = readTiny
-        ? '<div class="t-core"><div class="t-big' + (isNa(stT) ? ' muted' : '') + '" data-role="val">' + valHtml(tile, stT, attrsT) + '</div></div>' + line
+        ? '<div class="t-core"><div class="t-big' + (isNa(stT) ? ' muted' : '') + '" data-role="val">' + tinyRead(tile, stT, attrsT) + '</div></div>' + line
         : '<div class="t-core"><div class="t-round" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</div></div>' + line;
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' + core + tools + grip + '</div>';
     }
@@ -3510,8 +3522,8 @@
   function selectSheet(tile, id, st, attrs) {
     var opts = attrs.options || [];
     if (!opts.length) return sensorSheet(tile, id, st, attrs);
-    return '<div class="sheet-hero"><div class="hero-val">' + esc(String(st)) + '</div>' +
-      '<div class="hero-sub">点一下切换</div></div>' +
+    /* 离线/未知时读数位置给「—」，不显示 unknown 这种机器词；选项自己会说话，不加提示小字 */
+    return '<div class="sheet-hero"><div class="hero-val">' + (isNa(st) ? '—' : esc(String(st))) + '</div></div>' +
       '<div class="ctl-label">选项</div><div class="opts multi">' + opts.map(function (o) {
         return '<button class="opt' + (String(o) === String(st) ? ' on' : '') + '" data-act="sel:' + esc(o) + '">' + esc(o) + '</button>';
       }).join('') + '</div>';
@@ -3521,6 +3533,8 @@
   function mediaSheet(tile, id, st, attrs) {
     var playing = st === 'playing' || st === 'on';
     var title = attrs.media_title ? String(attrs.media_title) : '';
+    /* 歌名可能很长，截断免得把副标题和播放钮挤出这一行 */
+    if (title.length > 12) title = title.slice(0, 12) + '…';
     var sub = attrs.media_artist ? String(attrs.media_artist) : (MEDIA_STATE[st] || String(st));
     var vol = Math.round(num(attrs.volume_level, 0.5) * 100);
     return '<div class="sheet-hero"><div class="hero-val">' + esc(title || MEDIA_STATE[st] || String(st)) + '</div>' +
@@ -3535,16 +3549,17 @@
   }
 
   function setSelect(id, option) {
+    /* 失败时 callService 已经带原因 toast 过，这里不再叠一条笼统的 */
     callService('select', 'select_option', { entity_id: id, option: option }).then(function () {
       actLog('select ' + id + ' -> ' + option);
-    }, function () { toast('设置失败'); });
+    }, function () { });
   }
 
   function mediaAct(id, what) {
     var st = stateOf(id);
     var svc = what === 'play' ? ((st === 'playing' || st === 'on') ? 'media_pause' : 'media_play')
       : (what === 'prev' ? 'media_previous_track' : 'media_next_track');
-    callService('media_player', svc, { entity_id: id }).then(null, function () { toast('操作失败'); });
+    callService('media_player', svc, { entity_id: id }).then(null, function () { });
   }
 
   function sensorSheet(tile, id, st, attrs) {

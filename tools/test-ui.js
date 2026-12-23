@@ -992,6 +992,15 @@ bM.rooms.forEach(function (r) { r.tiles.forEach(function (t) { roomsM.push(t.ent
 eq(allM.indexOf('media_player.speaker_x') >= 0, true, '布局：音箱进添加候选');
 eq(roomsM.indexOf('media_player.speaker_x') < 0, true, '布局：音箱不默认上墙（用户自己加）');
 
+/* ---------------- 交互习惯修正（0.7.113） ---------------- */
+console.log('交互习惯与小卡读数');
+ok(bsJs.indexOf('function tinyRead') >= 0, '小卡读数截断助手存在');
+ok(bsJs.indexOf("tile.type === 'select' || tile.type === 'number' || tile.type === 'media'") >= 0, '选择/数字/音箱小卡给大字读数');
+ok(bsJs.indexOf("toast('设置失败')") < 0, '选择失败不叠两条 toast（callService 已带原因）');
+ok(bsJs.indexOf('buffering') >= 0, '音箱缓冲状态词');
+ok(bsJs.indexOf("(isNa(st) ? '—' : esc(String(st)))") >= 0, '离线选择弹层不显示 unknown');
+ok(bsJs.indexOf("title.slice(0, 12)") >= 0, '长歌名截断');
+
 /* ---------------- 电池保养：兜底实体查找（_2 后缀）+ 95/15 硬护栏 ---------------- */
 console.log('电池保养：兜底实体与硬护栏');
 var PREFIX = 'sensor.homecontrol_panel_mi_pad_2_battery';
