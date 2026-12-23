@@ -159,7 +159,6 @@
 
       var type = typeOf(id, attrs);
       if (!type) continue;
-      if (type === 'media') continue;
 
       var selfBatt = selfBattId ? String(id) === selfBattId : SELF_BATT.test(String(id));
 
@@ -189,6 +188,8 @@
       });
 
       /* —— 以下是「默认上墙」的筛选：默认卡片保持克制，免得几百个电池卡把温湿度挤掉 —— */
+      /* 音箱只进「添加卡片」候选、不默认上墙：墙上放不放由用户自己挑 */
+      if (type === 'media') continue;
       if (type === 'sensor') {
         var dc = attrs.device_class;
         if (!selfBatt && (!dc || !SENSOR_CLASSES[dc])) continue;

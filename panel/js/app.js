@@ -65,6 +65,7 @@
   var HVAC = { off: '已关闭', cool: '制冷', heat: '制热', heat_cool: '冷暖', auto: '自动', dry: '除湿', fan_only: '送风', unavailable: '不可用' };
   var FAN_NAME = { auto: '自动', low: '低', medium: '中', high: '高', middle: '中', silent: '静音' };
   var COVER_STATE = { open: '已打开', closed: '已关闭', opening: '打开中…', closing: '关闭中…' };
+  var MEDIA_STATE = { playing: '播放中', paused: '已暂停', idle: '待机', off: '关', on: '开', unavailable: '离线' };
   var WEATHER = {
     sunny: ['晴', 'sun'], 'clear-night': ['晴', 'moon'], partlycloudy: ['多云', 'cloud'],
     cloudy: ['阴', 'cloud'], rainy: ['雨', 'rain'], pouring: ['大雨', 'rain'],
@@ -241,6 +242,19 @@
     var n = Math.round(num(v, 0) * 2) / 2;
     return n % 1 === 0 ? String(n) : n.toFixed(1);
   }
+  /** 状态最后变化的相对时间：门磁/人体感应要说出「多久之前」。 */
+  function relSince(id) {
+    var e = S.states && S.states[id];
+    if (!e || !e.last_changed) return '';
+    var t = Date.parse(e.last_changed);
+    if (isNaN(t)) return '';
+    var s = Math.round((Date.now() - t) / 1000);
+    if (s < 0) s = 0;
+    if (s < 60) return '刚刚';
+    if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
+    if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
+    return Math.floor(s / 86400) + ' 天前';
+  }
   function lightPct(attrs) { return Math.max(1, Math.round(num(attrs.brightness, 255) / 255 * 100)); }
 
   /* ---------------- 卡片百分比进度条 ----------------
@@ -336,6 +350,7 @@
     }
     if (tile.type === 'switch') return '86,142,247';
     if (tile.type === 'cover') return '158,140,255';
+    if (tile.type === 'media') return '255,110,150';
     if (tile.type === 'climate') {
       if (st === 'heat') return '255,138,101';
       if (st === 'dry') return '120,214,178';
@@ -360,6 +375,7 @@
     if (tile.type === 'switch') return 'plug';
     if (tile.type === 'climate') return 'snow';
     if (tile.type === 'cover') return 'curtain';
+    if (tile.type === 'media') return 'music';
     if (tile.type === 'lock') return 'door';
     if (tile.type === 'button') return 'play';
     if (tile.type === 'number' || tile.type === 'select' || tile.type === 'text') return 'list';
@@ -385,6 +401,7 @@
     if (tile.type === 'scene' || tile.type === 'script') return 'scene';
     if (tile.type === 'sensor' || tile.type === 'binary_sensor' || tile.type === 'climate' || tile.type === 'cover') return 'meter';
     if (tile.type === 'button' || tile.type === 'lock') return 'power';
+    if (tile.type === 'media') return 'meter';
     if (tile.type === 'number' || tile.type === 'select' || tile.type === 'text') return 'meter';
     return 'idle';
   }
@@ -453,6 +470,10 @@
       if (isNa(st)) return '—';
       return st === 'locked' ? '已锁' : (st === 'unlocking' || st === 'locking' ? '动作中' : '未锁');
     }
+    if (tile.type === 'media') {
+      if (isNa(st)) return '离线';
+      return MEDIA_STATE[st] || st;
+    }
     if (tile.type === 'number' || tile.type === 'select' || tile.type === 'text') {
       if (isNa(st)) return '—';
       var uv = (attrs && attrs.unit_of_measurement) || '';
@@ -462,15 +483,18 @@
     if (binarySensor(tile)) {
       var dc = attrs.device_class;
       if (dc === 'motion' || dc === 'occupancy') return st === 'on' ? '有人' : '无人';
-      if (dc === 'smoke') return st === 'on' ? '报警' : '正常';
+      if (dc === 'smoke' || dc === 'gas') return st === 'on' ? '报警' : '正常';
       if (dc === 'moisture') return st === 'on' ? '漏水' : '干燥';
-      return st === 'on' ? '开' : '关';
+      if (dc === 'door' || dc === 'window') return st === 'on' ? '开着' : '关着';
+      return st === 'on' ? '触发' : '正常';
     }
+    if (String(tile.entity).split('.')[0] === 'binary_sensor') return st === 'on' ? '开' : '关';
     return String(st) + (attrs.unit_of_measurement ? '<span class="u">' + esc(attrs.unit_of_measurement) + '</span>' : '');
   }
 
   function valClass(tile, st) {
     if (tile.type === 'light' || tile.type === 'switch') return st === 'on' ? 't-val lit' : 't-val muted';
+    if (tile.type === 'media') return st === 'playing' || st === 'on' ? 't-val lit' : 't-val muted';
     if (tile.type === 'climate') return st === 'off' ? 't-val muted' : 't-val lit';
     if (tile.type === 'cover') return 't-val small';
     if (binarySensor(tile)) return st === 'on' ? 't-val small lit' : 't-val small muted';
@@ -481,7 +505,8 @@
     if (isNa(st)) return '离线';
     if (isAuto(tile)) return '点按触发';
     if (tile.type === 'camera') return '摄像头 · ' + (CAM_STATE[st] || st);
-    if (tile.type === 'light') return '';
+    /* 灯的模式名（夜灯/流光…）写在名字下面；没有模式就留空，条本身就是状态 */
+    if (tile.type === 'light') return st === 'on' && attrs.effect ? String(attrs.effect) : '';
     if (tile.type === 'switch') {
       if (st !== 'on') return st === 'unavailable' ? '离线' : '';
       /* 照米家：开着的开关在名字下面写一个「开」；有功率就写功率 */
@@ -495,7 +520,18 @@
     if (tile.type === 'cover') {
       return (COVER_STATE[st] || st) + (attrs.current_position != null ? ' · ' + Math.round(num(attrs.current_position, 0)) + '%' : '');
     }
+    if (tile.type === 'media') return attrs.media_title ? String(attrs.media_title) : '';
     var dc = attrs.device_class;
+    /* 门磁/人体这类二元传感器：状态词 + 多久之前变的 */
+    if (binarySensor(tile)) {
+      var bword;
+      if (dc === 'motion' || dc === 'occupancy') bword = st === 'on' ? '有人' : '无人';
+      else if (dc === 'door' || dc === 'window') bword = st === 'on' ? '开着' : '关着';
+      else if (dc === 'moisture') bword = st === 'on' ? '漏水' : '干燥';
+      else bword = st === 'on' ? '触发' : '正常';
+      var since = relSince(tile.entity);
+      return since ? bword + ' · ' + since : bword;
+    }
     if (dc === 'temperature') return '温度传感器';
     if (dc === 'humidity') return '湿度传感器';
     if (dc === 'motion' || dc === 'occupancy') return '人体感应';
@@ -3332,6 +3368,9 @@
     camBigLoop(false);
     S.sheetItem = null;
     S.sheetEntity = null;
+    /* 关闭即作废 markup 缓存：内层稍后会被清空，若不清 S.sheetHtml，
+       下次打开同一张卡 renderSheet 会以为「markup 没变」直接跳过，弹层就空了 */
+    S.sheetHtml = '';
     el.mask.className = 'mask';
     el.sheet.className = 'sheet';
     /* 关掉时就把内层清空：下次打开只做一次「写入 + 布局」，
@@ -3467,6 +3506,47 @@
     });
   }
 
+  /* 选择/挡位卡：弹层列出全部选项，点一下立刻切换；卡面上显示当前选项。 */
+  function selectSheet(tile, id, st, attrs) {
+    var opts = attrs.options || [];
+    if (!opts.length) return sensorSheet(tile, id, st, attrs);
+    return '<div class="sheet-hero"><div class="hero-val">' + esc(String(st)) + '</div>' +
+      '<div class="hero-sub">点一下切换</div></div>' +
+      '<div class="ctl-label">选项</div><div class="opts multi">' + opts.map(function (o) {
+        return '<button class="opt' + (String(o) === String(st) ? ' on' : '') + '" data-act="sel:' + esc(o) + '">' + esc(o) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  /* 音箱卡：歌名 + 播放/暂停/上一首/下一首 + 音量滑条。 */
+  function mediaSheet(tile, id, st, attrs) {
+    var playing = st === 'playing' || st === 'on';
+    var title = attrs.media_title ? String(attrs.media_title) : '';
+    var sub = attrs.media_artist ? String(attrs.media_artist) : (MEDIA_STATE[st] || String(st));
+    var vol = Math.round(num(attrs.volume_level, 0.5) * 100);
+    return '<div class="sheet-hero"><div class="hero-val">' + esc(title || MEDIA_STATE[st] || String(st)) + '</div>' +
+      '<div class="hero-sub">' + esc(sub) + '</div>' +
+      '<button class="hero-btn' + (playing ? ' on' : '') + '" data-act="media-play">' + svg(playing ? 'pause' : 'play') + '</button></div>' +
+      '<div class="opts" style="margin-top:14px">' +
+        '<button class="opt" data-act="media-prev">' + svg('prev') + '上一首</button>' +
+        '<button class="opt" data-act="media-next">' + svg('next') + '下一首</button>' +
+      '</div>' +
+      '<div class="ctl-label">音量 <b data-role="s-vol">' + vol + '%</b></div>' +
+      '<input class="slider" type="range" min="0" max="100" value="' + vol + '" data-role="vol" style="--pct:' + vol + '%">';
+  }
+
+  function setSelect(id, option) {
+    callService('select', 'select_option', { entity_id: id, option: option }).then(function () {
+      actLog('select ' + id + ' -> ' + option);
+    }, function () { toast('设置失败'); });
+  }
+
+  function mediaAct(id, what) {
+    var st = stateOf(id);
+    var svc = what === 'play' ? ((st === 'playing' || st === 'on') ? 'media_pause' : 'media_play')
+      : (what === 'prev' ? 'media_previous_track' : 'media_next_track');
+    callService('media_player', svc, { entity_id: id }).then(null, function () { toast('操作失败'); });
+  }
+
   function sensorSheet(tile, id, st, attrs) {
     var rows = row('当前值', plainVal(tile, st, attrs)) + row('实体 ID', id) + row('设备类型', attrs.device_class || '—');
     var spark = isNumberSensor(tile, attrs) ? '<div class="spark-slot" data-spark="' + esc(id) + '">加载曲线…</div>' : '';
@@ -3573,6 +3653,8 @@
     else if (isAuto(tile)) body = automationSheet(tile, id, st, attrs);
     else if (tile.type === 'cover') body = coverSheet(tile, id, st, attrs);
     else if (tile.type === 'camera') body = cameraSheet(tile, id, st, attrs);
+    else if (tile.type === 'select') body = selectSheet(tile, id, st, attrs);
+    else if (tile.type === 'media') body = mediaSheet(tile, id, st, attrs);
     else body = sensorSheet(tile, id, st, attrs);
 
     /* 弹层开着时每个状态事件都重排一次整块 markup + 重绑 5 个监听。
@@ -3633,6 +3715,9 @@
     } else if (role === 'ct') {
       var lb3 = el.sheetInner.querySelector('[data-role="s-ct"]');
       if (lb3) lb3.textContent = v + '%';
+    } else if (role === 'vol') {
+      var lb4 = el.sheetInner.querySelector('[data-role="s-vol"]');
+      if (lb4) lb4.textContent = v + '%';
     }
   }
 
@@ -3650,6 +3735,8 @@
       var min = num(attrs.min_mireds, 153), max = num(attrs.max_mireds, 500);
       var mireds = Math.round(max - (max - min) * (v / 100));
       callService('light', 'turn_on', { entity_id: id, color_temp: mireds }).then(null, function () {});
+    } else if (role === 'vol') {
+      callService('media_player', 'volume_set', { entity_id: id, volume_level: v / 100 }).then(null, function () {});
     }
   }
 
@@ -5645,6 +5732,8 @@ function bindDim() {
       var id = item.tile.entity;
       if (act.indexOf('mode:') === 0) { setMode(id, act.slice(5)); return; }
       if (act.indexOf('fan:') === 0) { setFan(id, act.slice(4)); return; }
+      if (act.indexOf('sel:') === 0) { setSelect(id, act.slice(4)); return; }
+      if (act.indexOf('media-') === 0) { mediaAct(id, act.slice(6)); return; }
       doAct(act, item);
     
   }

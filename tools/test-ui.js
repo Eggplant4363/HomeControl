@@ -969,6 +969,29 @@ ok(bsJs.indexOf('S.pctHold = { entity: d.entity, target: d.pct, until: now + 500
 ok(bsJs.indexOf('Math.abs(pm.pct - S.pctHold.target) <= 3') >= 0, 'HA 到目标（差 ≤3%）提前放行');
 ok(bsJs.indexOf('sentAt: 0, sentPct: -1') >= 0, 'pctDrag 初始化带 sentPct');
 
+/* ---------------- 更多卡片格式：选择/音箱/门磁（0.7.110） ---------------- */
+console.log('更多卡片格式');
+ok(bsJs.indexOf("tile.type === 'select') body = selectSheet") >= 0, '选择卡点开选项弹层');
+ok(bsJs.indexOf("tile.type === 'media') body = mediaSheet") >= 0, '音箱卡点开播放弹层');
+ok(bsJs.indexOf("act.indexOf('sel:') === 0") >= 0, '选项点一下立刻发 select_option');
+ok(bsJs.indexOf("role === 'vol'") >= 0, '音量滑条接 volume_set');
+ok(bsJs.indexOf("playing: '播放中'") >= 0, '音箱状态词表');
+ok(bsJs.indexOf('function relSince') >= 0, '二元传感器相对时间助手');
+ok(bsJs.indexOf("dc === 'door' || dc === 'window') bword") >= 0, '门磁卡面：开着/关着 + 多久之前');
+ok(bsJs.indexOf("tile.type === 'light') return st === 'on' && attrs.effect") >= 0, '灯卡面显示模式名');
+ok(bsJs.indexOf("tile.type === 'media') return 'music'") >= 0, '音箱图标');
+ok(bsJs.indexOf("S.sheetHtml = '';") >= 0, '弹层关闭作废 markup 缓存（重开同一张卡不空白）');
+var stMedia = {
+  'media_player.speaker_x': { entity_id: 'media_player.speaker_x', state: 'idle', attributes: {} },
+  'sensor.living_temp': { entity_id: 'sensor.living_temp', state: '21', attributes: { device_class: 'temperature' } }
+};
+var bM = windowStub.Layout.build(stMedia, [], [], [], '');
+var allM = (bM.all || []).map(function (t) { return t.entity; });
+var roomsM = [];
+bM.rooms.forEach(function (r) { r.tiles.forEach(function (t) { roomsM.push(t.entity); }); });
+eq(allM.indexOf('media_player.speaker_x') >= 0, true, '布局：音箱进添加候选');
+eq(roomsM.indexOf('media_player.speaker_x') < 0, true, '布局：音箱不默认上墙（用户自己加）');
+
 /* ---------------- 电池保养：兜底实体查找（_2 后缀）+ 95/15 硬护栏 ---------------- */
 console.log('电池保养：兜底实体与硬护栏');
 var PREFIX = 'sensor.homecontrol_panel_mi_pad_2_battery';

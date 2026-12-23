@@ -536,6 +536,10 @@ body::before { content: none; }
 }
 .opt.on { background: rgba(var(--accent-rgb),.24); border-color: rgba(var(--accent-rgb),.5); color: var(--text-hi); }
 .opt:active { background: rgba(var(--surf),.1); }
+/* 选项多的选择卡： chips 换行排；带图标的选项按钮里图标缩小对齐文字 */
+.opts.multi { flex-wrap: wrap; }
+.opts.multi .opt { margin-bottom: 8px; }
+.opt svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; }
 
 .temp-row { display: flex; align-items: center; margin-top: 16px; }
 .round {
