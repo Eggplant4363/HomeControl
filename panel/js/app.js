@@ -914,6 +914,8 @@
        但关灯不算「中间值」——灯都关了，条必须立刻画到 0。 */
     var dragNow = S.pctDrag && S.pctDrag.entity === tile.entity;
     var holding = S.pctHold && S.pctHold.entity === tile.entity && Date.now() < S.pctHold.until;
+    /* 0.7.109：HA 已经到目标（差 ≤3%）就提前放行，不等窗口走完 */
+    if (holding && S.pctHold.target != null && Math.abs(pm.pct - S.pctHold.target) <= 3) holding = false;
     if (!dragNow && (st !== 'on' || !holding)) setBarPct(pbar, st === 'on' ? pm.pct : 0);
   }
 
@@ -6141,10 +6143,15 @@ function bindDim() {
     function pctSend(d, force) {
       var now = Date.now();
       if (!force && now - d.sentAt < 140) return;   /* 拖动中限流，别把 HA 打满 */
+      /* 点一下 = down 已发、up 同值：不再重发（0.7.109 前一下点两遍命令） */
+      if (force && d.sentPct === d.pct) return;
       d.sentAt = now;
+      d.sentPct = d.pct;
       /* 发出去之后的一小段时间里，HA 推回来的中间值不覆盖本地手感：
-         过渡灯会一条条回包，照画就会出现「松手后自己往回弹」 */
-      S.pctHold = { entity: d.entity, until: now + 1500 };
+         过渡灯会一条条回包，照画就会出现「松手后自己往回弹」。
+         0.7.109：窗口从固定 1.5s 改成「到目标放行」（见 paintTileBar），最长 5s——
+         鱼缸灯这类慢过渡灯 1.5s 根本不够，窗口一过条就被中间值拽着走 */
+      S.pctHold = { entity: d.entity, target: d.pct, until: now + 5000 };
       var data = { entity_id: d.entity };
       data[d.meta.key] = d.pct;
       callService(d.meta.domain, d.meta.service, data).then(null, function () { });
@@ -6164,7 +6171,7 @@ function bindDim() {
       if (!meta) return;
       var p = pctAt(ev, bar);
       if (p == null) return;
-      S.pctDrag = { entity: entity, bar: bar, meta: meta, pct: meta.pct, sentAt: 0 };
+      S.pctDrag = { entity: entity, bar: bar, meta: meta, pct: meta.pct, sentAt: 0, sentPct: -1 };
       S.pctFired = true;
       clearTimeout(S.lpTimer);
       clearTimeout(S.holdTimer);
@@ -6188,7 +6195,7 @@ function bindDim() {
       if (!d) return;
       S.pctDrag = null;
       pctSend(d, true);
-      S.pctHold = { entity: d.entity, until: Date.now() + 1200 };
+      S.pctHold = { entity: d.entity, target: d.pct, until: Date.now() + 5000 };
       d.bar.className = 't-bar';
       setTimeout(function () { S.pctFired = false; }, 400);
       actLog('pct up ' + d.entity + ' ' + d.pct);

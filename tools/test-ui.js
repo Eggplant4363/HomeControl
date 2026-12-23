@@ -962,6 +962,13 @@ else windowStub.localStorage.setItem('hc.prefs', savedSoftPrefs);
 if (savedSoftOn == null) windowStub.localStorage.removeItem('hc.battSoftOn');
 else windowStub.localStorage.setItem('hc.battSoftOn', savedSoftOn);
 
+/* ---------------- 进度条点一下只发一次 + 回包静默到目标放行（0.7.109） ---------------- */
+console.log('进度条单击去重与回包放行');
+ok(bsJs.indexOf('if (force && d.sentPct === d.pct) return;') >= 0, 'up 与 down 同值不重发（点一下只发一次）');
+ok(bsJs.indexOf('S.pctHold = { entity: d.entity, target: d.pct, until: now + 5000 };') >= 0, '回包静默窗口带目标、最长 5s');
+ok(bsJs.indexOf('Math.abs(pm.pct - S.pctHold.target) <= 3') >= 0, 'HA 到目标（差 ≤3%）提前放行');
+ok(bsJs.indexOf('sentAt: 0, sentPct: -1') >= 0, 'pctDrag 初始化带 sentPct');
+
 /* ---------------- 电池保养：兜底实体查找（_2 后缀）+ 95/15 硬护栏 ---------------- */
 console.log('电池保养：兜底实体与硬护栏');
 var PREFIX = 'sensor.homecontrol_panel_mi_pad_2_battery';
