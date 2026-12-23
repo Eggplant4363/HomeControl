@@ -888,7 +888,14 @@
   /** 读数节点（大字 val / 半高 hval）：只在类名或内容真的变了才写 DOM */
   function paintReadout(el, cls, html) {
     if (el.className !== cls) el.className = cls;
-    if (el.innerHTML !== html) el.innerHTML = html;
+    if (el.innerHTML !== html) {
+      el.innerHTML = html;
+      /* 读数变了弹一下：传感器/亮度推送时让人看见数字动了 */
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+      (function (n) { setTimeout(function () { n.classList.remove('pop'); }, 280); })(el);
+    }
   }
 
   /** 百分比进度条：关着就画到 0（但条还在，点一下就能把灯调亮）。
@@ -959,7 +966,20 @@
       /* 批量选择也存着：状态包一来就会重写 className，不补回来勾选就没了 */
       picked: !!(S.bulk && S.bulkSel[tile.entity]),
     });
-    if (node.className !== tcls) node.className = tcls;
+    /* 开关弹跳动画类：状态推送重写 className 时保留，否则动画会被抹掉 */
+    if (node.classList.contains('just-toggled')) tcls += ' just-toggled';
+    if (node.className !== tcls) {
+      /* 开关状态翻转：弹一下图标，让人看见「我按的这个变了」 */
+      var wasOn = node.className.indexOf(' on') >= 0;
+      var isOnNow = tcls.indexOf(' on') >= 0;
+      node.className = tcls;
+      if (wasOn !== isOnNow) {
+        node.classList.add('just-toggled');
+        (function (n) { setTimeout(function () { n.classList.remove('just-toggled'); }, 350); })(node);
+        var pw = tileChild(node, '.t-power');
+        if (pw) { pw.classList.add('pulse'); (function (p) { setTimeout(function () { p.classList.remove('pulse'); }, 450); })(pw); }
+      }
+    }
     var raw3 = accentFor(tile);
     var tacc = themeAcc(raw3);
     if (node.getAttribute('data-accent') !== tacc) {
@@ -1144,6 +1164,11 @@
 
   /* 关闭/开启系统动画：通过 AndroidBridge.setAnimations 控制全局动画缩放 */
   function applyAnimOff() {
+    /* CSS 侧：关了系统动画就把所有动画/过渡压到 0 */
+    if (document.documentElement) {
+      if (prefs().animOff) document.documentElement.classList.add('no-anim');
+      else document.documentElement.classList.remove('no-anim');
+    }
     try {
       if (typeof AndroidBridge !== 'undefined' && AndroidBridge.setAnimations) {
         AndroidBridge.setAnimations(prefs().animOff ? 0 : 1);
@@ -2060,6 +2085,9 @@
     /* 编辑模式：末尾留一个「+」空格子，点它从列表里挑设备 */
     if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>';
     el.grid.innerHTML = html;
+    /* 入场交错：给每张卡写序号，CSS 用 --i 算延迟；下一帧移除 enter 让动画只播一次 */
+    for (var gi = 0; gi < el.grid.children.length; gi++) el.grid.children[gi].style.setProperty('--i', gi);
+    el.grid.className += ' enter';
     S.tileEls = [];
     setColumns(el.grid, cols);
     /* 首帧网格可能还没量到真实宽度，下一拍按列宽再算一次正方形行高 */
@@ -2073,6 +2101,8 @@
     if (S.bulk) paintPicked();
     if (hasCamTile()) setTimeout(camPaint, 30);
     setTimeout(sparkPaint, 60);
+    /* 入场动画播完就摘掉 enter，避免后续状态推送重触发 */
+    setTimeout(function () { if (el.grid) el.grid.classList.remove('enter'); }, 600);
     renderEditBar();
     if (!S.editing) return;
     if (S.tileSelItem) {
@@ -4933,7 +4963,10 @@ function bindDim() {
       var b = btns[i];
       if (b.getAttribute('data-key') !== key) continue;
       var on = String(b.getAttribute('data-val')) === String(cur);
+      var wasOn = b.className.indexOf('on') >= 0;
       b.className = on ? 'seg on' : 'seg';
+      /* 选中态翻转：弹一下（CSS .seg.on 自带 seg-pop） */
+      if (on && !wasOn) { b.classList.remove('seg-pop'); void b.offsetWidth; b.classList.add('seg-pop'); (function (n) { setTimeout(function () { n.classList.remove('seg-pop'); }, 250); })(b); }
     }
   }
 
@@ -5245,7 +5278,9 @@ function bindDim() {
       if (!b || b.className === undefined) continue;
       var on = b === btn;
       var cls = 'seg' + (on ? ' on' : '');
+      var wasOn = b.className.indexOf('on') >= 0;
       if (b.className !== cls) b.className = cls;
+      if (on && !wasOn) { b.classList.remove('seg-pop'); void b.offsetWidth; b.classList.add('seg-pop'); (function (n) { setTimeout(function () { n.classList.remove('seg-pop'); }, 250); })(b); }
     }
   }
 

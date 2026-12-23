@@ -269,14 +269,17 @@ body::before { content: none; }
   background: rgba(var(--card-rgb), var(--card-a));
   border: 1px solid rgba(var(--line-rgb),.55);
   box-shadow: var(--shadow);
-  transition: background .14s, border-color .14s, transform .08s;
+  transition: background .18s, border-color .18s, transform .1s, box-shadow .18s;
   /* 网格的行单位是「半行」：1×1 卡跨两个单位，半高卡（.half）跨一个 */
   grid-row: span 2;
 }
+/* 开着的卡片：边框染一点强调色 + 阴影微微抬起，和 wash 染色一起构成「活着」的状态 */
+.tile.on { border-color: rgba(var(--accent-rgb),.30); box-shadow: var(--shadow), 0 2px 8px rgba(var(--accent-rgb),.10); }
 .tile.half { grid-row: span 1; }
 .tile:active { transform: scale(.985); }
 .tile.on {
-  /* 开着的卡片不铺背景（用户要求）：只有图标变强调色 */
+  /* 开着的卡片：图标变强调色 + 一层极淡的强调色 wash（~4%），比纯色背景克制 */
+  background: linear-gradient(rgba(var(--accent-rgb), .05), rgba(var(--accent-rgb), .05)), rgba(var(--card-rgb), var(--card-a));
 }
 .tile.on::after { display: none; }
 
@@ -288,11 +291,12 @@ body::before { content: none; }
   border-radius: calc(var(--fsz) * .06); position: relative;
   display: flex; align-items: center; justify-content: center;
   background: rgba(var(--surf),.06); color: var(--text-4);
-  transition: background .14s, color .14s;
+  box-shadow: inset 0 1px 0 rgba(var(--surf),.05);
+  transition: background .14s, color .14s, box-shadow .14s;
 }
 .t-icon svg { width: calc(var(--fsz) * .116); height: calc(var(--fsz) * .116); }
 /* 开着的卡片：只有图标块变强调色（照米家），卡片底保持平面 */
-.tile.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); }
+.tile.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(var(--ctl-on),.25); }
 
 /* 名字是这张卡的主语，房间/状态是它下面那行小字。 */
 .t-name {
@@ -326,7 +330,7 @@ body::before { content: none; }
   font-size: var(--fsz-v); font-weight: 300; line-height: 1.02; letter-spacing: 0; color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.t-val.lit { color: var(--text-1); }
+.t-val.lit { color: var(--text-1); font-weight: 400; }
 .t-val.muted { font-size: calc(var(--fsz-v) * .7); font-weight: 400; color: var(--text-3); }
 .t-val .u { font-size: var(--fsz-s); font-weight: 400; letter-spacing: 0; color: var(--text-4); margin-left: 3px; }
 .t-val.small { font-size: calc(var(--fsz-v) * .8); }
@@ -1425,3 +1429,86 @@ body::before { content: none; }
 .grid.cols-6 .t-spark { max-width: 72px; margin-left: 6px; }
 .grid.cols-3 .t-spark { max-width: 140px; }
 .grid.cols-6 .t-spark-svg { overflow: hidden; }
+
+/* ---------------- 动效（苹果式：克制的弹性曲线，只动 transform/opacity） ----------------
+   统一一条缓动：cubic-bezier(.22,1,.36,1)（easeOutQuint 近似），时长 120–260ms。
+   状态变化用「弹一下」反馈，入场用交错淡入上浮。全部走合成器属性，老 WebView 不卡。 */
+:root { --ease-spring: cubic-bezier(.22,1,.36,1); }
+
+/* 卡片入场：renderGrid 重建后按索引交错淡入上浮（JS 写 --i） */
+@keyframes tile-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.grid.enter .tile {
+  animation: tile-in .26s var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+
+/* 开关切换：图标块弹一下（状态变化最该被看见的地方） */
+@keyframes icon-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.tile.just-toggled .t-icon { animation: icon-pop .3s var(--ease-spring); }
+.tile.just-toggled .t-round { animation: icon-pop .3s var(--ease-spring); }
+
+/* 数值变化：读数弹一下（传感器/亮度推送时） */
+@keyframes val-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.t-val.pop, .t-big.pop { animation: val-pop .24s var(--ease-spring); transform-origin: left center; }
+
+/* 电源钮按下回弹已经有了（scale .92），这里给「开→关」加一个轻微的颜色脉冲 */
+@keyframes power-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(var(--ctl-on), .35); }
+  100% { box-shadow: 0 0 0 8px rgba(var(--ctl-on), 0); }
+}
+.t-power.pulse { animation: power-pulse .4s ease-out; }
+
+/* 设置页入场：整页从左淡入（和返回按钮方向一致） */
+@keyframes view-in {
+  from { opacity: 0; transform: translate3d(-8px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.view.show { animation: view-in .2s var(--ease-spring); }
+
+/* 弹层里的行交错入场 */
+@keyframes row-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.sheet.show .sheet-inner > * {
+  animation: row-in .22s var(--ease-spring) backwards;
+}
+.sheet.show .sheet-inner > *:nth-child(2) { animation-delay: .03s; }
+.sheet.show .sheet-inner > *:nth-child(3) { animation-delay: .06s; }
+.sheet.show .sheet-inner > *:nth-child(4) { animation-delay: .09s; }
+.sheet.show .sheet-inner > *:nth-child(5) { animation-delay: .12s; }
+.sheet.show .sheet-inner > *:nth-child(n+6) { animation-delay: .15s; }
+
+/* toast 已有位移过渡，补一个轻微缩放让出现更有弹性 */
+.toast.show { animation: toast-in .22s var(--ease-spring); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 14px) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* 分段按钮选中态：背景色平滑过渡已有，补一个选中弹跳 */
+.seg { transition: background .14s, color .14s, transform .1s; }
+.seg.on { animation: seg-pop .2s var(--ease-spring); }
+@keyframes seg-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* 关闭系统动画：把所有动画/过渡压到 0（设置里「关闭系统动画」开着时） */
+html.no-anim *, html.no-anim *::before, html.no-anim *::after {
+  animation-duration: .001s !important;
+  transition-duration: .001s !important;
+}
+.seg.seg-pop { animation: seg-pop .2s var(--ease-spring); }
