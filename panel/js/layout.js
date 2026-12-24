@@ -6,7 +6,7 @@
   var TYPE_ORDER = { camera: 0, light: 1, switch: 2, climate: 3, cover: 4, lock: 5, button: 6, number: 7, select: 8, text: 8, sensor: 9 };
   /* 每个房间每类最多放几张：真实家里 100+ 开关很常见，若只按总量截断，
      排在后面的灯/传感器会被整段切掉，墙上就只剩开关。 */
-  var TYPE_CAP = { camera: 4, light: 24, switch: 24, climate: 12, cover: 12, sensor: 12, lock: 6, button: 8, number: 6, select: 6, text: 4 };
+  var TYPE_CAP = { camera: 4, light: 24, switch: 24, climate: 12, cover: 12, sensor: 12, lock: 6, button: 8, number: 6, select: 6, text: 4, tracker: 6 };
   /* 米家设备的“指示灯/屏幕亮度”这类实体不是给人操作的功能灯，墙上不该出现 */
   var NOISE_ID = /(_indicator_light|_indicator|_screen_brightness)$/;
   var NOISE_NAME = /指示灯|屏幕亮度|指示燈/;
@@ -43,6 +43,8 @@
     if (d === 'number' || d === 'input_number') return 'number';
     if (d === 'select' || d === 'input_select') return 'select';
     if (d === 'text' || d === 'input_text') return 'text';
+    /* 人员追踪器/人物：墙上要能一眼看到「谁在家」 */
+    if (d === 'device_tracker' || d === 'person') return 'tracker';
     return null;
   }
 

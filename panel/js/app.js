@@ -351,6 +351,7 @@
     if (tile.type === 'switch') return '86,142,247';
     if (tile.type === 'cover') return '158,140,255';
     if (tile.type === 'media') return '255,110,150';
+    if (tile.type === 'tracker') return st === 'home' ? '126,217,87' : '148,158,175';
     if (tile.type === 'climate') {
       if (st === 'heat') return '255,138,101';
       if (st === 'dry') return '120,214,178';
@@ -376,6 +377,7 @@
     if (tile.type === 'climate') return 'snow';
     if (tile.type === 'cover') return 'curtain';
     if (tile.type === 'media') return 'music';
+    if (tile.type === 'tracker') return 'person';
     if (tile.type === 'lock') return 'door';
     if (tile.type === 'button') return 'play';
     if (tile.type === 'number' || tile.type === 'select' || tile.type === 'text') return 'list';
@@ -399,7 +401,7 @@
     if (tile.type === 'camera') return 'frame';
     if (tile.type === 'light' || tile.type === 'switch' || tile.type === 'fan') return 'power';
     if (tile.type === 'scene' || tile.type === 'script') return 'scene';
-    if (tile.type === 'sensor' || tile.type === 'binary_sensor' || tile.type === 'climate' || tile.type === 'cover') return 'meter';
+    if (tile.type === 'sensor' || tile.type === 'binary_sensor' || tile.type === 'climate' || tile.type === 'cover' || tile.type === 'tracker') return 'meter';
     if (tile.type === 'button' || tile.type === 'lock') return 'power';
     if (tile.type === 'media') return 'meter';
     if (tile.type === 'number' || tile.type === 'select' || tile.type === 'text') return 'meter';
@@ -488,6 +490,7 @@
       if (dc === 'door' || dc === 'window') return st === 'on' ? '开着' : '关着';
       return st === 'on' ? '触发' : '正常';
     }
+    if (tile.type === 'tracker') return st === 'home' ? '在家' : (st === 'not_home' ? '离家' : String(st));
     if (String(tile.entity).split('.')[0] === 'binary_sensor') return st === 'on' ? '开' : '关';
     return String(st) + (attrs.unit_of_measurement ? '<span class="u">' + esc(attrs.unit_of_measurement) + '</span>' : '');
   }
@@ -504,6 +507,7 @@
   function valClass(tile, st) {
     if (tile.type === 'light' || tile.type === 'switch') return st === 'on' ? 't-val lit' : 't-val muted';
     if (tile.type === 'media') return st === 'playing' || st === 'on' ? 't-val lit' : 't-val muted';
+    if (tile.type === 'tracker') return st === 'home' ? 't-val small lit' : 't-val small muted';
     if (tile.type === 'climate') return st === 'off' ? 't-val muted' : 't-val lit';
     if (tile.type === 'cover') return 't-val small';
     if (binarySensor(tile)) return st === 'on' ? 't-val small lit' : 't-val small muted';
@@ -530,6 +534,12 @@
       return (COVER_STATE[st] || st) + (attrs.current_position != null ? ' · ' + Math.round(num(attrs.current_position, 0)) + '%' : '');
     }
     if (tile.type === 'media') return attrs.media_title ? String(attrs.media_title) : '';
+    /* 人员追踪：在家/离家 + 多久之前（和门磁/人体同一读法） */
+    if (tile.type === 'tracker') {
+      var tw = st === 'home' ? '在家' : '离家';
+      var ts = relSince(tile.entity);
+      return ts ? tw + ' · ' + ts : tw;
+    }
     var dc = attrs.device_class;
     /* 门磁/人体这类二元传感器：状态词 + 多久之前变的 */
     if (binarySensor(tile)) {
@@ -857,7 +867,7 @@
       var readHalf = isNumberSensor(tile, attrsH) || binarySensor(tile) ||
         tile.type === 'light' || tile.type === 'switch' ||
         tile.type === 'climate' || tile.type === 'weather' ||
-        tile.type === 'select' || tile.type === 'number' || tile.type === 'media';
+        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker';
       var valHalf = readHalf
         ? '<span class="t-hval' + (isNa(stH) ? ' muted' : '') + '" data-role="hval">' + tinyRead(tile, stH, attrsH) + '</span>'
         : '';
@@ -875,7 +885,7 @@
          其余（灯、开关、窗帘、摄像头、场景）用控制卡——圆钮就是可以按的东西。 */
       /* 选择/数字/音箱也是「读数卡」：当前挡位/数值/播放状态就是它的状态，圆钮颜色表达不了 */
       var readTiny = isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
-        tile.type === 'select' || tile.type === 'number' || tile.type === 'media';
+        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker';
       /* 控制卡只写名称：圆钮的颜色就是状态，不需要再写一个「开」 */
       var line = '<div class="t-line' + (readTiny ? ' t-line-c' : '') + '" data-role="cardname">' + esc(displayName(tile)) + '</div>';
       var core = readTiny
@@ -3562,6 +3572,15 @@
     callService('media_player', svc, { entity_id: id }).then(null, function () { });
   }
 
+  function trackerSheet(tile, id, st, attrs) {
+    var na = isNa(st);
+    var word = na ? '离线' : (st === 'home' ? '在家' : '离家');
+    var since = relSince(id);
+    var head = '<div class="sheet-hero"><div class="hero-val">' + word + '</div>' +
+      (!na && since ? '<div class="hero-sub">' + since + '更新</div>' : '') + '</div>';
+    return head + row('实体 ID', id) + row('定位来源', attrs.source_type || '—');
+  }
+
   function sensorSheet(tile, id, st, attrs) {
     var rows = row('当前值', plainVal(tile, st, attrs)) + row('实体 ID', id) + row('设备类型', attrs.device_class || '—');
     var spark = isNumberSensor(tile, attrs) ? '<div class="spark-slot" data-spark="' + esc(id) + '">加载曲线…</div>' : '';
@@ -3670,6 +3689,7 @@
     else if (tile.type === 'camera') body = cameraSheet(tile, id, st, attrs);
     else if (tile.type === 'select') body = selectSheet(tile, id, st, attrs);
     else if (tile.type === 'media') body = mediaSheet(tile, id, st, attrs);
+    else if (tile.type === 'tracker') body = trackerSheet(tile, id, st, attrs);
     else body = sensorSheet(tile, id, st, attrs);
 
     /* 弹层开着时每个状态事件都重排一次整块 markup + 重绑 5 个监听。
