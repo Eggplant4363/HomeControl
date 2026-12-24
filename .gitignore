@@ -13,6 +13,7 @@ app/assets/panel/
 app/assets/certs/
 tools/build/
 build-release/
+build-adbwatch/
 
 # ── 工具链二进制（adb / JDK / Android SDK，约 600MB，不进仓库）──
 # env.sh 与 tools/lib/cdp.js 会优先在这里找；也可以用 HC_* 环境变量指到别处
