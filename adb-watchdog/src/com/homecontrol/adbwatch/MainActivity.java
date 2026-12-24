@@ -19,6 +19,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // Opening the app = watchdog on: the service is not exported, so shell
+        // (am startservice) cannot start it, but same-app components can.
+        startService(new Intent(this, WatchService.class));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);

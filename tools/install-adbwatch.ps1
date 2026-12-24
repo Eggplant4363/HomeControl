@@ -16,7 +16,12 @@ Write-Host ("installing to " + $Serial + " ...")
 & $adb -s $Serial install -r $apk
 if ($LASTEXITCODE -ne 0) { throw "install failed (is the tablet reachable? adb devices)" }
 
-& $adb -s $Serial shell am startservice -n com.homecontrol.adbwatch/.WatchService | Out-Null
-Start-Sleep -Seconds 6
-& $adb -s $Serial shell "logcat -d -t 20 -s HcAdbWatch"
+# Launch the UI once. Two reasons: (1) Android keeps never-launched apps in the
+# "stopped state" and does NOT deliver BOOT_COMPLETED to stopped apps; (2) the
+# service is not exported, so `am startservice` from shell cannot start it --
+# but opening the activity starts it (same-app call), and the boot receiver can
+# too. So one open = watchdog running + boot persistence armed.
+& $adb -s $Serial shell am start -n com.homecontrol.adbwatch/.MainActivity | Out-Null
+Start-Sleep -Seconds 7
+& $adb -s $Serial shell "logcat -d -s HcAdbWatch hc-adbd | tail -6"
 Write-Host "installed + started. Watchdog checks adbd every 60s and on every boot."
