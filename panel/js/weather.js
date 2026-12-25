@@ -184,8 +184,8 @@
   function urlFor(c) {
     return 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat +
       '&longitude=' + c.lon +
-      '&current_weather=true&daily=temperature_2m_max,temperature_2m_min' +
-      '&timezone=auto&forecast_days=1';
+      '&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode' +
+      '&timezone=auto&forecast_days=3';
   }
 
   /* ---------------- 缓存 ---------------- */
@@ -248,10 +248,22 @@
       var daily = r.daily || {};
       var hi = daily.temperature_2m_max && daily.temperature_2m_max.length ? num(daily.temperature_2m_max[0]) : null;
       var lo = daily.temperature_2m_min && daily.temperature_2m_min.length ? num(daily.temperature_2m_min[0]) : null;
+      /* 24 天气预报卡：把 3 天逐日数据也存进缓存 */
+      var days = [];
+      var codes = daily.weathercode || [], mx = daily.temperature_2m_max || [], mn = daily.temperature_2m_min || [];
+      for (var di = 0; di < mx.length && di < 3; di++) {
+        var m2 = wmoText(codes[di]);
+        days.push({
+          text: m2.text, icon: m2.icon,
+          hi: mx[di] == null ? null : round1(num(mx[di])),
+          lo: mn[di] == null ? null : round1(num(mn[di]))
+        });
+      }
       saveCache({
         at: Date.now(), t: round1(num(cw.temperature) || 0), feel: null,
         text: m.text, icon: m.icon,
         hi: hi === null ? null : round1(hi), lo: lo === null ? null : round1(lo),
+        days: days,
         place: c.place, src: 'open-meteo'
       });
       if (cb) cb(true);
@@ -336,6 +348,9 @@
     return text();
   }
 
+  /** 24：逐日预报（缓存里有几天给几天，最多 3 天） */
+  function days() { return (cache && cache.days) || []; }
+
   w.HCWeather = {
     bindStates: bindStates,
     paint: paint,
@@ -349,6 +364,7 @@
     coords: coords,
     wmoText: wmoText,
     parseForecast: parseForecast,
+    days: days,
     KEY: KEY,
     TTL: TTL
   };

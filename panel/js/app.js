@@ -464,6 +464,11 @@
   }
 
   function valHtml(tile, st, attrs) {
+    /* 24 天气预报卡：当前温度 */
+    if (tile.entity === '__wx__') {
+      var ws0 = (window.HCWeather && window.HCWeather.status()) || {};
+      return ws0.t == null ? '—' : ws0.t + '<span class="u">°</span>';
+    }
     /* 离线：读数位置留一个「—」，状态词由卡片下方 meta 里的「离线」负责，
        否则大数字位置会出现一个跟 meta 重复的「离线」。摄像头除外，它用占位画面。 */
     if (isNa(st) && tile.type !== 'camera') return '—';
@@ -582,6 +587,11 @@
   }
 
   function subText(tile, st, attrs) {
+    /* 24 天气预报卡：天况 + 地点 */
+    if (tile.entity === '__wx__') {
+      var ws1 = (window.HCWeather && window.HCWeather.status()) || {};
+      return (ws1.text || '') + (ws1.place ? ' · ' + ws1.place : '');
+    }
     if (isNa(st)) return '离线';
     if (isAuto(tile)) return '点按触发';
     if (tile.type === 'camera') return '摄像头 · ' + (CAM_STATE[st] || st);
@@ -685,6 +695,18 @@
   }
 
   function midHtml(tile) {
+    /* 24 天气预报卡：三天逐日行 */
+    if (tile.entity === '__wx__') {
+      var wxs = (window.HCWeather && window.HCWeather.status()) || {};
+      var wdays = (window.HCWeather && window.HCWeather.days()) || [];
+      var dh = '';
+      var WN = ['今天', '明天', '后天'];
+      wdays.slice(0, 3).forEach(function (d, i) {
+        dh += '<div class="wx-day"><span>' + (WN[i] || '') + '</span>' + svg(d.icon || 'cloud') +
+          '<b>' + (d.lo == null ? '-' : d.lo) + '°/' + (d.hi == null ? '-' : d.hi) + '°</b></div>';
+      });
+      return '<div class="wx-days">' + (dh || '<div class="cfg-desc">暂无预报数据</div>') + '</div>';
+    }
     if (tile.type === 'camera') {
       return '<div class="cam-thumb" data-cam="' + esc(tile.entity) + '"></div>';
     }
@@ -4321,8 +4343,23 @@
   var wxPumpTimer = 0;
   function wxPump() {
     if (!window.HCWeather || !window.HCWeather.refresh) return;
-    window.HCWeather.refresh(function (ok) { if (ok) renderWeather(); });
+    window.HCWeather.refresh(function (ok) { if (ok) { renderWeather(); repaintWxCard(); } });
     if (!wxPumpTimer) wxPumpTimer = setInterval(wxPump, 5 * 60 * 1000);
+  }
+
+  /* 24 天气预报卡：网格先于天气缓存画出来时会空一格，缓存到了补画逐日行和副行 */
+  function repaintWxCard() {
+    var c = document.querySelector('[data-entity="__wx__"]');
+    if (!c) return;
+    var mid = c.querySelector('.tile-mid');
+    if (mid && (window.HCWeather.days() || []).length && !mid.querySelector('.wx-day')) {
+      mid.innerHTML = midHtml({ entity: '__wx__', type: 'weather' });
+    }
+    var sub = c.querySelector('.t-sub');
+    if (sub) {
+      var t = subText({ entity: '__wx__' }, '', {});
+      if (t && sub.textContent.indexOf(t) < 0) sub.textContent = t;
+    }
   }
 
   /* ---------------- 住户头像 + 在家/离家（HA 的 person.*） ---------------- */
@@ -5044,6 +5081,10 @@ function bindDim() {
         cfg.rooms = built.rooms;
         S.allTiles = built.all || [];
         applyExtraTiles();
+        /* 24 天气预报卡：虚拟候选（open-meteo 数据，非 HA 实体），进候选和房间列表 */
+        var wxAll = { type: 'weather', entity: '__wx__', name: '天气预报', dev: '', dev_id: '', area: '', areaName: '其他', unit: '', dc: '' };
+        S.allTiles.push(wxAll);
+        if (cfg.rooms && cfg.rooms.length) cfg.rooms[0].tiles.push({ type: 'weather', entity: '__wx__', name: '天气预报', dev: '', dev_id: '', unit: '', dc: '' });
         if (built.scenes && built.scenes.length) cfg.scenes = built.scenes;
         var keep = savedRoom();
         var exists = false;

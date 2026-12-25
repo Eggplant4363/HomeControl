@@ -1495,6 +1495,12 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .tile.sensor-pop { animation: tile-pop .3s var(--ease-spring); }
 /* 阈值告警：越界读数标红 */
 .t-val.warn { color: var(--err); }
+/* 24 天气预报卡：逐日行 */
+.wx-days { display: flex; flex-direction: column; gap: 6px; padding: 8px 2px 2px; }
+.wx-day { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.wx-day span { width: 34px; flex: 0 0 auto; }
+.wx-day svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.wx-day b { margin-left: auto; font-weight: 600; color: var(--text-1); }
 
 /* 数值变化：读数弹一下（传感器/亮度推送时） */
 @keyframes val-pop {
