@@ -796,8 +796,9 @@
       /* 隐藏的（非数值型/不可用）不拉历史，省得给每张卡都发一次请求 */
       if (box.className && box.className.indexOf('none') >= 0) continue;
       var now = new Date().getTime();
+      var hh = (S.sparkHours && S.sparkHours[id]) || SPARK_HOURS;
       var c = S.sparkCache[id];
-      if (c && now - c.at < SPARK_TTL) {
+      if (c && c.hours === hh && now - c.at < SPARK_TTL) {
         if (box.getAttribute('data-h') !== c.html) {
           box.setAttribute('data-h', c.html);
           box.innerHTML = c.html;
@@ -810,18 +811,18 @@
       if (inflight >= 2) continue;      /* 本轮并发上限，剩下的下一轮（20 秒后）再拉 */
       inflight++;
       S.sparkBusy[id] = 1;
-      (function (sid) {
-        S.backend.restHistory(sid, SPARK_HOURS, function (list) {
+      (function (sid, hours) {
+        S.backend.restHistory(sid, hours, function (list) {
           var html = sparkSvg(list);
-          S.sparkCache[sid] = { at: new Date().getTime(), html: html };
+          S.sparkCache[sid] = { at: new Date().getTime(), html: html, hours: hours };
           S.sparkBusy[sid] = 0;
           sparkDraw(sid, html);
         }, function () {
           S.sparkBusy[sid] = 0;
-          S.sparkCache[sid] = { at: new Date().getTime(), html: '' };
+          S.sparkCache[sid] = { at: new Date().getTime(), html: '', hours: hours };
           sparkDraw(sid, '');
         });
-      })(id);
+      })(id, hh);
     }
   }
 
@@ -3602,7 +3603,8 @@
       (attrs.entity_picture ? row('快照来源', 'entity_picture（HA 签名链接）') : row('快照来源', 'camera_proxy + 长期令牌')) +
       '</div>' +
       '<div class="opts">' + (ok ? '<button class="btn" data-act="cam-refresh">' + (live ? '重连画面' : '立即刷新') + '</button>' +
-        '<button class="btn" data-act="cam-full">全屏</button>' : '') + '</div>';
+        '<button class="btn" data-act="cam-full">全屏</button>' +
+        '<button class="btn" data-act="cam-snapshot">保存快照</button>' : '') + '</div>';
   }
 
   /* 把 [{t,v}] 采样映射成 SVG 坐标；纯函数，便于离线单测 */
@@ -3652,8 +3654,11 @@
   function isNumberSensor(tile, attrs) {
     if (tile.type !== 'sensor') return false;
     var dc = attrs.device_class || '';
-    return dc === 'temperature' || dc === 'humidity' || dc === 'illuminance' ||
-      dc === 'carbon_dioxide' || dc === 'pm25' || dc === 'power' || dc === 'pressure' || dc === 'battery';
+    if (dc === 'temperature' || dc === 'humidity' || dc === 'illuminance' ||
+      dc === 'carbon_dioxide' || dc === 'pm25' || dc === 'power' || dc === 'pressure' || dc === 'battery') return true;
+    /* 没有 device_class 但状态是数字的传感器也算数值型（曲线/时间范围才能用） */
+    var st = stateOf(tile.entity);
+    return !isNa(st) && String(st) !== '' && !isNaN(parseFloat(st));
   }
 
   function loadSpark(box, id) {
@@ -3760,9 +3765,15 @@
 
   function sensorSheet(tile, id, st, attrs) {
     var rows = row('当前值', plainVal(tile, st, attrs)) + row('实体 ID', id) + row('设备类型', attrs.device_class || '—');
+    var curH = (S.sparkHours && S.sparkHours[id]) || SPARK_HOURS;
+    var rangeBtns = isNumberSensor(tile, attrs) ? '<div class="opts" style="margin-bottom:8px">' +
+      [6, 24, 168].map(function (h) {
+        return '<button class="opt' + (curH === h ? ' on' : '') + '" data-act="spark-range:' + h + '">' +
+          (h === 168 ? '7天' : h + '小时') + '</button>';
+      }).join('') + '</div>' : '';
     var spark = isNumberSensor(tile, attrs) ? '<div class="spark-slot" data-spark="' + esc(id) + '">加载曲线…</div>' : '';
     var head = '<div class="sheet-hero"><div class="hero-val">' + esc(plainVal(tile, st, attrs)) + '</div></div>';
-    return head + spark + rows;
+    return head + rangeBtns + spark + rows;
   }
 
   function lightSheet(tile, id, st, attrs) {
@@ -6024,6 +6035,32 @@ function bindDim() {
       if (act.indexOf('fan:') === 0) { setFan(id, act.slice(4)); return; }
       if (act.indexOf('swing:') === 0) { setSwing(id, act.slice(6)); return; }
       if (act.indexOf('preset:') === 0) { setPreset(id, act.slice(7)); return; }
+      /* 传感器曲线时间范围切换 */
+      if (act.indexOf('spark-range:') === 0 && item) {
+        var sid2 = item.tile.entity;
+        S.sparkHours = S.sparkHours || {};
+        S.sparkHours[sid2] = parseInt(act.slice(12), 10);
+        if (S.sparkCache) delete S.sparkCache[sid2];
+        renderSheet();
+        sparkPaint();
+        return;
+      }
+      /* 摄像头快照保存（canvas 导出，跨域污染时优雅失败） */
+      if (act === 'cam-snapshot' && item) {
+        var cimg = el.sheetInner.querySelector('.cam-big');
+        if (!cimg) { toast('没有画面可保存'); return; }
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = cimg.naturalWidth || 640; cv.height = cimg.naturalHeight || 480;
+          cv.getContext('2d').drawImage(cimg, 0, 0);
+          var a = document.createElement('a');
+          a.href = cv.toDataURL('image/png');
+          a.download = item.tile.entity + '.png';
+          document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          toast('快照已保存');
+        } catch (e) { toast('保存失败（画面跨域无法导出）'); }
+        return;
+      }
       /* 摄像头全屏：切换 cam-stage 的全屏类 */
       if (act === 'cam-full' && item) {
         var stage = el.sheetInner.querySelector('.cam-stage');
