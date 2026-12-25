@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.135` / `versionCode 172`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.136` / `versionCode 173`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -176,13 +176,13 @@ adb push music.json /sdcard/HomeControl/music.json
 
 ## 接入真实 Home Assistant
 
-**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.172.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
+**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.173.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
 
 地址和令牌会被自动规整，不用记格式：
 
 | 你填的 | 实际用的 WS 端点 |
 | --- | --- |
-| `192.172.1.10:8123` | `ws://192.172.1.10:8123/api/websocket` |
+| `192.173.1.10:8123` | `ws://192.173.1.10:8123/api/websocket` |
 | `http://ha.local:8123/` | `ws://ha.local:8123/api/websocket` |
 | `https://ha.example.com` | `wss://ha.example.com/api/websocket` |
 | `http://ha:8123/ha/`（反代子路径） | `ws://ha:8123/ha/api/websocket` |
@@ -201,7 +201,7 @@ adb push music.json /sdcard/HomeControl/music.json
 2. 项目根目录建 `ha.json`（可复制 `ha.json.example`）：
 
 ```json
-{"url":"http://192.172.1.10:8123","token":"eyJhbGciOi..."}
+{"url":"http://192.173.1.10:8123","token":"eyJhbGciOi..."}
 ```
 
 3. 推上去并重启：
@@ -825,7 +825,7 @@ JSB ACT first states 333ms · 实体 37
 还没填 HA 地址时，面板不是「空白 + 一个徽标」，而是第一次启动自动弹出三步引导（用 localStorage 的 hc.guide.v1 记住看过就不再弹）：
 
 1. 在 HA 里建长期访问令牌（网页 → 用户名 → 安全 → 长期访问令牌）
-2. 把地址和令牌填进这块屏（地址写 192.172.1.10:8123 这样就行，协议/路径自动补）
+2. 把地址和令牌填进这块屏（地址写 192.173.1.10:8123 这样就行，协议/路径自动补）
 3. 保存前会先探活：令牌不对当场提示，不用等连上
 
 底部两个出口：「填地址和令牌」直接开连接设置，「先看模拟数据」关掉引导（随时长按右上角胶囊还能再开）。
