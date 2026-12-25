@@ -164,6 +164,18 @@
     return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
   }
 
+  /* 灯效果行：实体支持 effect_list 时列出，当前效果高亮 */
+  function effectRow(attrs) {
+    var list = attrs.effect_list || [];
+    if (!list.length) return '';
+    var html = '';
+    list.forEach(function (e) {
+      html += '<button class="opt' + (attrs.effect === e ? ' on' : '') + '" data-act="effect:' + esc(e) + '">' +
+        esc(String(e)) + '</button>';
+    });
+    return '<div class="ctl-label">效果</div><div class="opts">' + html + '</div>';
+  }
+
   function swRow(attrs) {
     var cur = curRgb(attrs), curCss = cur ? rgbCss(cur) : '';
     var html = '';
@@ -3618,6 +3630,7 @@
     /* 歌名可能很长，截断免得把副标题和播放钮挤出这一行 */
     if (title.length > 12) title = title.slice(0, 12) + '…';
     var sub = attrs.media_artist ? String(attrs.media_artist) : (MEDIA_STATE[st] || String(st));
+    if (attrs.media_album) sub += ' · ' + String(attrs.media_album);
     var vol = Math.round(num(attrs.volume_level, 0.5) * 100);
     return '<div class="sheet-hero"><div class="hero-val">' + esc(title || MEDIA_STATE[st] || String(st)) + '</div>' +
       '<div class="hero-sub">' + esc(sub) + '</div>' +
@@ -3663,7 +3676,7 @@
     var cur = na ? '' : String(st);
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + (na ? '—' : esc(cur)) + '</div></div>' +
       '<div class="ctl-label">文本</div>' +
-      '<input class="rn-in" type="text" data-role="txt" value="' + esc(cur) + '" placeholder="输入文本">' +
+      '<textarea class="rn-in txt-area" data-role="txt" rows="2" placeholder="输入文本">' + esc(cur) + '</textarea>' +
       '<div class="opts" style="margin-top:12px"><button class="opt" data-act="txt-save">保存</button></div>';
   }
 
@@ -3715,10 +3728,15 @@
       '<div class="hero-sub">' + (on ? '已开启' : '已关闭') + '</div>' +
       '<button class="hero-btn' + (on ? ' on' : '') + '" data-act="toggle">' + svg('power') + '</button></div>' +
       (hasBri ? '<div class="ctl-label">亮度 <b data-role="s-bpct">' + pct + '%</b></div>' +
-        '<input class="slider" type="range" min="1" max="100" value="' + pct + '" data-role="brightness" style="--pct:' + pct + '%">' : '') +
+        '<input class="slider" type="range" min="1" max="100" value="' + pct + '" data-role="brightness" style="--pct:' + pct + '%">' +
+        '<div class="opts" style="margin-top:10px">' +
+        [25, 50, 75, 100].map(function (b) {
+          return '<button class="opt' + (pct === b ? ' on' : '') + '" data-act="bri:' + b + '">' + b + '%</button>';
+        }).join('') + '</div>' : '') +
       (hasCt ? '<div class="ctl-label">色温 <b data-role="s-ct">' + (100 - cool) + '%</b></div>' +
         '<input class="slider" type="range" min="0" max="100" value="' + (100 - cool) + '" data-role="ct" style="--pct:' + (100 - cool) + '%">' : '') +
-      (hasColor(attrs) ? swRow(attrs) : '');
+      (hasColor(attrs) ? swRow(attrs) : '') +
+      effectRow(attrs);
   }
 
   function climateSheet(tile, id, st, attrs) {
@@ -3799,7 +3817,11 @@
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + heroTxt + '</div>' +
       '<div class="hero-sub">' + (COVER_STATE[st] || st) + '</div></div>' +
       (posOk ? '<div class="ctl-label">开合度 <b data-role="s-pos">' + pos + '%</b></div>' +
-        '<input class="slider" type="range" min="0" max="100" value="' + pos + '" data-role="position" style="--pct:' + pos + '%">' : '') +
+        '<input class="slider" type="range" min="0" max="100" value="' + pos + '" data-role="position" style="--pct:' + pos + '%">' +
+        '<div class="opts" style="margin-top:10px">' +
+        [25, 50, 75].map(function (b) {
+          return '<button class="opt' + (pos === b ? ' on' : '') + '" data-act="cover-pos:' + b + '">' + b + '%</button>';
+        }).join('') + '</div>' : '') +
       '<div class="opts" style="margin-top:16px">' +
       '<button class="opt" data-act="cover-open">打开</button>' +
       '<button class="opt" data-act="cover-stop">暂停</button>' +
@@ -5914,6 +5936,19 @@ function bindDim() {
       if (act.indexOf('fan:') === 0) { setFan(id, act.slice(4)); return; }
       if (act.indexOf('swing:') === 0) { setSwing(id, act.slice(6)); return; }
       if (act.indexOf('preset:') === 0) { setPreset(id, act.slice(7)); return; }
+      /* 灯亮度预设 / 效果、窗帘开合预设 */
+      if (act.indexOf('bri:') === 0 && item) {
+        callService('light', 'turn_on', { entity_id: item.tile.entity, brightness_pct: parseInt(act.slice(4), 10) }).then(null, function () {});
+        return;
+      }
+      if (act.indexOf('effect:') === 0 && item) {
+        callService('light', 'turn_on', { entity_id: item.tile.entity, effect: act.slice(7) }).then(null, function () {});
+        return;
+      }
+      if (act.indexOf('cover-pos:') === 0 && item) {
+        callService('cover', 'set_cover_position', { entity_id: item.tile.entity, position: parseInt(act.slice(10), 10) }).then(null, function () {});
+        return;
+      }
       if (act.indexOf('sel:') === 0) { setSelect(id, act.slice(4)); return; }
       if (act.indexOf('media-') === 0) { mediaAct(id, act.slice(6)); return; }
       doAct(act, item);
