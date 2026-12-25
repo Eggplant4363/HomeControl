@@ -26,6 +26,8 @@
   --lyric-rgb: 236,236,241;
   --accent: 143,199,168; --track: #26262a; --knob: #f2f2f4; --bar-fill: var(--ctl-bar);
   --knob-border: rgba(255,255,255,.22);
+  /* 空调模式语义色（深色） */
+  --climate-cool: #7ab8f0; --climate-heat: #f0b072; --climate-dry: #72d0c8;
   --shadow: 0 1px 2px rgba(0,0,0,.34), 0 1px 1px rgba(0,0,0,.22);
   /* 浮起来的东西（封面、大图）用这一档「抬起」，亮色皮肤下要浅得多，不能是一团黑影 */
   --lift: 0 12px 30px rgba(0,0,0,.40), 0 1px 2px rgba(0,0,0,.3);
@@ -55,6 +57,8 @@ html.hc-light {
   --lyric-rgb: 24,28,24;
   --accent: 46,158,107; --track: #dfe7db; --knob: #ffffff; --bar-fill: 226,153,66;
   --knob-border: rgba(24,28,24,.14);
+  /* 空调模式语义色（浅色） */
+  --climate-cool: #2e6fb0; --climate-heat: #b06a2e; --climate-dry: #2e8a84;
   --shadow: 0 1px 2px rgba(22,28,22,.06), 0 1px 1px rgba(22,28,22,.04);
   --lift: 0 10px 24px rgba(22,28,22,.10), 0 1px 2px rgba(22,28,22,.05);
 }
@@ -284,6 +288,11 @@ body::before { content: none; }
   background: linear-gradient(135deg, rgba(var(--accent-rgb), .075), rgba(var(--accent-rgb), .02) 70%), rgba(var(--card-rgb), var(--card-a));
 }
 .tile.on::after { display: none; }
+/* 空调模式语义色：制冷蓝 / 制热橙 / 除湿青 / 送风灰（卡片数值与副标题着色） */
+.tile.climate-cool .t-val, .tile.climate-cool .t-sub { color: var(--climate-cool); }
+.tile.climate-heat .t-val, .tile.climate-heat .t-sub { color: var(--climate-heat); }
+.tile.climate-dry .t-val, .tile.climate-dry .t-sub { color: var(--climate-dry); }
+.tile.climate-fan_only .t-val, .tile.climate-fan_only .t-sub { color: var(--text-3); }
 
 .tile-head { display: flex; align-items: center; flex: 0 0 auto; }
 /* 图标块：方角（squircle）而不是圆形 —— HomeKit / Google Home 都是方角块，
