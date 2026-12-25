@@ -357,7 +357,7 @@
       verify(U.path, o.bytes || 0);
       return;
     }
-    if (kind === 'install') {
+    if (kind === 'install' || kind === 'rollback') {
       U.needPerm = false;
       if (o.error === 'need_permission') {
         /* Android 8+ 要先在系统里允许本应用「安装未知应用」。给两个按钮：
@@ -412,6 +412,26 @@
       delete pending[id];
       setPhase('error', '打不开安装器：' + e);
     }
+  }
+
+  /* 47 回滚：原生侧在安装新版前存了一份旧 APK（prev.apk），这里读它并拉起回滚 */
+  function backupInfo() {
+    try {
+      var b = bridge();
+      if (!b || !b.updBackupInfo) return null;
+      return JSON.parse(b.updBackupInfo());
+    } catch (e) { return null; }
+  }
+
+  function rollback() {
+    if (!hasBridge()) { setPhase('error', '浏览器预览里没有升级通道'); return; }
+    var b = backupInfo();
+    if (!b || !b.path) { setPhase('error', '这台设备没有可回滚的备份'); return; }
+    setPhase('installing', '正在打开安装器（v' + b.ver + '）…');
+    var id = 'rb' + (++seq);
+    pending[id] = 'rollback';
+    try { bridge().updRollback(id); }
+    catch (e) { delete pending[id]; setPhase('error', '打不开安装器：' + e); }
   }
 
   function openPerm() {
@@ -509,6 +529,11 @@
       html += '<button class="btn" data-act="upd-check">检查更新</button>';
     }
     html += '</div>';
+    /* 47 回滚入口：有旧版备份且与当前版本不同时才露出 */
+    var bk = backupInfo();
+    if (bk && bk.path && bk.ver && bk.ver !== curVer()) {
+      html += '<div class="cfg-actions"><button class="btn" data-act="upd-rollback">回滚到 v' + esc(bk.ver) + '</button></div>';
+    }
     return html + '</div>';
   }
 
@@ -522,6 +547,7 @@
     check: check,
     download: download,
     install: install,
+    rollback: rollback,
     openPerm: openPerm,
     reset: reset,
     state: state,

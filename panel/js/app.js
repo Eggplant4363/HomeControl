@@ -6343,6 +6343,7 @@ function bindDim() {
         if (act === 'upd-check') up.check();
         else if (act === 'upd-download') up.download();
         else if (act === 'upd-install') up.install();
+        else if (act === 'upd-rollback') up.rollback();
         else if (act === 'upd-perm') up.openPerm();
         else if (act === 'upd-none') up.reset();
         else if (act === 'upd-retry-mirror') { up.setChannel('mirror', { mirror: 'https://gh-proxy.com/' }); up.download(); }

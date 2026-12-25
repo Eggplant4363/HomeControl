@@ -2148,9 +2148,67 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 47 回滚：安装新版前把当前 APK 存一份 prev.apk，更新失败可回退 */
+        private File updBackupFile() {
+            try {
+                File dir = new File(getExternalFilesDir(null), "upd");
+                if (!dir.isDirectory() && !dir.mkdirs()) return null;
+                return new File(dir, "prev.apk");
+            } catch (Throwable t) { return null; }
+        }
+
+        private void backupCurrentApk() {
+            try {
+                File src = new File(getApplicationInfo().sourceDir);
+                if (!src.isFile()) return;
+                File b = updBackupFile();
+                if (b == null) return;
+                if (b.isFile() && b.length() == src.length()) return;
+                java.io.InputStream in = new java.io.FileInputStream(src);
+                java.io.OutputStream os = new java.io.FileOutputStream(b);
+                try {
+                    byte[] buf = new byte[16384]; int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                } finally { in.close(); os.close(); }
+                Log.i(TAG, "updBackup current apk -> " + b);
+            } catch (Throwable t) { Log.w(TAG, "updBackup failed: " + t); }
+        }
+
+        @JavascriptInterface
+        public String updBackupInfo() {
+            try {
+                File b = updBackupFile();
+                if (b == null || !b.isFile()) return "{\"path\":\"\"}";
+                String ver = "";
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageArchiveInfo(b.getAbsolutePath(), 0);
+                if (pi != null) ver = pi.versionName;
+                return "{\"path\":\"" + b.getAbsolutePath().replace("\\", "\\\\") + "\",\"ver\":\"" + ver + "\"}";
+            } catch (Throwable t) { return "{\"path\":\"\"}"; }
+        }
+
+        @JavascriptInterface
+        public void updRollback(final String cbId) {
+            ui.post(new Runnable() {
+                public void run() {
+                    String out;
+                    File b = updBackupFile();
+                    try {
+                        if (b == null || !b.isFile()) out = errJson("这台设备没有可回滚的备份");
+                        else out = doInstall(b.getAbsolutePath());
+                    } catch (Throwable t) { out = errJson("rollback: " + t); }
+                    try {
+                        if (web != null) web.evaluateJavascript("window.__hcUpdDone && window.__hcUpdDone("
+                                + org.json.JSONObject.quote(cbId) + "," + out + ")", null);
+                    } catch (Throwable t) { Log.w(TAG, "updRollback cb failed: " + t); }
+                }
+            });
+        }
+
         private String doInstall(String path) {
             File f = new File(path == null ? "" : path);
             if (!f.isFile()) return errJson("安装包不见了，重新下载一次");
+            /* 47：装新版前留旧版备份（回滚用）；备份文件与当前包同尺寸视为同版不重复存 */
+            if (path != null && !path.endsWith("prev.apk")) backupCurrentApk();
             /* 注意：不要在这里用 canRequestPackageInstalls() 提前拦。
                本项目 targetSdk=22，MIUI 13（Android 13）上这个 API 明明 appops 已 allow
                仍然返回 false，提前拦会把本来能装的路径堵死。先试装，全都起不来时再判是不是权限问题。 */
