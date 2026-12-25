@@ -268,18 +268,20 @@ body::before { content: none; }
   padding: 16px; border-radius: 16px; overflow: hidden;
   background: rgba(var(--card-rgb), var(--card-a));
   border: 1px solid rgba(var(--line-rgb),.55);
-  box-shadow: var(--shadow);
+  /* v0.7.116 质感：卡片靠「发丝线 + 顶部内高光」立住材质（深色模式投影不可见），
+     外投影只留极淡一档，不当主要深度线索 */
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf),.045);
   transition: background .18s, border-color .18s, transform .1s, box-shadow .18s;
   /* 网格的行单位是「半行」：1×1 卡跨两个单位，半高卡（.half）跨一个 */
   grid-row: span 2;
 }
 /* 开着的卡片：边框染一点强调色 + 阴影微微抬起，和 wash 染色一起构成「活着」的状态 */
-.tile.on { border-color: rgba(var(--accent-rgb),.30); box-shadow: var(--shadow), 0 2px 8px rgba(var(--accent-rgb),.10); }
+.tile.on { border-color: rgba(var(--accent-rgb),.30); box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf),.045), 0 2px 8px rgba(var(--accent-rgb),.08); }
 .tile.half { grid-row: span 1; }
 .tile:active { transform: scale(.985); }
 .tile.on {
   /* 开着的卡片：图标变强调色 + 一层极淡的强调色 wash（~4%），比纯色背景克制 */
-  background: linear-gradient(rgba(var(--accent-rgb), .05), rgba(var(--accent-rgb), .05)), rgba(var(--card-rgb), var(--card-a));
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .075), rgba(var(--accent-rgb), .02) 70%), rgba(var(--card-rgb), var(--card-a));
 }
 .tile.on::after { display: none; }
 
@@ -290,13 +292,14 @@ body::before { content: none; }
   width: calc(var(--fsz) * .206); height: calc(var(--fsz) * .206);
   border-radius: calc(var(--fsz) * .06); position: relative;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(var(--surf),.06); color: var(--text-4);
+  background: linear-gradient(180deg, rgba(var(--surf),.09), rgba(var(--surf),.045));
+  color: var(--text-4);
   box-shadow: inset 0 1px 0 rgba(var(--surf),.05);
   transition: background .14s, color .14s, box-shadow .14s;
 }
 .t-icon svg { width: calc(var(--fsz) * .116); height: calc(var(--fsz) * .116); }
 /* 开着的卡片：只有图标块变强调色（照米家），卡片底保持平面 */
-.tile.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(var(--ctl-on),.25); }
+.tile.on .t-icon { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%), rgb(var(--ctl-on)); color: var(--glyph-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(var(--ctl-on),.25); }
 
 /* 名字是这张卡的主语，房间/状态是它下面那行小字。 */
 .t-name {
@@ -710,15 +713,16 @@ body::before { content: none; }
 .tile.mode-power .t-ico-wrap { cursor: pointer; }
 .tile.mode-power .t-icon { width: calc(var(--fsz) * .229); height: calc(var(--fsz) * .229); border-radius: calc(var(--fsz) * .07); }
 .tile.mode-power .t-icon svg { width: calc(var(--fsz) * .115); height: calc(var(--fsz) * .115); }
-.tile.mode-power.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); }
+.tile.mode-power.on .t-icon { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%), rgb(var(--ctl-on)); color: var(--glyph-on); }
 .tile.mode-power.na .t-icon { background: rgba(var(--surf),.04); color: var(--text-5); }
 .tile.mode-power .t-power { display: none; }
 /* 宽卡上另有电源钮，图标块退成轻 tint：一张卡上不会出现两个实心色块 */
 .tile.mode-power.span-2 .t-icon, .tile.mode-power.rows-2 .t-icon {
-  width: calc(var(--fsz) * .183); height: calc(var(--fsz) * .183); border-radius: calc(var(--fsz) * .06); background: rgba(var(--surf),.07);
+  width: calc(var(--fsz) * .183); height: calc(var(--fsz) * .183); border-radius: calc(var(--fsz) * .06);
+  background: linear-gradient(180deg, rgba(var(--surf),.10), rgba(var(--surf),.05));
 }
 .tile.mode-power.span-2.on .t-icon, .tile.mode-power.rows-2.on .t-icon {
-  background: rgba(var(--ctl-on),.14); color: rgb(var(--ctl-on));
+  background: linear-gradient(180deg, rgba(var(--surf),.07), rgba(var(--surf),0) 60%), rgba(var(--ctl-on),.14); color: rgb(var(--ctl-on));
 }
 .tile.mode-power.span-2 .t-icon svg, .tile.mode-power.rows-2 .t-icon svg { width: calc(var(--fsz) * .114); height: calc(var(--fsz) * .114); }
 .tile.mode-power.span-2 .t-power, .tile.mode-power.rows-2 .t-power { display: flex; }
