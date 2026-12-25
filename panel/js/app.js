@@ -2418,7 +2418,7 @@
     if (!cur) {
       /* 一级：设备列表。点某台设备进二级，勾选它下面具体哪些实体上墙 */
       h += '<div class="cfg-head">添加卡片</div>' +
-        '';
+        '<input class="rn-in" type="text" data-role="add-search" placeholder="搜索设备/实体" value="' + esc(S.addSearch || '') + '" style="margin:8px 0">';
       if (!devs.length) {
         h += '<div class="cfg-desc">' + (S.real && !S.layoutReady ? '正在读取设备…' : '还没有读到任何设备（先连上 Home Assistant）') + '</div>';
       } else {
@@ -2444,7 +2444,7 @@
     if (!d) { S.addDev = ''; return addSheetHtml(); }
     var onCount = d.ents.filter(function (it) { return cardVisible(it.tile.entity); }).length;
     h += '<div class="cfg-head">' + esc(d.name) + '</div>' +
-      '' +
+      '<input class="rn-in" type="text" data-role="add-search" placeholder="搜索实体" value="' + esc(S.addSearch || '') + '" style="margin:8px 0">' +
       '<div class="ed-list">';
     d.ents.forEach(function (it) {
       var on = cardVisible(it.tile.entity);
@@ -2555,6 +2555,7 @@
     freezeGrid(true);
     el.mask.className = 'mask show';
     el.sheet.className = 'sheet show';
+    bindAddSearch();
     actLog('add sheet open');
   }
 
@@ -2598,10 +2599,34 @@
     el.sheetInner.scrollTop = innerTop;
     var lst2 = el.sheetInner.querySelector('.ed-list');
     if (lst2) lst2.scrollTop = listTop;
+    bindAddSearch();
   }
 
   /** 添加卡片列表开着时不重画列表，只就地翻勾：整段重画会重建滚动容器
    *  （跳到顶部）并打断触摸惯性滚动；就地改状态让列表「站着不动」。 */
+  /* 添加面板搜索：过滤设备行/实体行；输入存在 S.addSearch，重画后恢复并再过滤 */
+  function applyAddFilter() {
+    if (!el.sheetInner || !el.sheetInner.querySelectorAll) return;
+    var kw = String(S.addSearch || '').toLowerCase();
+    var items = el.sheetInner.querySelectorAll('.ed-dev, .ed-row');
+    for (var i = 0; i < items.length; i++) {
+      var txt = String(items[i].textContent || '').toLowerCase();
+      items[i].style.display = (!kw || txt.indexOf(kw) >= 0) ? '' : 'none';
+    }
+  }
+
+  function bindAddSearch() {
+    if (!el.sheetInner || !el.sheetInner.querySelector) return;
+    var as = el.sheetInner.querySelector('[data-role="add-search"]');
+    if (!as) return;
+    as.value = S.addSearch || '';
+    as.addEventListener('input', function () {
+      S.addSearch = as.value;
+      applyAddFilter();
+    });
+    applyAddFilter();
+  }
+
   function refreshAddRows() {
     if (!el.sheetInner || !el.sheetInner.querySelectorAll) return;
     var rows = el.sheetInner.querySelectorAll('.ed-row');
@@ -3940,6 +3965,7 @@
   }
 
   function bindSheetInputs() {
+    bindAddSearch();
     /* 选择卡搜索框：输入关键字过滤选项按钮 */
     var ss = el.sheetInner.querySelector('[data-role="sel-search"]');
     if (ss) ss.addEventListener('input', function () {
