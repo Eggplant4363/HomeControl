@@ -398,6 +398,7 @@
   }
 
   function iconFor(tile) {
+    if (tile.entity === '__alarm__') return 'bell';
     /* 用户自定义图标优先（hc.icons：实体 → 图标键）；选了不存在的键就回落到自动识别 */
     var ov = S.icons && S.icons[tile.entity];
     if (ov && ICONS[ov]) return ov;
@@ -464,6 +465,11 @@
   }
 
   function valHtml(tile, st, attrs) {
+    /* 23 闹钟卡：大字就是闹铃时间 */
+    if (tile.entity === '__alarm__') {
+      var pa = prefs();
+      return pa.alarmOn ? timeText(num(pa.alarmTime, 420)) : '已关闭';
+    }
     /* 24 天气预报卡：当前温度 */
     if (tile.entity === '__wx__') {
       var ws0 = (window.HCWeather && window.HCWeather.status()) || {};
@@ -587,6 +593,8 @@
   }
 
   function subText(tile, st, attrs) {
+    /* 23 闹钟卡 */
+    if (tile.entity === '__alarm__') return prefs().alarmOn ? '每天重复 · 点按改时间' : '点按开启并设时间';
     /* 24 天气预报卡：天况 + 地点 */
     if (tile.entity === '__wx__') {
       var ws1 = (window.HCWeather && window.HCWeather.status()) || {};
@@ -695,6 +703,10 @@
   }
 
   function midHtml(tile) {
+    /* 23 闹钟卡：一行说明 */
+    if (tile.entity === '__alarm__') {
+      return '<div class="t-val" data-role="val"></div><div class="cfg-desc" style="padding:10px 2px">到点在本面板弹提醒；设置页可开关/改时间</div>';
+    }
     /* 24 天气预报卡：三天逐日行 */
     if (tile.entity === '__wx__') {
       var wxs = (window.HCWeather && window.HCWeather.status()) || {};
@@ -1273,7 +1285,9 @@
   var PREFS_KEY = 'hc.prefs';
   var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
       /* 界面设计：字号无级调节（100=默认，按 4% 步进）、圆角档位（10/16/22）、无障碍大按钮 */
-      fontScale: 100, radius: 'md', a11y: false };
+      fontScale: 100, radius: 'md', a11y: false,
+      /* 23 闹钟卡：每天重复的本地闹钟（到点弹提醒） */
+      alarmOn: false, alarmTime: 420 };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -4341,6 +4355,22 @@
   /* 顶栏天气自己取数：待机页的 paint() 只在调暗时跑，亮屏时没人刷 HCWeather。
    * onStates（首载/重连）后拉一次，之后每 5 分钟一次；缓存新鲜时 refresh 直接返回，不发请求。 */
   var wxPumpTimer = 0;
+  /* 23 闹钟泵：10 秒一轮，到点弹一次提醒（当天只响一次） */
+  var alarmFiredDay = '';
+  function alarmPump() {
+    if (!S.alarmTimer) S.alarmTimer = setInterval(alarmPump, 10000);
+    var pa = prefs();
+    if (!pa.alarmOn) return;
+    var d = new Date();
+    var day = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    if (alarmFiredDay === day) return;
+    if (timeText(d.getHours() * 60 + d.getMinutes()) === timeText(num(pa.alarmTime, 420))) {
+      alarmFiredDay = day;
+      toast('⏰ 闹钟时间到了');
+      actLog('alarm fired ' + day);
+    }
+  }
+
   function wxPump() {
     if (!window.HCWeather || !window.HCWeather.refresh) return;
     window.HCWeather.refresh(function (ok) { if (ok) { renderWeather(); repaintWxCard(); } });
@@ -4581,6 +4611,7 @@
     renderWeather();
     renderWho();
     wxPump();
+    alarmPump();
     if (S.real && !S.layoutReady) { applyAutoLayout(); return; }
     renderGrid(false);
     refreshSheet();
@@ -5085,6 +5116,9 @@ function bindDim() {
         var wxAll = { type: 'weather', entity: '__wx__', name: '天气预报', dev: '', dev_id: '', area: '', areaName: '其他', unit: '', dc: '' };
         S.allTiles.push(wxAll);
         if (cfg.rooms && cfg.rooms.length) cfg.rooms[0].tiles.push({ type: 'weather', entity: '__wx__', name: '天气预报', dev: '', dev_id: '', unit: '', dc: '' });
+        /* 23 闹钟卡：本地闹钟（非 HA 实体），点卡弹时间滚轮 */
+        S.allTiles.push({ type: 'button', entity: '__alarm__', name: '闹钟', dev: '', dev_id: '', area: '', areaName: '其他', unit: '', dc: '' });
+        if (cfg.rooms && cfg.rooms.length) cfg.rooms[0].tiles.push({ type: 'button', entity: '__alarm__', name: '闹钟', dev: '', dev_id: '', unit: '', dc: '' });
         if (built.scenes && built.scenes.length) cfg.scenes = built.scenes;
         var keep = savedRoom();
         var exists = false;
@@ -5379,6 +5413,7 @@ function bindDim() {
     awayOff:       { label: '熄屏延时', min: 1000, max: 30000, step: 1000, text: function (v) { return (v / 1000) + ' 秒'; } },
     lyricSize:     { label: '歌词大小', min: 16, max: 96, text: function (v) { return v + 'px'; } },
     fontScale:     { label: '界面字号', min: 80, max: 130, step: 4, text: function (v) { return v + '%'; } },
+    alarmTime:     { label: '闹钟时间', time: true },
     bright:        { label: '唤醒亮度', min: 5, max: 100, text: pctText },
     nightBri:      { label: '夜间亮度', min: 5, max: 50, text: pctText },
     awayBri:       { label: '离家亮度', min: 5, max: 50, text: pctText },
@@ -5788,6 +5823,9 @@ function bindDim() {
         pickRowHtml('fontScale') +
         segRow('圆角', 'radius', [{ v: 'sm', t: '小' }, { v: 'md', t: '中' }, { v: 'lg', t: '大' }]) +
         segRow('无障碍大按钮', 'a11y', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        '<div class="set-sec">闹钟</div>' +
+        segRow('闹钟', 'alarmOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        pickRowHtml('alarmTime') +
         '<div class="set-sec">交互</div>' +
         segRow('点一下卡片', 'tap', [{ v: 'toggle', t: '直接开关' }, { v: 'sheet', t: '打开面板' }]) +
         pickRowHtml('undo') +
@@ -6615,6 +6653,8 @@ function bindDim() {
         if (S.sheetShow === 'add') refreshAddRows();
         return;
       }
+      /* 23 闹钟卡：点卡直接弹时间滚轮 */
+      if (item.tile.entity === '__alarm__') { openPick('alarmTime'); return; }
       primary(item);
     });
 
