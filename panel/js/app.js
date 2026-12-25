@@ -1072,6 +1072,7 @@
     });
     /* 开关弹跳动画类：状态推送重写 className 时保留，否则动画会被抹掉 */
     if (node.classList.contains('just-toggled')) tcls += ' just-toggled';
+    if (node.classList.contains('sensor-pop')) tcls += ' sensor-pop';
     if (node.className !== tcls) {
       /* 开关状态翻转：弹一下图标，让人看见「我按的这个变了」 */
       var wasOn = node.className.indexOf(' on') >= 0;
@@ -1083,6 +1084,16 @@
         var pw = tileChild(node, '.t-power');
         if (pw) { pw.classList.add('pulse'); (function (p) { setTimeout(function () { p.classList.remove('pulse'); }, 450); })(pw); }
       }
+    }
+    /* 二元传感器（门磁/人体/漏水）状态翻转：整卡轻弹一下（isOn 不含 door/window，
+       所以开关那套 just-toggled 不覆盖，单独一套反馈） */
+    if (binarySensor(tile) && !isNa(st)) {
+      var prevSt = node.getAttribute('data-st');
+      if (prevSt !== null && prevSt !== st) {
+        node.classList.add('sensor-pop');
+        (function (n) { setTimeout(function () { n.classList.remove('sensor-pop'); }, 350); })(node);
+      }
+      node.setAttribute('data-st', st);
     }
     var raw3 = accentFor(tile);
     var tacc = themeAcc(raw3);

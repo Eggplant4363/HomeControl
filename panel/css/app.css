@@ -1475,6 +1475,9 @@ body::before { content: none; }
 }
 .tile.just-toggled .t-icon { animation: icon-pop .3s var(--ease-spring); }
 .tile.just-toggled .t-round { animation: icon-pop .3s var(--ease-spring); }
+/* 二元传感器状态翻转：整卡轻弹 */
+@keyframes tile-pop { 0% { transform: scale(1); } 40% { transform: scale(1.018); } 100% { transform: scale(1); } }
+.tile.sensor-pop { animation: tile-pop .3s var(--ease-spring); }
 
 /* 数值变化：读数弹一下（传感器/亮度推送时） */
 @keyframes val-pop {
