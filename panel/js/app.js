@@ -3311,7 +3311,22 @@
     else if (tile.type === 'light' || tile.type === 'switch') toggle(tile.entity, tile);
     else if (tile.type === 'button') pressButton(tile.entity, tile);
     else if (tile.type === 'lock') lockToggle(tile.entity, tile);
+    else if (tile.type === 'select') selectCycle(tile, item);
     else openSheet(item);
+  }
+
+  /* 选择卡短按：直接切到下一个挡位（循环），长按（520ms）走 openSheet 开详情。
+     乐观更新卡面，等 HA 推送回包再校准；离线或没有选项时回退到弹层。 */
+  function selectCycle(tile, item) {
+    var id = tile.entity;
+    var st = stateOf(id), attrs = attrsOf(id);
+    var opts = attrs.options || [];
+    if (isNa(st) || !opts.length) { openSheet(item); return; }
+    var cur = String(st), idx = -1, i;
+    for (i = 0; i < opts.length; i++) if (String(opts[i]) === cur) { idx = i; break; }
+    var next = String(opts[(idx + 1) % opts.length]);
+    patch(id, next, null);
+    setSelect(id, next);
   }
 
   /* ---------------- 弹层 ---------------- */
