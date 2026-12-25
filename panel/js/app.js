@@ -2316,6 +2316,7 @@
   }
 
   function renderGrid(force) {
+    if (!S.firstGridAt) { S.firstGridAt = Date.now(); actLog('first grid ' + (S.firstGridAt - BOOT_T0) + 'ms'); }
     S.renderCount = (S.renderCount || 0) + 1;
     sparkNodes = null;              /* 旧的曲线节点全没了，按 id 的节点表要作废 */
     var items = itemsFor(S.room);
@@ -4615,6 +4616,10 @@
     if (S.real && !S.layoutReady) { applyAutoLayout(); return; }
     renderGrid(false);
     refreshSheet();
+    if (!S.firstGridAt) {
+      S.firstGridAt = Date.now();
+      actLog('first grid ' + (S.firstGridAt - BOOT_T0) + 'ms');
+    }
   }
 
   /* 39 去抖：突发状态（重连/批量变化）攒一批再刷 DOM，60ms 内的重复更新合并成一次 */
@@ -7106,6 +7111,7 @@ function selfTestHang() {
 }
 
 function boot() {
+    actLog('boot dom ' + (Date.now() - BOOT_T0) + 'ms');
     window.onerror = function (msg, src, line, col) {
       S.lastErr = String(msg) + ' @' + line;
       if (window.AndroidBridge && AndroidBridge.log) AndroidBridge.log('JSERR ' + msg + ' @' + line + ':' + col + ' ' + (src || ''));
