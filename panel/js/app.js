@@ -3538,12 +3538,35 @@
   }
 
   /** 自动化：这里只做「执行 / 启用 / 禁用」，不做开关，避免把「禁用自动化」当成关灯 */
+  /* 自动化弹层：异步拉 HA logbook，显示最近 5 条触发记录 */
+  function loadAutoLog(id) {
+    if (!S.backend || !S.backend.rest) return;
+    var box = el.sheetInner.querySelector('[data-role="auto-log"]');
+    if (!box) return;
+    /* HA logbookendpoint 需要起始时间点：/api/logbook/<ISO>?entity=<id> */
+    var start = new Date(Date.now() - 7 * 86400000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    S.backend.rest('GET', '/api/logbook/' + start + '?entity=' + encodeURIComponent(id), null, function (ok, code, data) {
+      if (!ok || !data || !data.length) { box.innerHTML = row('触发', '暂无记录'); return; }
+      var rows = [];
+      for (var i = data.length - 1; i >= 0 && rows.length < 5; i--) {
+        var e = data[i];
+        if (!e) continue;
+        var msg = String(e.message || '');
+        if (msg.indexOf('rigger') < 0 && msg.indexOf('触发') < 0) continue;
+        var when = e.when ? String(e.when).replace('T', ' ').slice(5, 16) : '';
+        rows.push(row('触发', when + (msg ? ' · ' + esc(msg) : '')));
+      }
+      box.innerHTML = rows.length ? rows.join('') : row('触发', '暂无记录');
+    });
+  }
+
   function automationSheet(tile, id, st, attrs) {
     var on = st === 'on';
     var last = attrs.last_triggered ? String(attrs.last_triggered).replace('T', ' ').slice(0, 16) : '从未';
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + (isNa(st) ? '离线' : (on ? '已启用' : '已禁用')) + '</div>' +
       '<div class="hero-sub">点卡片 = 立即执行一次，不会关闭自动化</div></div>' +
       '<div class="info-list">' + row('上次触发', last) + row('实体 ID', id) + '</div>' +
+      '<div class="ctl-label">最近触发</div><div class="info-list" data-role="auto-log"></div>' +
       '<div class="opts">' +
       '<button class="btn primary" data-act="auto-run">立即执行</button>' +
       '<button class="btn" data-act="' + (on ? 'auto-off' : 'auto-on') + '">' + (on ? '禁用' : '启用') + '</button>' +
@@ -3883,6 +3906,8 @@
     S.sheetHtml = html;
     el.sheetInner.innerHTML = html;
     bindSheetInputs();
+    /* 自动化弹层：拉最近触发日志 */
+    if (S.sheetItem && S.sheetItem.tile && isAuto(S.sheetItem.tile)) loadAutoLog(S.sheetItem.tile.entity);
   }
 
   function refreshSheet() {
