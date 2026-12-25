@@ -929,8 +929,10 @@
       /* 读数和控制是两种卡：能读出可信数字的（传感器/空调/天气）用大字读数卡，
          其余（灯、开关、窗帘、摄像头、场景）用控制卡——圆钮就是可以按的东西。 */
       /* 选择/数字/音箱也是「读数卡」：当前挡位/数值/播放状态就是它的状态，圆钮颜色表达不了 */
-      var readTiny = isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
-        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker';
+      var tplOv = (editState().templates || {})[tile.entity];
+      var readTiny = tplOv ? (tplOv === 'read') :
+        (isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
+        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker');
       /* 控制卡只写名称：圆钮的颜色就是状态，不需要再写一个「开」 */
       var line = '<div class="t-line' + (readTiny ? ' t-line-c' : '') + '" data-role="cardname">' + esc(displayName(tile)) + '</div>';
       var core = readTiny
@@ -1845,7 +1847,9 @@
       rows: (o.rows && typeof o.rows === 'object') ? o.rows : {},
       /* 手动加回面板的实体（自动布局默认不选的，例如按钮、无 device_class 的传感器）：
          自动布局每次重建都会把 cfg.rooms 覆盖掉，所以要把这些卡记下来再补回去 */
-      extra: (o.extra && typeof o.extra === 'object') ? o.extra : {}
+      extra: (o.extra && typeof o.extra === 'object') ? o.extra : {},
+      /* 手动指定的 1×1 卡模板：entity -> 'read'（大字读数）/'control'（圆钮控制），缺省自动 */
+      templates: (o.templates && typeof o.templates === 'object') ? o.templates : {}
     };
   }
 
@@ -2581,6 +2585,26 @@
     el.sheet.className = 'sheet show';
   }
 
+  /* 1×1 卡模板选择弹层 */
+  function openTemplateSheet(item) {
+    S.sheetShow = 'template';
+    S.sheetItem = item;
+    S.sheetEntity = null;
+    S.sheetHtml = '';
+    var cur = (editState().templates || {})[item.tile.entity] || 'auto';
+    el.sheetInner.innerHTML = '<div class="sheet-title">卡片模板 · ' + esc(displayName(item.tile)) + '</div>' +
+      '<div class="cfg-desc">1×1 小卡正中模板：大字读数适合传感器/空调，圆钮控制适合灯/开关。</div>' +
+      '<div class="opts" style="margin-top:12px">' +
+      '<button class="opt' + (cur === 'read' ? ' on' : '') + '" data-act="tpl-set:read">大字读数</button>' +
+      '<button class="opt' + (cur === 'control' ? ' on' : '') + '" data-act="tpl-set:control">圆钮控制</button>' +
+      '<button class="opt' + (cur === 'auto' ? ' on' : '') + '" data-act="tpl-auto">自动</button>' +
+      '</div>';
+    if (el.sheetInner) el.sheetInner.scrollTop = 0;
+    freezeGrid(true);
+    el.mask.className = 'mask show';
+    el.sheet.className = 'sheet show';
+  }
+
   /** 把一张卡放上屏（on=true）或从屏上拿掉；「全部设备」开不开都走这一条路。
       移除时必须记 hidden：allCards 模式下 added 本来是空的，只删 added 等于没删。 */
   function setCardVisible(entity, on) {
@@ -2878,7 +2902,12 @@
       bar.id = 'tileBar';
       document.body.appendChild(bar);
     }
+    var tplBtn0 = '';
+    if (item && cardSpan(item.tile.entity, num(prefs().cols, 4), item.tile) === 1 && cellRows(item.tile) === 1) {
+      tplBtn0 = '<button class="t-tool" data-act="card-template">模板</button>';
+    }
     bar.innerHTML = '<div class="tb-name">' + esc(displayName(item.tile)) + '</div>' +
+      tplBtn0 +
       '<button class="t-tool" data-act="card-move-left">◀</button>' +
       '<button class="t-tool" data-act="card-move-right">▶</button>' +
       '<button class="t-tool t-span" data-act="card-size">尺寸 <b>' +
@@ -3353,6 +3382,24 @@
     /* 编辑模式下的三个批量动作（顶栏工具条也走这里） */
     if (act === 'edit-done') { exitEdit(); return; }
     if (act === 'edit-add') { openAddSheet(); return; }
+    if (act === 'card-template' && item) { openTemplateSheet(item); return; }
+    if (act.indexOf('tpl-set:') === 0 && item) {
+      var tplE = editState();
+      tplE.templates = tplE.templates || {};
+      tplE.templates[item.tile.entity] = act.slice(8);
+      writeEdit(tplE);
+      renderGrid(true);
+      toast('模板已应用');
+      closeSheet();
+      return;
+    }
+    if (act === 'tpl-auto' && item) {
+      var tplE2 = editState();
+      if (tplE2.templates) { delete tplE2.templates[item.tile.entity]; writeEdit(tplE2); renderGrid(true); }
+      toast('已恢复自动模板');
+      closeSheet();
+      return;
+    }
     if (act === 'layout-export') { openLayoutSheet('export'); return; }
     if (act === 'layout-import') { openLayoutSheet('import'); return; }
     if (act === 'layout-copy') {
