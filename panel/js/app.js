@@ -4072,6 +4072,41 @@
       effectRow(attrs);
   }
 
+  /* 5 空调定时：睡眠关——选个时长到点自动关空调（本地计时器，不依赖 HA 集成） */
+  function sleepRow(id) {
+    var t = (editState().sleep || {})[id];
+    var live = t && t > Date.now();
+    var h = '<div class="ctl-label">定时</div><div class="opts">' +
+      '<button class="opt" data-act="sleep-set:' + esc(id) + ':30">30 分钟</button>' +
+      '<button class="opt" data-act="sleep-set:' + esc(id) + ':60">1 小时</button>' +
+      '<button class="opt" data-act="sleep-set:' + esc(id) + ':120">2 小时</button>';
+    if (live) {
+      h += '<button class="opt on" data-act="sleep-cancel:' + esc(id) + '">剩 ' +
+        Math.max(1, Math.round((t - Date.now()) / 60000)) + ' 分 · 点按取消</button>';
+    }
+    return h + '</div>';
+  }
+
+  function climateSleepPump() {
+    var sleep = (editState().sleep || {});
+    var now = Date.now();
+    var changed = false;
+    for (var id in sleep) {
+      if (sleep[id] && sleep[id] <= now) {
+        delete sleep[id];
+        changed = true;
+        callService('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: 'off' });
+        toast('睡眠定时到，已关空调');
+        actLog('sleep off ' + id);
+      }
+    }
+    if (changed) {
+      var e = editState(); e.sleep = sleep;
+      storeWrite('hc.edit', JSON.stringify(e));
+      refreshSheet();
+    }
+  }
+
   function climateSheet(tile, id, st, attrs) {
     var cur = num(attrs.current_temperature, NaN);
     var tgt = num(attrs.temperature, 24);
@@ -4112,7 +4147,7 @@
         '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) + '</div></div>' +
         '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
         (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-        swingRow + presetRow;
+        swingRow + presetRow + sleepRow(id);
     }
     var dual = dualTarget(attrs);
     if (dual) {
@@ -4129,7 +4164,7 @@
         '<div class="hero-sub" style="margin-left:auto">制冷上限 ' + fmtTemp(dual.high) + '°C</div></div>' +
         '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
         (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-      swingRow + presetRow;
+      swingRow + presetRow + sleepRow(id);
     }
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
       (st === 'off' || st === 'unavailable' ? '关' : fmtTemp(tgt) + '<span class="u">°C</span>') + '</div>' +
@@ -4140,7 +4175,7 @@
       '<div class="hero-sub" style="margin-left:auto">设定 ' + fmtTemp(tgt) + '°C' + (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
       '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
       (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-      swingRow + presetRow;
+      swingRow + presetRow + sleepRow(id);
   }
 
   function coverSheet(tile, id, st, attrs) {
@@ -4613,6 +4648,7 @@
     renderWho();
     wxPump();
     alarmPump();
+    if (!S.sleepTimer) S.sleepTimer = setInterval(climateSleepPump, 15000);
     if (S.real && !S.layoutReady) { applyAutoLayout(); return; }
     renderGrid(false);
     refreshSheet();
@@ -6337,12 +6373,29 @@ function bindDim() {
       }
       if (act === 'ent-refresh') { refreshEntities(false); return; }
       if (act === 'panel-reload') { reloadSoon('正在重新加载…'); return; }
+      if (act.indexOf('sleep-set:') === 0) {
+        var sp = act.split(':');
+        var se = editState(); se.sleep = se.sleep || {};
+        se.sleep[sp[1]] = Date.now() + num(sp[2], 30) * 60000;
+        storeWrite('hc.edit', JSON.stringify(se));
+        toast('睡眠定时：' + sp[2] + ' 分钟后关空调');
+        refreshSheet();
+        return;
+      }
+      if (act.indexOf('sleep-cancel:') === 0) {
+        var sc = editState(); if (sc.sleep) delete sc.sleep[act.split(':')[1]];
+        storeWrite('hc.edit', JSON.stringify(sc));
+        toast('已取消睡眠定时');
+        refreshSheet();
+        return;
+      }
       if (act.indexOf('upd-') === 0) {
         var up = window.HCUpdate;
         if (!up) { toast('这个版本没有升级模块'); return; }
         if (act === 'upd-check') up.check();
         else if (act === 'upd-download') up.download();
         else if (act === 'upd-install') up.install();
+
         else if (act === 'upd-rollback') up.rollback();
         else if (act === 'upd-perm') up.openPerm();
         else if (act === 'upd-none') up.reset();
