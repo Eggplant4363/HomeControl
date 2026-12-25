@@ -1200,7 +1200,9 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true };
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
+      /* 界面设计：字号无级调节（100=默认，按 4% 步进）、圆角档位（10/16/22）、无障碍大按钮 */
+      fontScale: 100, radius: 'md', a11y: false };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -1234,6 +1236,9 @@
     storeWrite('prefs', JSON.stringify(p));
     actLog('pref ' + key + '=' + val);
     applyPrefs();
+    /* 字号/圆角是行内值，偏好一变就重放 */
+    if (key === 'fontScale') applyFontScale();
+    if (key === 'radius') applyRadius();
     /* 自动亮度的几个键改了就立刻重算：开关一开、时间/亮度一改，屏幕马上照新规则走 */
     if (key === 'autoBriNight' || key === 'nightBriStart' || key === 'nightBriEnd' ||
         key === 'nightBri' || key === 'autoBriAway' || key === 'awayBri') autoBriPump(true);
@@ -1266,6 +1271,9 @@
     applyDimLyric();          /* 息屏歌词字号跟着设置走 */
     applyAnimOff();           /* 动画开关 */
     applyCpuPerf();           /* CPU 调度器 */
+    applyFontScale();         /* 字号无级调节 */
+    applyRadius();            /* 圆角档位 */
+    applyA11y();              /* 无障碍大按钮 */
     applyBattWhitelist();     /* 电池优化白名单 */
   }
 
@@ -1303,6 +1311,48 @@
         }
       }
     } catch (e) { }
+  }
+
+  /* 字号无级调节：100=默认，80~130 以 4% 步进；作用在卡片文字角色档上 */
+  function applyFontScale() {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    var k = num(prefs().fontScale, 100) / 100;
+    var g = document.getElementById('grid');
+    if (k === 1) {
+      if (root.style) root.style.removeProperty('--fsz-n');
+      if (g && g.style && g.style.removeProperty) {
+        g.style.removeProperty('--fsz-n'); g.style.removeProperty('--fsz-v'); g.style.removeProperty('--fsz-s');
+      }
+      return;
+    }
+    /* gridClassOnly/gridLayout 写的是 #grid 行内值（行内优先于 html 级变量），所以直接缩放行内值 */
+    if (g && g.style && g.style.setProperty) {
+      ['--fsz-n', '--fsz-v', '--fsz-s'].forEach(function (v) {
+        var cur = parseFloat(g.style.getPropertyValue(v));
+        if (cur > 0) g.style.setProperty(v, Math.round(cur * k) + 'px');
+      });
+    }
+  }
+
+  /* 圆角档位：md=16（默认，CSS 写死值不动）、sm=10、lg=22 */
+  var RADIUS_PX = { sm: 10, md: 16, lg: 22 };
+  function applyRadius() {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    var px = RADIUS_PX[prefs().radius] || 16;
+    if (px === 16) root.style.removeProperty('--rad');
+    else root.style.setProperty('--rad', px + 'px');
+  }
+
+  /* 无障碍大按钮：整屏放大（字号/内边距/命中区），点不准的人用 */
+  function applyA11y() {
+    if (!document.body) return;
+    var on = !!prefs().a11y;
+    var has = (' ' + document.body.className + ' ').indexOf(' a11y ') >= 0;
+    if (on === has) return;
+    if (on) document.body.className += ' a11y';
+    else document.body.className = document.body.className.replace(/\s*a11y\b/g, '');
   }
 
   /* 电池优化白名单：检查状态，未加入则提示用户授权 */
@@ -2069,6 +2119,13 @@
     node.style.setProperty('--fsz-n', fszN + 'px');
     node.style.setProperty('--fsz-v', fszV + 'px');
     node.style.setProperty('--fsz-s', fszS + 'px');
+    /* 字号无级调节：重写完行内值后马上乘回用户缩放 */
+    var _fk = num(prefs().fontScale, 100);
+    if (_fk !== 100) {
+      node.style.setProperty('--fsz-n', Math.round(fszN * _fk / 100) + 'px');
+      node.style.setProperty('--fsz-v', Math.round(fszV * _fk / 100) + 'px');
+      node.style.setProperty('--fsz-s', Math.round(fszS * _fk / 100) + 'px');
+    }
 
     node.style.setProperty('--cellw', cellW + 'px');
     node.style.setProperty('--cellh', h + 'px');
@@ -5217,6 +5274,7 @@ function bindDim() {
     undo:          { label: '误触撤销', min: 1, max: 15, text: function (v) { return v + ' 秒'; } },
     awayOff:       { label: '熄屏延时', min: 1000, max: 30000, step: 1000, text: function (v) { return (v / 1000) + ' 秒'; } },
     lyricSize:     { label: '歌词大小', min: 16, max: 96, text: function (v) { return v + 'px'; } },
+    fontScale:     { label: '界面字号', min: 80, max: 130, step: 4, text: function (v) { return v + '%'; } },
     bright:        { label: '唤醒亮度', min: 5, max: 100, text: pctText },
     nightBri:      { label: '夜间亮度', min: 5, max: 50, text: pctText },
     awayBri:       { label: '离家亮度', min: 5, max: 50, text: pctText },
@@ -5623,6 +5681,9 @@ function bindDim() {
         segRow('传感器卡片', 'sensors', [{ v: true, t: '显示' }, { v: false, t: '隐藏' }]) +
         segRow('离线设备', 'offline', [{ v: true, t: '隐藏' }, { v: false, t: '保留' }]) +
         segRow('皮肤', 'theme', [{ v: 'dark', t: '深色' }, { v: 'light', t: '明亮' }]) +
+        pickRowHtml('fontScale') +
+        segRow('圆角', 'radius', [{ v: 'sm', t: '小' }, { v: 'md', t: '中' }, { v: 'lg', t: '大' }]) +
+        segRow('无障碍大按钮', 'a11y', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         '<div class="set-sec">交互</div>' +
         segRow('点一下卡片', 'tap', [{ v: 'toggle', t: '直接开关' }, { v: 'sheet', t: '打开面板' }]) +
         pickRowHtml('undo') +
