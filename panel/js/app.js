@@ -1287,7 +1287,9 @@
       /* 界面设计：字号无级调节（100=默认，按 4% 步进）、圆角档位（10/16/22）、无障碍大按钮 */
       fontScale: 100, radius: 'md', a11y: false,
       /* 23 闹钟卡：每天重复的本地闹钟（到点弹提醒） */
-      alarmOn: false, alarmTime: 420 };
+      alarmOn: false, alarmTime: 420,
+      /* 50 插件扩展：开=true 时启动后从 HA 用户数据 homecontrol.plugin 拉脚本执行 */
+      pluginOn: false };
   /* prefs() 同样按 localStorage 原始串缓存：改设置 → 串变了 → 自动重算 */
   var prefsRaw = null, prefsObj = null;
 
@@ -4391,6 +4393,27 @@
   /* 顶栏天气自己取数：待机页的 paint() 只在调暗时跑，亮屏时没人刷 HCWeather。
    * onStates（首载/重连）后拉一次，之后每 5 分钟一次；缓存新鲜时 refresh 直接返回，不发请求。 */
   var wxPumpTimer = 0;
+  /* 50 插件泵：启动后拉一次 HA 用户数据里的插件脚本执行（每会话一次） */
+  function pluginPump() {
+    if (S.pluginLoaded) return;
+    if (!prefs().pluginOn) return;
+    if (!window.HCStore || !HCStore.available || !HCStore.wsCall) return;
+    S.pluginLoaded = true;
+    HCStore.wsCall({ type: 'frontend/get_user_data', key: 'homecontrol.plugin' }, function (ok, res) {
+      if (!ok) { actLog('plugin fetch failed'); return; }
+      var v = res && res.value;
+      if (!v) { toast('插件脚本为空（HA 用户数据 homecontrol.plugin）'); return; }
+      try {
+        (new Function(v))();
+        toast('插件脚本已加载（' + v.length + ' 字符）');
+        actLog('plugin loaded ' + v.length);
+      } catch (e) {
+        toast('插件脚本报错：' + e);
+        actLog('plugin error ' + e);
+      }
+    });
+  }
+
   /* 23 闹钟泵：10 秒一轮，到点弹一次提醒（当天只响一次） */
   var alarmFiredDay = '';
   function alarmPump() {
@@ -4648,6 +4671,7 @@
     renderWho();
     wxPump();
     alarmPump();
+    pluginPump();
     if (!S.sleepTimer) S.sleepTimer = setInterval(climateSleepPump, 15000);
     if (S.real && !S.layoutReady) { applyAutoLayout(); return; }
     renderGrid(false);
@@ -4853,6 +4877,14 @@ function bindDim() {
     window.addEventListener('blur', function () { scheduleDim(); });
     scheduleDim();
   }
+  /* ---------------- 49 多 HA 服务器：hc.halist 存 {list:[{name,url,token}], idx} ---------------- */
+  function readHaList() {
+    try { return JSON.parse(localStorage.getItem('hc.halist') || 'null'); } catch (e) { return null; }
+  }
+  function writeHaList(hl) {
+    try { localStorage.setItem('hc.halist', JSON.stringify(hl)); } catch (e) { }
+  }
+
   /* ---------------- 连接设置（长按右上角状态胶囊打开） ---------------- */
   function cfgSheetHtml() {
     var f = readHaFile() || {};
@@ -4865,6 +4897,23 @@ function bindDim() {
       '<input class="cfg-in" id="cfgUrl" type="text" onfocus="this.select()" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://192.168.1.10:8123" value="' + esc(url) + '"></div>' +
       '<div class="cfg-row"><div class="cfg-k">令牌</div>' +
       '<input class="cfg-in" id="cfgToken" type="text" onfocus="this.select()" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="长期访问令牌" value="' + esc(tok) + '"></div>' +
+      (function () {
+        var hl = readHaList();
+        var list = (hl && hl.list) || [];
+        var idx = hl ? num(hl.idx, 0) : 0;
+        var h = '<div class="set-sec">服务器列表' + (list.length ? '（' + list.length + '）' : '') + '</div>';
+        var li;
+        for (li = 0; li < list.length; li++) {
+          h += '<div class="cfg-row"><div class="cfg-k">' + (li === idx ? '● ' : '') +
+            esc(list[li].name || ('服务器 ' + (li + 1))) + '</div>' +
+            '<div class="cfg-v" style="flex:1;text-align:right">' + esc(haHttpBase(list[li].url || '')) + '</div>' +
+            (li !== idx ? '<button class="btn" data-act="ha-sw:' + li + '">切换</button>' : '') +
+            '<button class="btn" data-act="ha-del:' + li + '">删</button></div>';
+        }
+        h += '<div class="cfg-actions"><button class="btn" data-act="ha-add">' +
+          (list.length ? '把当前地址加进列表' : '启用多服务器（当前地址入列）') + '</button></div>';
+        return h;
+      })() +
       '<div class="cfg-actions">' +
       '<button class="btn primary" data-act="cfg-save">保存并重连</button>' +
       '<button class="btn" data-act="cfg-mock">改用模拟数据</button>' +
@@ -5068,6 +5117,13 @@ function bindDim() {
       if (f.url) ha.url = String(f.url).trim();
       if (f.token) ha.token = String(f.token).trim();
       if (f.autoLayout === false) ha.autoLayout = false;
+    }
+    /* 49 多服务器：hc.halist 里选中的那条覆盖 url/token */
+    var hl = readHaList();
+    if (hl && hl.list && hl.list.length) {
+      var he = hl.list[Math.min(num(hl.idx, 0), hl.list.length - 1)];
+      if (he && he.url) ha.url = String(he.url);
+      if (he && he.token) ha.token = String(he.token);
     }
     ha.token = normalizeToken(ha.token);
     ha.url = normalizeHa(ha.url);
@@ -5942,6 +5998,10 @@ function bindDim() {
         '<div class="set-sec">电池优化</div>' +
         segRow('忽略电池优化', 'battWhitelist', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         '<div class="set-sec">这台平板</div>' + aboutRowsHtml() + memInfoRow() +
+        '<div class="set-sec">插件脚本</div>' +
+        segRow('加载插件脚本', 'pluginOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        '<div class="cfg-desc">开启后启动时从 HA 用户数据键 <b>homecontrol.plugin</b> 拉一段 JS 执行' +
+        '（可用 HCStore.wsCall 发 WS 请求、改 DOM）。脚本写错只影响它自己，不会弄坏面板。</div>' +
         '<div class="set-sec">维护</div>' +
         '<div class="cfg-actions"><button class="btn" data-act="pref-reset">恢复默认设置</button>' +
         '<button class="btn" data-act="panel-reload">重新加载面板</button></div>' +
@@ -6217,6 +6277,34 @@ function bindDim() {
         if (act === 'store-pull') { window.HCStore.pull(show); return; }
       }
       if (act === 'cfg-save') { saveConfig(); return; }
+      /* 49 多服务器：切换/删除/添加当前 */
+      if (act.indexOf('ha-sw:') === 0 || act.indexOf('ha-del:') === 0) {
+        var hl = readHaList() || { list: [], idx: 0 };
+        var n = num(act.split(':')[1], 0);
+        if (act.indexOf('ha-del:') === 0) {
+          hl.list.splice(n, 1);
+          if (hl.idx >= hl.list.length) hl.idx = Math.max(0, hl.list.length - 1);
+          toast('已删除一台服务器');
+        } else {
+          hl.idx = n;
+          toast('已切到 ' + ((hl.list[n] || {}).name || ('服务器 ' + (n + 1))));
+        }
+        writeHaList(hl);
+        if (S.backend && S.backend.reconnect) S.backend.reconnect();
+        openConfigSheet();
+        return;
+      }
+      if (act === 'ha-add') {
+        var hl2 = readHaList() || { list: [], idx: 0 };
+        var curUrl = haHttpBase((S.ha && S.ha.url) || '');
+        var curTok = (S.ha && S.ha.token) || '';
+        hl2.list.push({ name: '服务器 ' + (hl2.list.length + 1), url: curUrl, token: curTok });
+        hl2.idx = hl2.list.length - 1;
+        writeHaList(hl2);
+        toast('当前地址已入列（' + curUrl + '）');
+        openConfigSheet();
+        return;
+      }
       if (act === 'cfg-mock') { clearConfig(); return; }
       /* MQTT 节：保存/停用由 HCMqtt 自己写文件并重启客户端，这里只重画弹层刷状态行 */
       if (act === 'mqtt-save') { if (window.HCMqtt) { HCMqtt.save(); var mh = settingsHost(); if (mh) mh.innerHTML = panelSheetHtml(); } return; }
