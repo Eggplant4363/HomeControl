@@ -3203,6 +3203,34 @@
   }
 
   function doAct(act, item) {
+    /* 数字卡 ± 步进：num-step:-1 / num-step:+0.5 */
+    if (act.indexOf('num-step:') === 0 && item) {
+      var nid = item.tile.entity;
+      var nst = stateOf(nid), nattrs = attrsOf(nid);
+      if (isNa(nst)) { toast('设备离线，无法操作'); return; }
+      var delta = parseFloat(act.slice(9));
+      var nmin = num(nattrs.min, -Infinity), nmax = num(nattrs.max, Infinity);
+      var nval = parseFloat(nst) + delta;
+      nval = Math.max(nmin, Math.min(nmax, nval));
+      nval = Math.round(nval * 1000) / 1000;
+      patch(nid, String(nval), null);
+      callService('number', 'set_value', { entity_id: nid, value: nval }).then(null, function () {});
+      actLog('number ' + nid + ' -> ' + nval);
+      renderSheet();
+      return;
+    }
+    /* 文本卡保存 */
+    if (act === 'txt-save' && item) {
+      var tid = item.tile.entity;
+      var tin = el.sheetInner.querySelector('[data-role="txt"]');
+      var tval = tin ? tin.value : '';
+      callService('text', 'set_value', { entity_id: tid, value: tval }).then(function () {
+        patch(tid, tval, null);
+        actLog('text ' + tid + ' -> ' + tval);
+        toast('已保存');
+      }, function () { toast('保存失败'); });
+      return;
+    }
     /* 编辑模式下的三个批量动作（顶栏工具条也走这里） */
     if (act === 'edit-done') { exitEdit(); return; }
     if (act === 'edit-add') { openAddSheet(); return; }
@@ -3573,6 +3601,43 @@
       '<input class="slider" type="range" min="0" max="100" value="' + vol + '" data-role="vol" style="--pct:' + vol + '%">';
   }
 
+  /* 数字卡：有 min/max 就给滑块（尊重实体步长），否则给 ± 步进按钮。
+     调完走 number.set_value；拖动中乐观更新读数，松手才提交。 */
+  function numberSheet(tile, id, st, attrs) {
+    var na = isNa(st);
+    var cur = na ? NaN : parseFloat(st);
+    var min = num(attrs.min, NaN), max = num(attrs.max, NaN);
+    var step = num(attrs.step, 1);
+    var unit = attrs.unit_of_measurement || '';
+    var unitHtml = unit ? '<span class="u">' + esc(unit) + '</span>' : '';
+    var head = '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
+      (na ? '—' : esc(String(st)) + unitHtml) + '</div></div>';
+    if (isNaN(cur)) return head;
+    if (!isNaN(min) && !isNaN(max) && max > min) {
+      var pct = Math.max(0, Math.min(100, Math.round((cur - min) / (max - min) * 100)));
+      return head + '<div class="ctl-label">数值 <b data-role="s-num">' + esc(String(st)) +
+        (unit ? ' ' + esc(unit) : '') + '</b></div>' +
+        '<input class="slider" type="range" min="' + min + '" max="' + max + '" step="' + step +
+        '" value="' + cur + '" data-role="num" data-min="' + min + '" data-max="' + max +
+        '" style="--pct:' + pct + '%">';
+    }
+    return head + '<div class="temp-row">' +
+      '<button class="round" data-act="num-step:-' + step + '">' + svg('minus') + '</button>' +
+      '<span style="display:inline-block;width:22px"></span>' +
+      '<button class="round" data-act="num-step:' + step + '">' + svg('plus') + '</button>' +
+      '<div class="hero-sub" style="margin-left:auto">步长 ' + step + (unit ? ' ' + esc(unit) : '') + '</div></div>';
+  }
+
+  /* 文本卡：输入框 + 保存，调 text.set_value */
+  function textSheet(tile, id, st, attrs) {
+    var na = isNa(st);
+    var cur = na ? '' : String(st);
+    return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + (na ? '—' : esc(cur)) + '</div></div>' +
+      '<div class="ctl-label">文本</div>' +
+      '<input class="rn-in" type="text" data-role="txt" value="' + esc(cur) + '" placeholder="输入文本">' +
+      '<div class="opts" style="margin-top:12px"><button class="opt" data-act="txt-save">保存</button></div>';
+  }
+
   function setSelect(id, option) {
     /* 失败时 callService 已经带原因 toast 过，这里不再叠一条笼统的 */
     callService('select', 'select_option', { entity_id: id, option: option }).then(function () {
@@ -3705,6 +3770,8 @@
     else if (tile.type === 'select') body = selectSheet(tile, id, st, attrs);
     else if (tile.type === 'media') body = mediaSheet(tile, id, st, attrs);
     else if (tile.type === 'tracker') body = trackerSheet(tile, id, st, attrs);
+    else if (tile.type === 'number') body = numberSheet(tile, id, st, attrs);
+    else if (tile.type === 'text') body = textSheet(tile, id, st, attrs);
     else body = sensorSheet(tile, id, st, attrs);
 
     /* 弹层开着时每个状态事件都重排一次整块 markup + 重绑 5 个监听。
@@ -3768,6 +3835,17 @@
     } else if (role === 'vol') {
       var lb4 = el.sheetInner.querySelector('[data-role="s-vol"]');
       if (lb4) lb4.textContent = v + '%';
+    } else if (role === 'num') {
+      var nmin = parseFloat(r.getAttribute('data-min')), nmax = parseFloat(r.getAttribute('data-max'));
+      var nv = parseFloat(r.value);
+      var npct = (nmax > nmin) ? Math.round((nv - nmin) / (nmax - nmin) * 100) : 0;
+      r.style.setProperty('--pct', npct + '%');
+      var itemN = S.sheetItem;
+      if (itemN) patch(itemN.tile.entity, String(nv), null);
+      var svN = el.sheetInner.querySelector('[data-role="s-val"]');
+      if (svN) svN.textContent = String(nv);
+      var lbN = el.sheetInner.querySelector('[data-role="s-num"]');
+      if (lbN) lbN.textContent = String(nv);
     }
   }
 
@@ -3787,6 +3865,8 @@
       callService('light', 'turn_on', { entity_id: id, color_temp: mireds }).then(null, function () {});
     } else if (role === 'vol') {
       callService('media_player', 'volume_set', { entity_id: id, volume_level: v / 100 }).then(null, function () {});
+    } else if (role === 'num') {
+      callService('number', 'set_value', { entity_id: id, value: parseFloat(r.value) }).then(null, function () {});
     }
   }
 
