@@ -542,7 +542,43 @@
     if (tile.type === 'climate') return st === 'off' ? 't-val muted' : 't-val lit';
     if (tile.type === 'cover') return 't-val small';
     if (binarySensor(tile)) return st === 'on' ? 't-val small lit' : 't-val small muted';
+    /* 温湿度越界：读数标红（17 阈值告警） */
+    if (thresholdWarn(tile, st, attrsOf(tile.entity))) return 't-val warn';
     return 't-val';
+  }
+
+  /* 同设备配对（25 能耗统计）：按 HA 设备注册表的 dev_id 找同设备的兄弟实体，
+     取指定 device_class 的那颗（功率↔电量互相补全副行） */
+  function pairedDev(tile, dcWanted) {
+    var did = tile.dev_id;
+    if (!did) return null;
+    var list = S.allTiles || [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t || t.entity === tile.entity || t.dev_id !== did) continue;
+      if (String(t.entity).split('.')[0] !== 'sensor') continue;
+      var e = S.states[t.entity];
+      var a = (e && e.attributes) || {};
+      if (a.device_class === dcWanted) return e;
+    }
+    return null;
+  }
+
+  /* 阈值告警：温湿度超出舒适区就标红并写状态词（17 项，无配置 UI 的启发式版） */
+  function thresholdWarn(tile, st, attrs) {
+    if (isNa(st)) return '';
+    var dc = attrs.device_class;
+    var v = parseFloat(st);
+    if (isNaN(v)) return '';
+    if (dc === 'temperature') {
+      if (v < 16) return '偏冷';
+      if (v > 28) return '偏热';
+    }
+    if (dc === 'humidity') {
+      if (v < 30) return '干燥';
+      if (v > 70) return '潮湿';
+    }
+    return '';
   }
 
   function subText(tile, st, attrs) {
@@ -590,8 +626,21 @@
       var since = relSince(tile.entity);
       return since ? bword + ' · ' + since : bword;
     }
-    if (dc === 'temperature') return '温度传感器';
-    if (dc === 'humidity') return '湿度传感器';
+    /* 温湿度：越界时把告警词顶掉「温度传感器」这种废话（17） */
+    if (dc === 'temperature' || dc === 'humidity') {
+      var tw = thresholdWarn(tile, st, attrs);
+      if (tw) return tw;
+      return dc === 'temperature' ? '温度传感器' : '湿度传感器';
+    }
+    /* 能耗统计（25）：功率卡带同设备累计电量，电量卡带实时功率 */
+    if (dc === 'power') {
+      var pe = pairedDev(tile, 'energy');
+      if (pe && !isNa(pe.state)) return '累计 ' + num(pe.state, 0).toFixed(1) + ' kWh';
+    }
+    if (dc === 'energy') {
+      var pp = pairedDev(tile, 'power');
+      if (pp && !isNa(pp.state)) return '实时 ' + Math.round(num(pp.state, 0)) + ' W';
+    }
     if (dc === 'motion' || dc === 'occupancy') return '人体感应';
     if (dc === 'smoke') return '烟雾报警';
     if (dc === 'moisture') return '水浸感应';

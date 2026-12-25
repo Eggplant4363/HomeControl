@@ -1493,6 +1493,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 二元传感器状态翻转：整卡轻弹 */
 @keyframes tile-pop { 0% { transform: scale(1); } 40% { transform: scale(1.018); } 100% { transform: scale(1); } }
 .tile.sensor-pop { animation: tile-pop .3s var(--ease-spring); }
+/* 阈值告警：越界读数标红 */
+.t-val.warn { color: var(--err); }
 
 /* 数值变化：读数弹一下（传感器/亮度推送时） */
 @keyframes val-pop {
