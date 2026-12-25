@@ -878,6 +878,9 @@ body::before { content: none; }
 .rn-in:focus { outline: none; border-color: var(--accent-hex); }
 /* 多行文本编辑（文本卡） */
 .txt-area { height: auto; min-height: 44px; padding: 10px 14px; resize: none; font-family: inherit; line-height: 1.5; }
+/* 摄像头全屏 */
+.cam-stage.full { position: fixed; inset: 0; z-index: 900; background: #000; display: flex; align-items: center; justify-content: center; }
+.cam-stage.full .cam-big { max-width: 100vw; max-height: 100vh; width: auto; height: auto; }
 
 .sheet-rename { margin-right: 8px; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(var(--surf),.07); color: rgba(var(--surf),.66); display: flex; align-items: center; justify-content: center; }
 .sheet-rename svg { width: 18px; height: 18px; }

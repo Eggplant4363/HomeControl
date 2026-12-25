@@ -556,7 +556,7 @@
     if (tile.type === 'media') return attrs.media_title ? String(attrs.media_title) : '';
     /* 人员追踪：在家/离家 + 多久之前（和门磁/人体同一读法） */
     if (tile.type === 'tracker') {
-      var tw = st === 'home' ? '在家' : '离家';
+      var tw = st === 'home' ? '已在家' : '离家';
       var ts = relSince(tile.entity);
       return ts ? tw + ' · ' + ts : tw;
     }
@@ -3548,7 +3548,8 @@
       row('实体 ID', id) +
       (attrs.entity_picture ? row('快照来源', 'entity_picture（HA 签名链接）') : row('快照来源', 'camera_proxy + 长期令牌')) +
       '</div>' +
-      '<div class="opts">' + (ok ? '<button class="btn" data-act="cam-refresh">' + (live ? '重连画面' : '立即刷新') + '</button>' : '') + '</div>';
+      '<div class="opts">' + (ok ? '<button class="btn" data-act="cam-refresh">' + (live ? '重连画面' : '立即刷新') + '</button>' +
+        '<button class="btn" data-act="cam-full">全屏</button>' : '') + '</div>';
   }
 
   /* 把 [{t,v}] 采样映射成 SVG 坐标；纯函数，便于离线单测 */
@@ -3618,6 +3619,7 @@
     if (!opts.length) return sensorSheet(tile, id, st, attrs);
     /* 离线/未知时读数位置给「—」，不显示 unknown 这种机器词；选项自己会说话，不加提示小字 */
     return '<div class="sheet-hero"><div class="hero-val">' + (isNa(st) ? '—' : esc(String(st))) + '</div></div>' +
+      (opts.length > 6 ? '<input class="rn-in" type="text" data-role="sel-search" placeholder="搜索选项" style="margin-bottom:10px">' : '') +
       '<div class="ctl-label">选项</div><div class="opts multi">' + opts.map(function (o) {
         return '<button class="opt' + (String(o) === String(st) ? ' on' : '') + '" data-act="sel:' + esc(o) + '">' + esc(o) + '</button>';
       }).join('') + '</div>';
@@ -3872,6 +3874,15 @@
   }
 
   function bindSheetInputs() {
+    /* 选择卡搜索框：输入关键字过滤选项按钮 */
+    var ss = el.sheetInner.querySelector('[data-role="sel-search"]');
+    if (ss) ss.addEventListener('input', function () {
+      var kw = ss.value;
+      var opts = el.sheetInner.querySelectorAll('.opts.multi .opt');
+      for (var j = 0; j < opts.length; j++) {
+        opts[j].style.display = opts[j].textContent.indexOf(kw) >= 0 ? '' : 'none';
+      }
+    });
     var inputs = el.sheetInner.querySelectorAll('input[type=range]');
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('input', onSliderInput);
@@ -5936,6 +5947,17 @@ function bindDim() {
       if (act.indexOf('fan:') === 0) { setFan(id, act.slice(4)); return; }
       if (act.indexOf('swing:') === 0) { setSwing(id, act.slice(6)); return; }
       if (act.indexOf('preset:') === 0) { setPreset(id, act.slice(7)); return; }
+      /* 摄像头全屏：切换 cam-stage 的全屏类 */
+      if (act === 'cam-full' && item) {
+        var stage = el.sheetInner.querySelector('.cam-stage');
+        if (stage) {
+          var full = stage.className.indexOf(' full') >= 0;
+          stage.className = full ? 'cam-stage' : 'cam-stage full';
+          var fb = el.sheetInner.querySelector('[data-act="cam-full"]');
+          if (fb) fb.textContent = full ? '全屏' : '退出全屏';
+        }
+        return;
+      }
       /* 灯亮度预设 / 效果、窗帘开合预设 */
       if (act.indexOf('bri:') === 0 && item) {
         callService('light', 'turn_on', { entity_id: item.tile.entity, brightness_pct: parseInt(act.slice(4), 10) }).then(null, function () {});
