@@ -114,14 +114,33 @@
     }
     /* ---- 彩色灯：rgb/hs/xy 模式才显示取色，preset 走 light.turn_on + rgb_color ---- */
     var COLOR_PRESETS = [
-      { name: '暖黄', rgb: [255, 176, 80] },
+      { name: '红', rgb: [255, 56, 56] },
+      { name: '橙', rgb: [255, 156, 56] },
+      { name: '琥珀', rgb: [255, 255, 56] },
+      { name: '黄', rgb: [156, 255, 56] },
+      { name: '黄绿', rgb: [56, 255, 56] },
+      { name: '绿', rgb: [56, 255, 156] },
+      { name: '青绿', rgb: [56, 255, 255] },
+      { name: '青', rgb: [56, 156, 255] },
+      { name: '天蓝', rgb: [56, 56, 255] },
+      { name: '蓝', rgb: [156, 56, 255] },
+      { name: '靛蓝', rgb: [255, 56, 255] },
+      { name: '紫', rgb: [255, 56, 156] },
+      { name: '红浅', rgb: [255, 166, 166] },
+      { name: '橙浅', rgb: [255, 210, 166] },
+      { name: '琥珀浅', rgb: [255, 255, 166] },
+      { name: '黄浅', rgb: [210, 255, 166] },
+      { name: '黄绿浅', rgb: [166, 255, 166] },
+      { name: '绿浅', rgb: [166, 255, 210] },
+      { name: '青绿浅', rgb: [166, 255, 255] },
+      { name: '青浅', rgb: [166, 210, 255] },
+      { name: '天蓝浅', rgb: [166, 166, 255] },
+      { name: '蓝浅', rgb: [210, 166, 255] },
+      { name: '靛蓝浅', rgb: [255, 166, 255] },
+      { name: '紫浅', rgb: [255, 166, 210] },
       { name: '暖白', rgb: [255, 214, 170] },
       { name: '正白', rgb: [255, 244, 229] },
-      { name: '青绿', rgb: [110, 231, 183] },
-      { name: '天蓝', rgb: [96, 165, 250] },
-      { name: '蓝紫', rgb: [147, 130, 255] },
-      { name: '品红', rgb: [244, 114, 182] },
-      { name: '暖红', rgb: [248, 113, 113] }
+      { name: '石墨', rgb: [120, 124, 132] }
     ];
   
     function colorModes(attrs) {
@@ -3883,6 +3902,28 @@
         opts[j].style.display = opts[j].textContent.indexOf(kw) >= 0 ? '' : 'none';
       }
     });
+    /* 数字卡 ± 按钮长按连点加速（400ms 后每 140ms一步） */
+    var stepBtns = el.sheetInner.querySelectorAll('[data-act^="num-step"]');
+    for (var k = 0; k < stepBtns.length; k++) {
+      (function (btn) {
+        var t1 = null, t2 = null;
+        function stop() { clearTimeout(t1); clearInterval(t2); t1 = null; t2 = null; }
+        function start() {
+          stop();
+          t1 = setTimeout(function () {
+            t2 = setInterval(function () {
+              btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+            }, 140);
+          }, 400);
+        }
+        btn.addEventListener('touchstart', start);
+        btn.addEventListener('mousedown', start);
+        btn.addEventListener('touchend', stop);
+        btn.addEventListener('touchcancel', stop);
+        btn.addEventListener('mouseup', stop);
+        btn.addEventListener('mouseleave', stop);
+      })(stepBtns[k]);
+    }
     var inputs = el.sheetInner.querySelectorAll('input[type=range]');
     for (var i = 0; i < inputs.length; i++) {
       inputs[i].addEventListener('input', onSliderInput);

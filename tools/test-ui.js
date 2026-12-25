@@ -289,7 +289,7 @@ eq(api.hsvToRgb(240, 1, 1).join(','), '0,0,255', 'HSV 蓝');
 eq(api.rgbToHs([255, 0, 0])[0], 0, 'RGB 红 → 色相 0');
 eq(api.rgbToHs([0, 0, 255])[0], 240, 'RGB 蓝 → 色相 240');
 eq(api.rgbToHs([128, 128, 128])[1], 0, '灰色饱和度为 0');
-eq(api.colorPresets.length, 8, '预设 8 个颜色');
+eq(api.colorPresets.length >= 24, true, '预设色盘不少于24色');
 eq(api.colorPresets.every(function (c) { return c.rgb.length === 3; }), true, '每个预设都是三元组');
 
 /* 13. 房间可见性：关掉的房间不该出现在顶栏和「全部」里 */
