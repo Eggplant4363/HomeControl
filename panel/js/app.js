@@ -2218,7 +2218,9 @@
     var html = '';
     for (var k = 0; k < items.length; k++) html += tileHtml(items[k]);
     /* 编辑模式：末尾留一个「+」空格子，点它从列表里挑设备 */
-    if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>';
+    if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>' +
+      '<button class="tile t-empty" data-act="layout-export">⤓ 导出布局</button>' +
+      '<button class="tile t-empty" data-act="layout-import">⤒ 导入布局</button>';
     el.grid.innerHTML = html;
     /* 入场交错：给每张卡写序号，CSS 用 --i 算延迟；下一帧移除 enter 让动画只播一次 */
     for (var gi = 0; gi < el.grid.children.length; gi++) el.grid.children[gi].style.setProperty('--i', gi);
@@ -2557,6 +2559,26 @@
     el.sheet.className = 'sheet show';
     bindAddSearch();
     actLog('add sheet open');
+  }
+
+  /* 布局导出/导入弹层：复用 sheet，文本域里是 edit state 的 JSON */
+  function openLayoutSheet(mode) {
+    S.sheetShow = 'layout';
+    S.sheetItem = null;
+    S.sheetEntity = null;
+    S.sheetHtml = '';
+    var json = mode === 'export' ? JSON.stringify(editState()) : '';
+    el.sheetInner.innerHTML = '<div class="sheet-title">' + (mode === 'export' ? '导出布局' : '导入布局') + '</div>' +
+      '<div class="cfg-desc">' + (mode === 'export' ? '复制下面的 JSON 保存或分享；导入时粘贴回去即可还原卡片布局。' : '粘贴之前导出的布局 JSON，点「导入并应用」还原。') + '</div>' +
+      '<textarea class="rn-in txt-area" data-role="layout-json" rows="10" ' + (mode === 'export' ? 'readonly' : '') +
+      ' placeholder="粘贴导出的布局 JSON" style="margin-top:10px;font-family:monospace;font-size:12px">' + esc(json) + '</textarea>' +
+      '<div class="opts" style="margin-top:12px">' +
+      (mode === 'export' ? '<button class="btn primary" data-act="layout-copy">复制</button>' : '<button class="btn primary" data-act="layout-apply">导入并应用</button>') +
+      '<button class="btn" data-act="close">关闭</button></div>';
+    if (el.sheetInner) el.sheetInner.scrollTop = 0;
+    freezeGrid(true);
+    el.mask.className = 'mask show';
+    el.sheet.className = 'sheet show';
   }
 
   /** 把一张卡放上屏（on=true）或从屏上拿掉；「全部设备」开不开都走这一条路。
@@ -3331,6 +3353,36 @@
     /* 编辑模式下的三个批量动作（顶栏工具条也走这里） */
     if (act === 'edit-done') { exitEdit(); return; }
     if (act === 'edit-add') { openAddSheet(); return; }
+    if (act === 'layout-export') { openLayoutSheet('export'); return; }
+    if (act === 'layout-import') { openLayoutSheet('import'); return; }
+    if (act === 'layout-copy') {
+      var cta = el.sheetInner.querySelector('[data-role="layout-json"]');
+      if (cta) {
+        cta.focus(); cta.select();
+        try { document.execCommand('copy'); toast('已复制到剪贴板'); }
+        catch (e) { toast('请长按文本手动复制'); }
+      }
+      return;
+    }
+    if (act === 'layout-apply') {
+      var lta = el.sheetInner.querySelector('[data-role="layout-json"]');
+      var txt = lta ? lta.value : '';
+      var o = null;
+      try { o = JSON.parse(txt); } catch (e) { }
+      if (!o || typeof o !== 'object') { toast('JSON 格式不对，导入取消'); return; }
+      writeEdit({
+        added: (o.added && typeof o.added === 'object') ? o.added : {},
+        hidden: (o.hidden && typeof o.hidden === 'object') ? o.hidden : {},
+        order: Array.isArray(o.order) ? o.order : [],
+        span: (o.span && typeof o.span === 'object') ? o.span : {},
+        rows: (o.rows && typeof o.rows === 'object') ? o.rows : {},
+        extra: (o.extra && typeof o.extra === 'object') ? o.extra : {}
+      });
+      renderGrid(true);
+      toast('布局已导入并应用');
+      closeSheet();
+      return;
+    }
     if (act === 'edit-reset') { editReset(); return; }
     if (act === 'card-remove') {
       var gone = item.tile.entity, goneName = displayName(item.tile);
@@ -6323,7 +6375,12 @@ function bindDim() {
       var tileEl = closest(ev.target, null, 'data-entity') || closest(ev.target, 'tile');
       if (!tileEl) { S.tileSel = null; return; }
       var idx = S.tileEls.indexOf(tileEl);
-      if (idx < 0 || !S.items[idx]) return;
+      if (idx < 0 || !S.items[idx]) {
+        /* 编辑态末尾的功能按钮（添加/导出/导入）不在 S.tileEls 里，直接走 data-act */
+        var fAct = closest(ev.target, null, 'data-act');
+        if (fAct && S.editing) doAct(fAct.getAttribute('data-act'), null);
+        return;
+      }
       var item = S.items[idx];
       var actEl = closest(ev.target, null, 'data-act');
       /* 编辑态先接管选中/勾选：卡片里那些控制按钮（空调 ±、窗帘 开/关…）
