@@ -4549,6 +4549,20 @@
     refreshSheet();
   }
 
+  /* 39 去抖：突发状态（重连/批量变化）攒一批再刷 DOM，60ms 内的重复更新合并成一次 */
+  var updPending = null, updTimer = null;
+  function scheduleEntityUpdate(id) {
+    if (!updPending) updPending = [];
+    updPending.push(id);
+    if (updTimer) return;
+    updTimer = setTimeout(function () {
+      updTimer = null;
+      var list = updPending;
+      updPending = null;
+      for (var i = 0; i < list.length; i++) updateByEntity(list[i]);
+    }, 60);
+  }
+
   /* 增量状态：真实 HA 每来一条 state_changed 只更新对应的那张卡。
      以前是全量副本 + 整屏 70 张卡 pass，4 次/秒，在 Chromium 57 平板上持续占 CPU。 */
   function onState(id, st) {
@@ -4561,7 +4575,7 @@
     if (window.HCNotify) window.HCNotify.check(id, prev, st);   /* 事件通知：只有实时变化才触发（全量加载/重连走 onStates，不经过这里） */
     if (id.indexOf('weather.') === 0) renderWeather();
     else if (id.indexOf('person.') === 0) renderWho();
-    updateByEntity(id);
+    scheduleEntityUpdate(id);
     if (S.sheetEntity === id) refreshSheet();
     /* 离线过滤开着时，「可用/不可用」翻转会改变这张卡该不该显示 */
     if (prefs().offline && wasNa !== isNa(st.state)) renderGrid(false);
