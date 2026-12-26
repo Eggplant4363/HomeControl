@@ -352,6 +352,15 @@ body::before { content: none; }
 .t-midrow .t-val { flex: 0 0 auto; white-space: nowrap; }
 .t-spark { flex: 1 1 auto; min-width: 26px; max-width: 112px; margin-left: 12px; height: calc(var(--fsz) * .25); display: flex; align-items: center; }
 .t-spark.none { display: none; }
+/* HA 参考改版：表卡图标素色靠右上（去块底与刻度）、2×1 传感器曲线通栏落底、不可用琥珀卡 */
+.tile.mode-meter .t-ico-wrap { margin-left: auto; }
+.tile.mode-meter .t-icon { background: transparent; box-shadow: none; color: var(--text-3); }
+.tile.mode-meter .t-icon i { display: none; }
+.tile.span-2.type-sensor .t-midrow { flex-direction: column; align-items: stretch; }
+.tile.span-2.type-sensor .t-spark { margin: 6px 0 0; height: calc(var(--fsz) * .30); }
+.tile.na { background: rgba(255,176,32,.07); border-color: rgba(255,176,32,.22); }
+.tile.na .t-val { color: rgba(255,176,32,.8); }
+.tile.na .t-name { color: rgba(255,176,32,.85); }
 .t-spark-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .t-spark-line {
   fill: none; stroke: rgb(var(--accent)); stroke-width: 1.5;

@@ -725,6 +725,13 @@
     }
   }
 
+  /* 图标块：两态同一套画法（编辑态只是不再能直接点开灯，外观不变） */
+  function icoWrap(tile, mode, editing) {
+    return '<div class="t-ico-wrap"' + (!editing && mode === 'power' && powerable(tile) ? ' data-act="toggle"' : '') + '>' +
+      '<div class="t-icon" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) +
+      (mode === 'meter' ? '<i><b></b></i>' : '') + '</div></div>';
+  }
+
   function midHtml(tile) {
     /* 23 闹钟卡：一行说明 */
     if (tile.entity === '__alarm__') {
@@ -1048,17 +1055,17 @@
     }
     return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
       (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
+      /* HA 参考版式：表卡（meter）图标素色靠右上、名称居左；控制类照米家左图标右电源钮 */
       '<div class="tile-head">' +
-      /* 图标块两态同一套画法：编辑态只是不再能直接点开灯，外观不变 */
-      '<div class="t-ico-wrap"' + (!S.editing && mode === 'power' && powerable(tile) ? ' data-act="toggle"' : '') + '>' +
-        '<div class="t-icon" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) +
-        (mode === 'meter' ? '<i><b></b></i>' : '') + '</div></div>' +
-      /* 左图标、中间名称、右边电源钮（照米家）：名称下那行是「房间 · 状态」 */
-      '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
-      '<div class="t-sub" data-role="sub"></div></div>' +
-      (S.editing || !powerable(tile)
-        ? ''
-        : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>') +
+      (mode === 'meter'
+        ? '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
+          '<div class="t-sub" data-role="sub"></div></div>' + icoWrap(tile, mode, S.editing)
+        : icoWrap(tile, mode, S.editing) +
+          '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
+          '<div class="t-sub" data-role="sub"></div></div>' +
+          (S.editing || !powerable(tile)
+            ? ''
+            : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>')) +
       '</div>' +
       tools +
       '<div class="tile-mid">' + midHtml(tile) + '</div>' +
