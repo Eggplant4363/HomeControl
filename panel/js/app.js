@@ -126,6 +126,7 @@
     }
     var tryAt2 = function (i) {
       if (i >= urls.length) { toast('下载失败'); return; }
+      toast('下载插件中…');
       fetchText(urls[i], function (code) {
         install(code);
       }, function () { tryAt2(i + 1); });
