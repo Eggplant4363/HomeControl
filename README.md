@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.141` / `versionCode 178`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.142` / `versionCode 179`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Prod     # 生产形�
 - **顶栏住户头像 + 在家/离家**：「已连接」左边显示 `person.*` 的圆形头像（取 `attributes.entity_picture`，相对路径自动拼上 HA 地址，是公开图所以不需要带令牌；加载失败退回首字母），旁边一句在家人话。`home` → 「在家」（头像描绿环），`not_home` → 「离家」、自定义区域名原样显示、`unknown/unavailable` → 「状态未知」；家里有多个 person 时最多并排 3 个头像，文字显示「2/3 在家」。逻辑在 `panel/js/app.js` 的 `renderWho()` / `whoState()`，头像签名不变就不重绘，1254 个实体的高频回包不会反复重载图片
 - **没人在家就熄屏**（设置里 `离家熄屏 · 回家亮屏`，默认开）：判定复用上面那套 `person.*` —— 有人 `home` 亮屏，**全部 `not_home`** 才熄屏，没有 person 实体或全是 `unknown` 时不动屏幕（宁可一直亮着，别把屏关死）。亮屏 = 挂回 `FLAG_KEEP_SCREEN_ON` + 短暂唤醒锁 + 还原原来的自动锁屏值；熄屏 = 取消 keep-on + 把系统「自动锁屏」压到短值（设置里选 2/5/15 秒）+ 试反射 `goToSleep`（多数 ROM 不让用，靠超时）。改系统设置要 `WRITE_SETTINGS`：Android 5.x 装包即有，6+ 要授权一次（设置页有「去系统设置允许」按钮；MIUI 平板 5 那个授权页调不起来，正式部署用 `adb -s <序列> shell appops set com.homecontrol.panel WRITE_SETTINGS allow` 授一次，重装后要重授）。MIUI 不认我们写的超时（它有自己的省电策略）时，过一会儿检查一次：屏幕还亮就把面板压成**全黑 + 背光最低**，等同熄屏，回家自动恢复。回归 `node tools/check-away.js <序列>`
 - **房间多 / 实体多**：房间 tab 放不下时自动改为可横向滑动（选中的房间会自动滑进可视区）；某个房间实体超过 8 张时网格改为可纵向滑动，行高固定，不会把卡片挤出屏幕又没法翻。场景键超过 4 个时同样可横向滑动，且场景区最宽只占 46%，不会把房间 tab 挤没
-- **图标按卡片比例走，文字按「角色档」定档（同屏同角色一个字号——既不写死也不按卡片现场算）**：`setColumns()` 每次算完网格把变量写到 `#grid` 上——`--cellw`/`--cellh`/`--unit`/`--k`（档位系数 sm .86 / md 1 / lg 1.14），两个**几何基准** `--fsz`（宽卡内容盒短边，钳 **[178, 300]**，下限按平板 2 原来的写死值标定，所以字不会比改之前小；上限挡住大卡字大到装不下——Chromium 57 没有 `clamp()/max()`，钳只能在 JS 里做）与 `--fsz-t`（小卡、半高卡的几何，钳 [90, 120]），再发三个**文字角色档**：`--fsz-n` 名字（= fsz×.086）、`--fsz-v` 数值（= fszT×.38）、`--fsz-s` 辅助行（= fsz×.068）。宽卡、小卡、半高卡的名字全同一档、数值全同一档——基线齐平；大卡加的是内容与几何，不是更大的字（业界 type scale 惯例：固定阶梯按角色取档）。例外只有三个：状态词 `.8×--fsz-v`、次要读数 `.7×--fsz-v`、气候 2×2 的 Display 档 `--fsz×.31`。实测：平板 2（视口 1024×768）4 列「中」档 → 名字 18 / 数值 38 / 辅助 14px；6 列「小」档钳到下限 → 15 / 34 / 12px（正好等于旧写死值，改之前是名字 15 / 数值 34~40 但同屏有 7 种数值字号，用户投诉「字大小不一」就是这条改的）；平板 5（视口 1920×1200）4 列「中」档 → 26 / 46 / 20px。**刻意保留写死像素的**是触控目标与编辑浮层：拖拽手柄 `.t-grip`（64/46/42）、工具条 `.t-tools`/`.t-tool`、勾选框 `.t-check`、弹层与音乐页字号——它们跟着卡片缩会小到点不动。完整角色档与几何比例见 docs/ARCHITECTURE.md 的「5c」节
+- **图标按卡片比例走，文字按「角色档」定档（同屏同角色一个字号——既不写死也不按卡片现场算）**：`setColumns()` 每次算完网格把变量写到 `#grid` 上——`--cellw`/`--cellh`/`--unit`/`--k`（档位系数 sm .86 / md 1 / lg 1.14），两个**几何基准** `--fsz`（宽卡内容盒短边，钳 **[179, 300]**，下限按平板 2 原来的写死值标定，所以字不会比改之前小；上限挡住大卡字大到装不下——Chromium 57 没有 `clamp()/max()`，钳只能在 JS 里做）与 `--fsz-t`（小卡、半高卡的几何，钳 [90, 120]），再发三个**文字角色档**：`--fsz-n` 名字（= fsz×.086）、`--fsz-v` 数值（= fszT×.38）、`--fsz-s` 辅助行（= fsz×.068）。宽卡、小卡、半高卡的名字全同一档、数值全同一档——基线齐平；大卡加的是内容与几何，不是更大的字（业界 type scale 惯例：固定阶梯按角色取档）。例外只有三个：状态词 `.8×--fsz-v`、次要读数 `.7×--fsz-v`、气候 2×2 的 Display 档 `--fsz×.31`。实测：平板 2（视口 1024×768）4 列「中」档 → 名字 18 / 数值 38 / 辅助 14px；6 列「小」档钳到下限 → 15 / 34 / 12px（正好等于旧写死值，改之前是名字 15 / 数值 34~40 但同屏有 7 种数值字号，用户投诉「字大小不一」就是这条改的）；平板 5（视口 1920×1200）4 列「中」档 → 26 / 46 / 20px。**刻意保留写死像素的**是触控目标与编辑浮层：拖拽手柄 `.t-grip`（64/46/42）、工具条 `.t-tools`/`.t-tool`、勾选框 `.t-check`、弹层与音乐页字号——它们跟着卡片缩会小到点不动。完整角色档与几何比例见 docs/ARCHITECTURE.md 的「5c」节
 - **诊断页**：长按左上角时间 → 显示模式、HA 地址、令牌（打码）、连接状态、连通测试、房间/卡片/实体数、**设备网络（IP + Wi-Fi SSID）**、视口、内核版本、最近一次 JS 错误；带按钮「重新加载 / 清缓存并重载 / 连接设置 / 回模拟数据 / 关闭」。上墙后不用连电脑就能自己判断问题
 - **夜间静默重载**：每天 04:00 自动 reload 一次释放 WebView 内存（2GB 老设备长时间点亮会越用越慢），每天只执行一次，由 `panel/js/config.js` 的 `reloadHour` 控制（设 `null` 关闭）
 
@@ -176,13 +176,13 @@ adb push music.json /sdcard/HomeControl/music.json
 
 ## 接入真实 Home Assistant
 
-**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.178.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
+**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.179.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
 
 地址和令牌会被自动规整，不用记格式：
 
 | 你填的 | 实际用的 WS 端点 |
 | --- | --- |
-| `192.178.1.10:8123` | `ws://192.178.1.10:8123/api/websocket` |
+| `192.179.1.10:8123` | `ws://192.179.1.10:8123/api/websocket` |
 | `http://ha.local:8123/` | `ws://ha.local:8123/api/websocket` |
 | `https://ha.example.com` | `wss://ha.example.com/api/websocket` |
 | `http://ha:8123/ha/`（反代子路径） | `ws://ha:8123/ha/api/websocket` |
@@ -201,7 +201,7 @@ adb push music.json /sdcard/HomeControl/music.json
 2. 项目根目录建 `ha.json`（可复制 `ha.json.example`）：
 
 ```json
-{"url":"http://192.178.1.10:8123","token":"eyJhbGciOi..."}
+{"url":"http://192.179.1.10:8123","token":"eyJhbGciOi..."}
 ```
 
 3. 推上去并重启：
@@ -482,7 +482,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 
 真机验收（2026-11-13，MI PAD 2 / Android 5.1 / Chromium 57；平板 2 现运行 LineageOS 13 / Android 6.0.1）：
 ① 真实 GitHub → 「仓库还没有发布任何版本」（网络 + TLS + 404 映射通）；
-② 指向本地镜像 → 「发现新版本 v0.7.15（178 KB）」→ 下载 0%…100% → 「下载完成，点下面的按钮安装」；
+② 指向本地镜像 → 「发现新版本 v0.7.15（179 KB）」→ 下载 0%…100% → 「下载完成，点下面的按钮安装」；
 ③ 点安装 → 系统安装器弹出（`mCurrentFocus=com.android.packageinstaller/.PackageInstallerActivity`，截图 `build/padupd-6-installer.png`）。
 
 同一套流程在平板5（Android 13 / MIUI，截图 `build/pad5upd-1-found.png`…`pad5upd-3-install.png`）也走通了，多踩到一个坑：
@@ -825,7 +825,7 @@ JSB ACT first states 333ms · 实体 37
 还没填 HA 地址时，面板不是「空白 + 一个徽标」，而是第一次启动自动弹出三步引导（用 localStorage 的 hc.guide.v1 记住看过就不再弹）：
 
 1. 在 HA 里建长期访问令牌（网页 → 用户名 → 安全 → 长期访问令牌）
-2. 把地址和令牌填进这块屏（地址写 192.178.1.10:8123 这样就行，协议/路径自动补）
+2. 把地址和令牌填进这块屏（地址写 192.179.1.10:8123 这样就行，协议/路径自动补）
 3. 保存前会先探活：令牌不对当场提示，不用等连上
 
 底部两个出口：「填地址和令牌」直接开连接设置，「先看模拟数据」关掉引导（随时长按右上角胶囊还能再开）。
