@@ -4094,13 +4094,14 @@
       cool = Math.round((max - mireds) / Math.max(1, max - min) * 100);
       cool = Math.max(0, Math.min(100, cool));
     }
+    /* HA 参考：大百分比在上、竖滑条居中、电源钮在下 */
     return '<div class="sheet-hero">' +
       '<div class="hero-val" data-role="s-val">' + (on ? (hasBri ? pct + '<span class="u">%</span>' : '开') : '关') + '</div>' +
-      '<div class="hero-sub">' + (on ? '已开启' : '已关闭') + '</div>' +
-      '<button class="hero-btn' + (on ? ' on' : '') + '" data-act="toggle">' + svg('power') + '</button></div>' +
-      (hasBri ? '<div class="ctl-label">亮度 <b data-role="s-bpct">' + pct + '%</b></div>' +
-        '<input class="slider" type="range" min="1" max="100" value="' + pct + '" data-role="brightness" style="--pct:' + pct + '%">' +
-        '<div class="opts" style="margin-top:10px">' +
+      '<div class="hero-sub">' + (on ? '已开启' : '已关闭') + '</div></div>' +
+      (hasBri ? '<div class="vpad" data-role="vpad"><div class="vpad-fill" data-role="vfill" style="height:' + pct + '%"></div></div>' +
+        '<input class="slider vhide" type="range" min="1" max="100" value="' + pct + '" data-role="brightness">' : '') +
+      '<div class="sheet-power"><button class="hero-btn' + (on ? ' on' : '') + '" data-act="toggle">' + svg('power') + '</button></div>' +
+      (hasBri ? '<div class="opts" style="margin-top:10px">' +
         [25, 50, 75, 100].map(function (b) {
           return '<button class="opt' + (pct === b ? ' on' : '') + '" data-act="bri:' + b + '">' + b + '%</button>';
         }).join('') + '</div>' : '') +
@@ -4171,6 +4172,23 @@
     }
   }
 
+  /* HA 参考：开口弧环示温度位置 + 圆心模式大字/温度小字 */
+  function arcRing(frac, big, sub) {
+    var a0 = 135, a1 = 405;
+    var av = a0 + (a1 - a0) * frac;
+    function pol(deg, r) {
+      return [(100 + r * Math.cos(deg * Math.PI / 180)).toFixed(1),
+        (100 + r * Math.sin(deg * Math.PI / 180)).toFixed(1)];
+    }
+    var p0 = pol(a0, 78), p1 = pol(a1, 78), pv = pol(av, 78);
+    var h = '<path class="arc-track" d="M' + p0[0] + ' ' + p0[1] + ' A78 78 0 1 1 ' + p1[0] + ' ' + p1[1] + '"></path>';
+    if (frac > 0.005) h += '<path class="arc-val" d="M' + p0[0] + ' ' + p0[1] + ' A78 78 0 ' + ((av - a0) > 180 ? 1 : 0) + ' 1 ' + pv[0] + ' ' + pv[1] + '"></path>';
+    h += '<circle class="arc-knob" cx="' + pv[0] + '" cy="' + pv[1] + '" r="9"></circle>';
+    h += '<text class="arc-big" x="100" y="100" text-anchor="middle">' + esc(big) + '</text>';
+    h += '<text class="arc-sub" x="100" y="128" text-anchor="middle">' + esc(sub) + '</text>';
+    return '<div class="arc-wrap"><svg viewBox="0 0 200 200" class="arc">' + h + '</svg></div>';
+  }
+
   function climateSheet(tile, id, st, attrs) {
     var cur = num(attrs.current_temperature, NaN);
     var tgt = num(attrs.temperature, 24);
@@ -4215,12 +4233,14 @@
         '<div class="hero-sub" style="margin-left:auto">制冷上限 ' + fmtTemp(dual.high) + '°C</div></div>' +
       ringsRow + sleepRow(id) + '</div>';
     }
-    return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
-      (st === 'off' || st === 'unavailable' ? '关' : fmtTemp(tgt) + '<span class="u">°C</span>') + '</div>' +
-      '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) +
-      (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
-      '<div class="temp-row"><button class="round" data-act="temp-">' + svg('minus') + '</button>' +
-      '<span style="display:inline-block;width:22px"></span>' +
+    /* HA 参考：弧环+圆心读数替 hero 大数字，−/+ 居中放环下 */
+    var lo = num(attrs.min_temp, 16), hi = num(attrs.max_temp, 32);
+    var frac = Math.max(0, Math.min(1, (tgt - lo) / Math.max(0.5, hi - lo)));
+    var modeTxt = (st === 'off' || st === 'unavailable') ? '关' : (HVAC[st] || st);
+    var subTxt = fmtTemp(tgt) + '°C' + (isNaN(cur) ? '' : ' · 室温 ' + cur.toFixed(1) + '°C') +
+      (attrs.fan_mode ? ' · ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '');
+    return arcRing(frac, modeTxt, subTxt) +
+      '<div class="temp-row-c"><button class="round" data-act="temp-">' + svg('minus') + '</button>' +
       '<button class="round" data-act="temp+">' + svg('plus') + '</button></div>' +
       ringsRow + sleepRow(id) + '</div>';
   }
@@ -4320,6 +4340,29 @@
         btn.addEventListener('mouseup', stop);
         btn.addEventListener('mouseleave', stop);
       })(stepBtns[k]);
+    }
+    /* 竖滑条：拖/点哪就设哪，值写进隐藏 range 走原有 input/change 通道 */
+    var vp = el.sheetInner.querySelector('[data-role="vpad"]');
+    if (vp && !vp.__vbind) {
+      vp.__vbind = 1;
+      var vset = function (ev) {
+        var r = vp.getBoundingClientRect();
+        var y = (ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY);
+        var p = Math.max(1, Math.min(100, Math.round((1 - (y - r.top) / r.height) * 100)));
+        var fill = vp.querySelector('[data-role="vfill"]');
+        var inp = el.sheetInner.querySelector('[data-role="brightness"]');
+        if (fill) fill.style.height = p + '%';
+        if (inp && String(inp.value) !== String(p)) {
+          inp.value = p;
+          inp.dispatchEvent(new Event('input'));
+          inp.dispatchEvent(new Event('change'));
+        }
+        if (ev.preventDefault) ev.preventDefault();
+      };
+      vp.addEventListener('touchstart', vset);
+      vp.addEventListener('touchmove', vset);
+      vp.addEventListener('mousedown', vset);
+      vp.addEventListener('mousemove', function (ev) { if (ev.buttons) vset(ev); });
     }
     var inputs = el.sheetInner.querySelectorAll('input[type=range]');
     for (var i = 0; i < inputs.length; i++) {

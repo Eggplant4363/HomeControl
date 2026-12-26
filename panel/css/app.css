@@ -488,6 +488,21 @@ body::before { content: none; }
 }
 .hero-val .u { font-size: 16px; font-weight: 400; color: var(--text-4); margin-left: 4px; letter-spacing: 0; }
 .hero-sub { font-size: 13px; color: var(--text-4); margin-left: 16px; }
+/* HA 参考：灯弹层竖亮度滑条 */
+.vpad { position: relative; width: 96px; height: 300px; margin: 14px auto 10px; border-radius: 28px; background: rgba(var(--surf), .07); overflow: hidden; touch-action: none; }
+.vpad-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 48%; background: rgb(var(--accent)); transition: height .12s; }
+.slider.vhide { display: none; }
+.sheet-power { display: flex; justify-content: center; margin: 4px 0 10px; }
+/* HA 参考：空调详情开口弧环 */
+.arc-wrap { display: flex; justify-content: center; margin: 4px 0 2px; }
+.arc { width: 210px; height: 210px; }
+.arc-track { fill: none; stroke: rgba(var(--surf), .10); stroke-width: 14; stroke-linecap: round; }
+.arc-val { fill: none; stroke: rgb(var(--accent)); stroke-width: 14; stroke-linecap: round; }
+.arc-knob { fill: rgb(255, 255, 255); }
+.arc-big { fill: var(--text-1); font-size: 30px; font-weight: 600; }
+.arc-sub { fill: var(--text-3); font-size: 14px; }
+.temp-row-c { display: flex; justify-content: center; margin: 2px 0 8px; }
+.temp-row-c .round { margin: 0 14px; }
 .hero-btn {
   margin-left: auto; width: 56px; height: 56px; border-radius: 50%;
   border: 1px solid rgba(var(--surf),.1); background: rgba(var(--surf),.06);
