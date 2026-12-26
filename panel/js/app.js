@@ -4141,7 +4141,7 @@
     var center = live
       ? { txt: '剩' + Math.max(1, Math.round((t - Date.now()) / 60000)) + '分·取消', act: 'sleep-cancel:' + id }
       : { txt: '定时', act: '' };
-    return '<div class="ctl-label">定时</div>' + ringHtml(items, null, 'sleep-set:' + id + ':', center);
+    return '<div class="ctl-cell"><div class="ctl-label">定时</div>' + ringHtml(items, null, 'sleep-set:' + id + ':', center) + '</div>';
   }
 
   function climateSleepPump() {
@@ -4179,17 +4179,19 @@
     /* 特殊模式：实体支持 preset_modes 时给圆环（睡眠/经济/静音…） */
     var presets = attrs.preset_modes || [];
     var presetItems = presets.map(function (m) { return { k: m, t: String(m) }; });
-    var modeRow = '<div class="ctl-label">模式</div>' + ringHtml(modeItems, st, 'mode:');
-    var fanRow = fans.length ? '<div class="ctl-label">风速</div>' + ringHtml(fanItems, attrs.fan_mode, 'fan:') : '';
-    var swingRow = swings.length ? '<div class="ctl-label">摆风</div>' + ringHtml(swingItems, attrs.swing_mode, 'swing:') : '';
-    var presetRow = presets.length ? '<div class="ctl-label">特殊</div>' + ringHtml(presetItems, attrs.preset_mode, 'preset:') : '';
+    /* 详情弹层各环组横排一行（用户嫌竖排太大） */
+    var cells = '<div class="ctl-cell"><div class="ctl-label">模式</div>' + ringHtml(modeItems, st, 'mode:') + '</div>';
+    if (fans.length) cells += '<div class="ctl-cell"><div class="ctl-label">风速</div>' + ringHtml(fanItems, attrs.fan_mode, 'fan:') + '</div>';
+    if (swings.length) cells += '<div class="ctl-cell"><div class="ctl-label">摆风</div>' + ringHtml(swingItems, attrs.swing_mode, 'swing:') + '</div>';
+    if (presets.length) cells += '<div class="ctl-cell"><div class="ctl-label">特殊</div>' + ringHtml(presetItems, attrs.preset_mode, 'preset:') + '</div>';
+    var ringsRow = '<div class="ctl-grid">' + cells;
     var caps = climateTempCaps(attrs);
     var noTemp = !caps.single && !caps.range;
     if (noTemp) {
       var heroMode = (st === 'off' || st === 'unavailable') ? '关' : (HVAC[st] || st);
       return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + heroMode + '</div>' +
         '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) + '</div></div>' +
-        modeRow + fanRow + swingRow + presetRow + sleepRow(id);
+        ringsRow + sleepRow(id) + '</div>';
     }
     var dual = dualTarget(attrs);
     if (dual) {
@@ -4204,7 +4206,7 @@
         '<span style="display:inline-block;width:16px"></span>' +
         '<button class="round" data-act="temphigh+">' + svg('plus') + '</button>' +
         '<div class="hero-sub" style="margin-left:auto">制冷上限 ' + fmtTemp(dual.high) + '°C</div></div>' +
-      modeRow + fanRow + swingRow + presetRow + sleepRow(id);
+      ringsRow + sleepRow(id) + '</div>';
     }
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
       (st === 'off' || st === 'unavailable' ? '关' : fmtTemp(tgt) + '<span class="u">°C</span>') + '</div>' +
@@ -4213,7 +4215,7 @@
       '<span style="display:inline-block;width:22px"></span>' +
       '<button class="round" data-act="temp+">' + svg('plus') + '</button>' +
       '<div class="hero-sub" style="margin-left:auto">设定 ' + fmtTemp(tgt) + '°C' + (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
-      modeRow + fanRow + swingRow + presetRow + sleepRow(id);
+      ringsRow + sleepRow(id) + '</div>';
   }
 
   function coverSheet(tile, id, st, attrs) {
