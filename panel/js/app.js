@@ -732,6 +732,34 @@
       (mode === 'meter' ? '<i><b></b></i>' : '') + '</div></div>';
   }
 
+  /* 卡面迷你弧环几何：270° 开口，frac 定 knob 角 */
+  function arcGeom(frac) {
+    var a0 = 135, a1 = 405;
+    var av = a0 + (a1 - a0) * frac;
+    function pol(deg, r) {
+      return [(50 + r * Math.cos(deg * Math.PI / 180)).toFixed(1),
+        (50 + r * Math.sin(deg * Math.PI / 180)).toFixed(1)];
+    }
+    var p0 = pol(a0, 38), pv = pol(av, 38);
+    return {
+      d: 'M' + p0[0] + ' ' + p0[1] + ' A38 38 0 ' + ((av - a0) > 180 ? 1 : 0) + ' 1 ' + pv[0] + ' ' + pv[1],
+      cx: pv[0], cy: pv[1]
+    };
+  }
+
+  function paintArcCard(node, tile, st, attrs) {
+    var tgt = num(attrs.temperature, NaN);
+    var lo = num(attrs.min_temp, 16), hi = num(attrs.max_temp, 32);
+    var frac = isNaN(tgt) ? 0 : Math.max(0, Math.min(1, (tgt - lo) / Math.max(0.5, hi - lo)));
+    var g = arcGeom(frac);
+    var v = tileChild(node, '[data-role="carcv"]');
+    if (v) { v.setAttribute('d', g.d); v.style.display = frac > 0.005 ? '' : 'none'; }
+    var k = tileChild(node, '[data-role="cark"]');
+    if (k) { k.setAttribute('cx', g.cx); k.setAttribute('cy', g.cy); }
+    var m = tileChild(node, '[data-role="carcm"]');
+    if (m) m.textContent = (st === 'off' || st === 'unavailable') ? '关' : (HVAC[st] || st);
+  }
+
   function midHtml(tile) {
     /* 23 闹钟卡：一行说明 */
     if (tile.entity === '__alarm__') {
@@ -757,10 +785,16 @@
       if (dualTarget(attrsOf(tile.entity)) || (!cat.single && !cat.range)) {
         return '<div class="t-val" data-role="val"></div><div class="t-ctl"></div>';
       }
-      return '<div class="t-val" data-role="val"></div>' +
+      /* HA 参考上卡面：迷你开口弧环示温度位置（knob+圆心模式字），右侧数值与 ± */
+      return '<div class="t-midrow t-midarc">' +
+        '<svg class="t-arc" viewBox="0 0 100 100"><path class="t-arc-track" d="M23.1 76.9 A38 38 0 1 1 76.9 76.9"></path>' +
+        '<path class="t-arc-val" data-role="carcv" d=""></path>' +
+        '<circle class="t-arc-knob" data-role="cark" cx="50" cy="12" r="6"></circle>' +
+        '<text class="t-arc-mode" data-role="carcm" x="50" y="55" text-anchor="middle"></text></svg>' +
+        '<div class="t-midcol"><div class="t-val" data-role="val"></div>' +
         '<div class="t-ctl"><button class="t-step" data-act="temp-">' + svg('minus') + '</button>' +
         '<span class="t-set" data-role="set"></span>' +
-        '<button class="t-step" data-act="temp+">' + svg('plus') + '</button></div>';
+        '<button class="t-step" data-act="temp+">' + svg('plus') + '</button></div></div></div>';
     }
     if (tile.type === 'cover') {
       return '<div class="t-val" data-role="val"></div>' +
@@ -1238,6 +1272,10 @@
 
     var pbar = tileChild(node, '[data-role="pbar"]');
     if (pbar) paintTileBar(pbar, tile, st, attrs);
+
+    /* HA 参考：空调卡面弧环随状态推送重画（值弧 d + knob 位置 + 圆心模式字） */
+    var carc = tileChild(node, '[data-role="carcv"]');
+    if (carc) paintArcCard(node, tile, st, attrs);
 
     /* 传感器曲线：只有数值型传感器才显示，第一次露出来时立刻补画 */
     var spk = tileChild(node, '.t-spark');

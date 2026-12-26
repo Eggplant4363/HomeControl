@@ -494,6 +494,14 @@ body::before { content: none; }
 .slider.vhide { display: none; }
 .sheet-power { display: flex; justify-content: center; margin: 4px 0 10px; }
 /* HA 参考：空调详情开口弧环 */
+/* HA 参考上卡面：空调卡迷你弧环 */
+.t-midarc { display: flex; align-items: center; }
+.t-arc { flex: 0 0 auto; width: 84px; height: 84px; }
+.t-arc-track { fill: none; stroke: rgba(var(--surf), .12); stroke-width: 9; stroke-linecap: round; }
+.t-arc-val { fill: none; stroke: rgb(var(--accent)); stroke-width: 9; stroke-linecap: round; }
+.t-arc-knob { fill: rgb(255, 255, 255); }
+.t-arc-mode { fill: var(--text-1); font-size: 15px; font-weight: 600; }
+.t-midcol { flex: 1 1 auto; min-width: 0; margin-left: 10px; }
 .arc-wrap { display: flex; justify-content: center; margin: 4px 0 2px; }
 .arc { width: 210px; height: 210px; }
 .arc-track { fill: none; stroke: rgba(var(--surf), .10); stroke-width: 14; stroke-linecap: round; }
