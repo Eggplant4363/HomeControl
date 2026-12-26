@@ -2,6 +2,109 @@
 (function () {
   'use strict';
 
+  /* 插件宿主：卡面渲染委托给注册的卡片插件（随包 panel/js/plugins/*.js + 市场安装存
+     localStorage hc.pluginStore）。核心只提供注册表与 HC.api（HA 式接口）。 */
+  var HC = window.HC = window.HC || {};
+  HC.defs = HC.defs || [];
+  HC.define = function (d) {
+    if (!d || !d.id) return;
+    d.kind = d.kind || 'plugin';
+    for (var i = 0; i < HC.defs.length; i++) if (HC.defs[i].id === d.id) { HC.defs[i] = d; return; }
+    HC.defs.push(d);
+  };
+  HC.find = function (tile) {
+    for (var i = 0; i < HC.defs.length; i++) {
+      var d = HC.defs[i];
+      if (d.match && d.match(tile)) return d;
+    }
+    return null;
+  };
+  HC.api = {
+    esc: function (t) { return esc(t); },
+    svg: function (n) { return svg(n); },
+    toast: function (m) { toast(m); },
+    barHtml: function () { return barHtml(); },
+    fmtTemp: function (t) { return fmtTemp(t); },
+    caps: function (id) { return climateTempCaps(id); },
+    dual: function (id) { return dualTarget(id); },
+    isBinary: function (t) { return binarySensor(t); },
+    stateOf: function (id) { return stateOf(id); },
+    attrsOf: function (id) { return attrsOf(id); },
+    callService: function (dm, sv, dt) { return callService(dm, sv, dt); },
+    store: { get: function (k) { return storeRaw(k); }, set: function (k, v) { storeWrite(k, v); } },
+    prefs: function () { return prefs(); },
+    log: function (m) { actLog(m); }
+  };
+  var MKT_INDEX = 'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json';
+  function fetchText(url, ok, err) {
+    var x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      if (x.status >= 200 && x.status < 300) ok(x.responseText);
+      else if (err) err();
+    };
+    x.send(null);
+  }
+  function loadStorePlugins() {
+    var st = null;
+    try { st = JSON.parse(storeRaw('pluginStore') || 'null'); } catch (e) { }
+    if (!st) return;
+    for (var id in st) {
+      try { (new Function(st[id].code))(); } catch (e) { actLog('plugin load fail ' + id); }
+    }
+  }
+  function pluginsSectionHtml() {
+    var h = '<div class="set-sec">已安装卡片</div>';
+    HC.defs.forEach(function (d) {
+      h += '<div class="set-row"><div class="set-k">' + esc(d.name || d.id) + '</div><div class="set-v">' +
+        esc(d.id) + ' · v' + esc(d.version || '0') + (d.kind === 'bundled' ? ' · 随包' : '') + '</div></div>';
+    });
+    h += '<div class="set-sec">插件市场</div>';
+    var list = S.mktRemote;
+    if (!list) h += '<div class="cfg-desc">正在拉取市场索引…</div>';
+    else if (!list.length) h += '<div class="cfg-desc">市场暂无可安装插件</div>';
+    else {
+      list.forEach(function (pg) {
+        h += '<div class="set-row"><div class="set-k">' + esc(pg.name) + '</div><div class="set-v">' +
+          'v' + esc(pg.version) + ' <button class="btn" data-act="mkt" data-val="' + esc(pg.id) + '">安装</button></div></div>';
+      });
+    }
+    h += '<div class="cfg-desc">插件接口 HC.api：HA 调用/状态/属性、UI 助手、存储；HC.define 注册卡面插件</div>';
+    return h;
+  }
+  function mktFetch() {
+    S.mktRemote = null;
+    var rerender = function () {
+      if (settingsTab() === 'plugins') {
+        var th = settingsHost();
+        if (th) th.innerHTML = panelSheetHtml();
+      }
+    };
+    fetchText(MKT_INDEX, function (txt) {
+      var j = null;
+      try { j = JSON.parse(txt); } catch (e) { }
+      S.mktRemote = (j && j.plugins) || [];
+      rerender();
+    }, function () { S.mktRemote = []; rerender(); });
+  }
+  function mktInstall(id) {
+    var list = S.mktRemote || [], pg = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) pg = list[i];
+    if (!pg) return;
+    fetchText(pg.url, function (code) {
+      var st = null;
+      try { st = JSON.parse(storeRaw('pluginStore') || 'null'); } catch (e) { }
+      if (!st) st = {};
+      st[pg.id] = { name: pg.name, version: pg.version, code: code };
+      storeWrite('pluginStore', JSON.stringify(st));
+      try { (new Function(code))(); } catch (e) { toast('插件脚本出错'); return; }
+      toast('已安装 ' + pg.name);
+      var th = settingsHost();
+      if (th) th.innerHTML = panelSheetHtml();
+    }, function () { toast('下载失败'); });
+  }
+
   var cfg = window.PANEL_CONFIG;
   var ICONS = window.ICONS;
   var BOOT_T0 = Date.now();  /* 启动耗时：脚本开始 → 首屏渲染完 */
@@ -777,45 +880,9 @@
       });
       return '<div class="wx-days">' + (dh || '<div class="cfg-desc">暂无预报数据</div>') + '</div>';
     }
-    if (tile.type === 'camera') {
-      return '<div class="cam-thumb" data-cam="' + esc(tile.entity) + '"></div>';
-    }
-    if (tile.type === 'climate') {
-      var cat = climateTempCaps(attrsOf(tile.entity));
-      if (dualTarget(attrsOf(tile.entity)) || (!cat.single && !cat.range)) {
-        return '<div class="t-val" data-role="val"></div><div class="t-ctl"></div>';
-      }
-      /* HA 参考上卡面：迷你开口弧环示温度位置（knob+圆心模式字），右侧数值与 ± */
-      return '<div class="t-midrow t-midarc">' +
-        '<svg class="t-arc" viewBox="0 0 100 100"><path class="t-arc-track" d="M23.1 76.9 A38 38 0 1 1 76.9 76.9"></path>' +
-        '<path class="t-arc-val" data-role="carcv" d=""></path>' +
-        '<circle class="t-arc-knob" data-role="cark" cx="50" cy="12" r="6"></circle>' +
-        '<text class="t-arc-mode" data-role="carcm" x="50" y="55" text-anchor="middle"></text></svg>' +
-        '<div class="t-midcol"><div class="t-val" data-role="val"></div>' +
-        '<div class="t-ctl"><button class="t-step" data-act="temp-">' + svg('minus') + '</button>' +
-        '<span class="t-set" data-role="set"></span>' +
-        '<button class="t-step" data-act="temp+">' + svg('plus') + '</button></div></div></div>';
-    }
-    if (tile.type === 'cover') {
-      return '<div class="t-val" data-role="val"></div>' +
-        '<div class="t-ctl"><button class="t-step" data-act="cover-open">' + svg('up') + '</button>' +
-        '<span class="t-set" data-role="set"></span>' +
-        '<button class="t-step" data-act="cover-close">' + svg('down') + '</button></div>';
-    }
-    if (tile.type === 'light') {
-      /* 条的骨架无条件渲染：卡片常常先于 HA 首个状态包画出来，
-         那时还判断不出这盏灯能不能调，等状态到了再由 updateTile 决定显示/隐藏 */
-      return '<div class="t-val" data-role="val"></div>' + barHtml();
-    }
-    if (tile.type === 'sensor' && !binarySensor(tile)) {
-      /* 传感器卡片：左边数值，右边一条最近几小时的迷你曲线。
-         骨架无条件画出来（曲线容器先标 none），因为首帧渲染时属性往往还没到，
-         那时判断不出 device_class；等状态到了再由 updateTile 切显隐。 */
-      return '<div class="t-midrow">' +
-        '<div class="t-val" data-role="val"></div>' +
-        '<div class="t-spark none" data-spark="' + esc(tile.entity) + '"></div>' +
-        '</div>';
-    }
+    /* 卡面委托给卡片插件（随包 js/plugins/*.js 或市场安装的）；没注册退回裸数值 */
+    var d = HC.find(tile);
+    if (d && d.mid) return d.mid(tile, attrsOf(tile.entity));
     return '<div class="t-val" data-role="val"></div>';
   }
 
@@ -5933,6 +6000,7 @@ function bindDim() {
     { id: 'batt', t: '电池', ico: 'battery' },
     { id: 'notify', t: '通知', ico: 'bell' },
     { id: 'cards', t: '卡片', ico: 'list' },
+    { id: 'plugins', t: '插件', ico: 'plug' },
     { id: 'conn', t: '连接', ico: 'wifi' },
     { id: 'upd', t: '升级', ico: 'refresh' },
     { id: 'store', t: '配置', ico: 'dots' },
@@ -6035,6 +6103,7 @@ function bindDim() {
   /** 二级菜单：每个标签页自己的内容（segRow / 外部模块一节都照旧） */
   function settingsSectionHtml(tab) {
     var p = prefs();
+    if (tab === 'plugins') return pluginsSectionHtml();
     if (tab === 'store') return storeSectionHtml();
     if (tab === 'ui') {
       return '<div class="set-sec">显示</div>' +
@@ -6373,6 +6442,7 @@ function bindDim() {
       /* 二级菜单：换标签页只重建设置页（内容少，重建比逐行改省事），滚动回到顶 */
       if (act === 'settings-tab') {
         S.settingsTab = actEl.getAttribute('data-val');
+        if (S.settingsTab === 'plugins') mktFetch();
         var th = settingsHost();
         if (th) th.innerHTML = panelSheetHtml();
         if (el.view && S.sheetShow === 'panel') el.view.scrollTop = 0;
@@ -6380,6 +6450,7 @@ function bindDim() {
         actLog('settings tab ' + S.settingsTab);
         return;
       }
+      if (act === 'mkt') { mktInstall(actEl.getAttribute('data-val')); return; }
       if (act === 'ent-refresh') { refreshEntities(false); return; }
       if (act.indexOf('log-') === 0) { diagAction(act); return; }
       if (act === 'diag-open') { if (S.sheetShow === 'panel') closeSettingsView(); else closeSheet(); setTimeout(openDiagSheet, 60); return; }
@@ -7442,6 +7513,17 @@ function selfTestHang() {
 
 function boot() {
     actLog('boot dom ' + (Date.now() - BOOT_T0) + 'ms');
+    /* 插件时代首启：墙卡清零（用户从添加卡片/插件市场重新加），再装载市场已装插件 */
+    try {
+      if (!storeRaw('pluginEra')) {
+        storeWrite('pluginEra', '1');
+        storeWrite('edit', '{}');
+        var p0 = prefs();
+        p0.allCards = false;
+        storeWrite('prefs', JSON.stringify(p0));
+      }
+    } catch (e) { }
+    loadStorePlugins();
     window.onerror = function (msg, src, line, col) {
       S.lastErr = String(msg) + ' @' + line;
       if (window.AndroidBridge && AndroidBridge.log) AndroidBridge.log('JSERR ' + msg + ' @' + line + ':' + col + ' ' + (src || ''));

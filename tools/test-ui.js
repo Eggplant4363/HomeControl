@@ -134,6 +134,10 @@ load('panel/js/dimscreen.js');
 load('panel/js/mqtt.js');
 load('panel/js/notify.js');
 load('panel/js/app.js');
+/* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
+fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).forEach(function (f) {
+  if (/\.js$/.test(f)) load('panel/js/plugins/' + f);
+});
 load('panel/js/music.js');   /* 「我喜欢」的行为断言要用 MusicUI 的收藏接口 */
 
 var api = windowStub.__PANEL_TEST__;
@@ -414,7 +418,7 @@ eq(setHtml.indexOf('data-act="pref"') >= 0, true, '设置页按钮带 pref 动�
 /* ---------- 设置页重构：二级菜单（一级 10 个标签，内容按标签归位） ---------- */
 console.log('设置页二级菜单');
 var tabRow = api.settingsTabsHtml();
-eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 10, '二级菜单有 10 个一级标签');
+eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 11, '二级菜单有 11 个一级标签');
 eq(tabRow.indexOf('data-val="ui"') >= 0, true, '标签里有「外观」');
 eq(tabRow.indexOf('class="set-nav-i on"') >= 0, true, '当前标签高亮（左栏）');
 eq(api.settingsTab(), 'ui', '默认标签是外观');
