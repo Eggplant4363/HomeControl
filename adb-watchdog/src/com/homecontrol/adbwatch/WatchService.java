@@ -105,6 +105,18 @@ public class WatchService extends Service {
             + "else echo OK; fi";
 
     private void checkOnce() {
+        /* 半死 adbd 自检：TCP 能连上但不回握手包 = 挂死；LISTEN 检查看不出来，
+           这里自己连 127.0.0.1:5555 发一个 CNXN 头，1.5s 内一个字节都读不到就判死 */
+        if (!adbdHandshakeOk()) {
+            Log.w(TAG, "adbd handshake dead -> restart");
+            lastResult = "restarted adbd (handshake dead)";
+            try {
+                Process p = Runtime.getRuntime().exec(new String[] { suBin(), "-c",
+                        "setprop service.adb.tcp.port 5555; stop adbd; start adbd; log -p w -t hc-adbd \"watchdog handshake restart\"" });
+                p.waitFor();
+            } catch (Throwable t) { lastResult = "su failed: " + t; }
+            return;
+        }
         String su = suBin();
         try {
             Process p = Runtime.getRuntime().exec(new String[] { su, "-c", CMD });
@@ -135,6 +147,26 @@ public class WatchService extends Service {
             if (new java.io.File(p).canExecute()) return p;
         }
         return "su";
+    }
+
+    /** adbd 握手探活：连本地 5555 发 CNXN 头，1.5s 内读到任何字节/EOF 都算活 */
+    private boolean adbdHandshakeOk() {
+        java.net.Socket s = null;
+        try {
+            s = new java.net.Socket();
+            s.connect(new java.net.InetSocketAddress("127.0.0.1", 5555), 1500);
+            s.setSoTimeout(1500);
+            byte[] cnxn = new byte[] { 'C', 'N', 'X', 'N', 0, 0, 0, 1, 0, 0x10, 0, 0,
+                    0, 0, 0, 0, (byte) 0xfe, (byte) 0xca, (byte) 0x0d, (byte) 0xf0 };
+            s.getOutputStream().write(cnxn);
+            s.getOutputStream().flush();
+            s.getInputStream().read();
+            return true;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (s != null) try { s.close(); } catch (Throwable t) { }
+        }
     }
 
     @Override
