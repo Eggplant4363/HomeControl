@@ -540,6 +540,15 @@ body::before { content: none; }
 .wheel-i.on { opacity: 1; color: rgb(var(--accent)); }
 .wheel-col { width: 26px; text-align: center; font-size: 30px; font-weight: 700; color: var(--text-4); }
 
+/* 圆环多挡控件：扇区点选，替代一行文字按钮 */
+.ring-wrap { display: flex; justify-content: center; margin: 6px 0 2px; }
+.ring { width: 168px; height: 168px; }
+.ring-seg { fill: rgba(var(--surf), .06); stroke: none; }
+.ring-seg.on { fill: rgba(var(--accent-rgb), .28); }
+.ring-lbl { fill: var(--text-3); font-size: 12px; pointer-events: none; }
+.ring-lbl.on { fill: var(--text-hi); }
+.ring-c { fill: var(--text-3); font-size: 12px; }
+
 .opts { display: flex; flex: 1; }
 .opt {
   height: 44px; padding: 0 18px; margin-right: 8px; border-radius: 10px;

@@ -4074,19 +4074,45 @@
       effectRow(attrs);
   }
 
+  /* 圆环多挡控件：N 个扇区沿圆周排布，点扇区切到该挡（替代一行文字按钮，少字多看形） */
+  function ringPol(cx, cy, r, deg) {
+    var a = deg * Math.PI / 180;
+    return [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)];
+  }
+  function ringHtml(items, cur, prefix, center) {
+    var n = items.length;
+    if (!n) return '';
+    var cx = 80, cy = 80, R = 76, r0 = 48;
+    var step = 360 / n, gap = Math.min(4, step * 0.12);
+    var h = '';
+    for (var i = 0; i < n; i++) {
+      var a0 = -90 + i * step + gap / 2, a1 = -90 + (i + 1) * step - gap / 2;
+      var p0 = ringPol(cx, cy, R, a0), p1 = ringPol(cx, cy, R, a1);
+      var p2 = ringPol(cx, cy, r0, a1), p3 = ringPol(cx, cy, r0, a0);
+      var on = items[i].k === cur;
+      h += '<path class="ring-seg' + (on ? ' on' : '') + '" data-act="' + prefix + items[i].k + '" d="M' + p0[0] + ' ' + p0[1] +
+        ' A' + R + ' ' + R + ' 0 0 1 ' + p1[0] + ' ' + p1[1] +
+        ' L' + p2[0] + ' ' + p2[1] +
+        ' A' + r0 + ' ' + r0 + ' 0 0 0 ' + p3[0] + ' ' + p3[1] + ' Z"></path>';
+      var lm = ringPol(cx, cy, (R + r0) / 2, (a0 + a1) / 2);
+      h += '<text class="ring-lbl' + (on ? ' on' : '') + '" x="' + lm[0] + '" y="' + (parseFloat(lm[1]) + 4) + '" text-anchor="middle">' + esc(items[i].t) + '</text>';
+    }
+    if (center && center.txt) {
+      h += '<text class="ring-c"' + (center.act ? ' data-act="' + center.act + '"' : '') +
+        ' x="80" y="84" text-anchor="middle">' + esc(center.txt) + '</text>';
+    }
+    return '<div class="ring-wrap"><svg class="ring" viewBox="0 0 160 160">' + h + '</svg></div>';
+  }
+
   /* 5 空调定时：睡眠关——选个时长到点自动关空调（本地计时器，不依赖 HA 集成） */
   function sleepRow(id) {
     var t = (editState().sleep || {})[id];
     var live = t && t > Date.now();
-    var h = '<div class="ctl-label">定时</div><div class="opts">' +
-      '<button class="opt" data-act="sleep-set:' + esc(id) + ':30">30 分钟</button>' +
-      '<button class="opt" data-act="sleep-set:' + esc(id) + ':60">1 小时</button>' +
-      '<button class="opt" data-act="sleep-set:' + esc(id) + ':120">2 小时</button>';
-    if (live) {
-      h += '<button class="opt on" data-act="sleep-cancel:' + esc(id) + '">剩 ' +
-        Math.max(1, Math.round((t - Date.now()) / 60000)) + ' 分 · 点按取消</button>';
-    }
-    return h + '</div>';
+    var items = [{ k: '30', t: '30分' }, { k: '60', t: '1小时' }, { k: '120', t: '2小时' }];
+    var center = live
+      ? { txt: '剩' + Math.max(1, Math.round((t - Date.now()) / 60000)) + '分·取消', act: 'sleep-cancel:' + id }
+      : { txt: '定时', act: '' };
+    return '<div class="ctl-label">定时</div>' + ringHtml(items, null, 'sleep-set:' + id + ':', center);
   }
 
   function climateSleepPump() {
@@ -4114,42 +4140,27 @@
     var tgt = num(attrs.temperature, 24);
     var modes = attrs.hvac_modes || ['off', 'cool', 'heat', 'dry', 'fan_only', 'auto'];
     var fans = attrs.fan_modes || [];
-    var modeHtml = '', fanHtml = '';
-    modes.forEach(function (m) {
-      modeHtml += '<button class="opt' + (st === m ? ' on' : '') + '" data-act="mode:' + m + '">' +
-        (m === 'off' ? '关闭' : (HVAC[m] || m)) + '</button>';
-    });
-    fans.forEach(function (f) {
-      fanHtml += '<button class="opt' + (attrs.fan_mode === f ? ' on' : '') + '" data-act="fan:' + f + '">' +
-        (FAN_NAME[f] || f) + '</button>';
-    });
+    var modeItems = modes.map(function (m) { return { k: m, t: m === 'off' ? '关' : (HVAC[m] || m) }; });
+    var fanItems = fans.map(function (f) { return { k: f, t: FAN_NAME[f] || f }; });
         /* 摆风：实体支持 swing_modes 时给开关行 */
     var swings = attrs.swing_modes || [];
-    var swingHtml = '';
-    if (swings.length) {
-      swings.forEach(function (m) {
-        swingHtml += '<button class="opt' + (attrs.swing_mode === m ? ' on' : '') + '" data-act="swing:' + m + '">' +
-          (m === 'off' ? '关' : (m === 'vertical' ? '上下' : (m === 'horizontal' ? '左右' : m))) + '</button>';
-      });
-    }
-    /* 特殊模式：实体支持 preset_modes 时给按钮行（睡眠/经济/静音…） */
-    var presets = attrs.preset_modes || [];
-    var presetHtml = '';
-    presets.forEach(function (m) {
-      presetHtml += '<button class="opt' + (attrs.preset_mode === m ? ' on' : '') + '" data-act="preset:' + m + '">' +
-        esc(String(m)) + '</button>';
+    var swingItems = swings.map(function (m) {
+      return { k: m, t: m === 'off' ? '关' : (m === 'vertical' ? '上下' : (m === 'horizontal' ? '左右' : m)) };
     });
-    var swingRow = swings.length ? '<div class="ctl-label">摆风</div><div class="opts">' + swingHtml + '</div>' : '';
-    var presetRow = presets.length ? '<div class="ctl-label">特殊</div><div class="opts">' + presetHtml + '</div>' : '';
+    /* 特殊模式：实体支持 preset_modes 时给圆环（睡眠/经济/静音…） */
+    var presets = attrs.preset_modes || [];
+    var presetItems = presets.map(function (m) { return { k: m, t: String(m) }; });
+    var modeRow = '<div class="ctl-label">模式</div>' + ringHtml(modeItems, st, 'mode:');
+    var fanRow = fans.length ? '<div class="ctl-label">风速</div>' + ringHtml(fanItems, attrs.fan_mode, 'fan:') : '';
+    var swingRow = swings.length ? '<div class="ctl-label">摆风</div>' + ringHtml(swingItems, attrs.swing_mode, 'swing:') : '';
+    var presetRow = presets.length ? '<div class="ctl-label">特殊</div>' + ringHtml(presetItems, attrs.preset_mode, 'preset:') : '';
     var caps = climateTempCaps(attrs);
     var noTemp = !caps.single && !caps.range;
     if (noTemp) {
       var heroMode = (st === 'off' || st === 'unavailable') ? '关' : (HVAC[st] || st);
       return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' + heroMode + '</div>' +
         '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) + '</div></div>' +
-        '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
-        (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-        swingRow + presetRow + sleepRow(id);
+        modeRow + fanRow + swingRow + presetRow + sleepRow(id);
     }
     var dual = dualTarget(attrs);
     if (dual) {
@@ -4164,9 +4175,7 @@
         '<span style="display:inline-block;width:16px"></span>' +
         '<button class="round" data-act="temphigh+">' + svg('plus') + '</button>' +
         '<div class="hero-sub" style="margin-left:auto">制冷上限 ' + fmtTemp(dual.high) + '°C</div></div>' +
-        '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
-        (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-      swingRow + presetRow + sleepRow(id);
+      modeRow + fanRow + swingRow + presetRow + sleepRow(id);
     }
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
       (st === 'off' || st === 'unavailable' ? '关' : fmtTemp(tgt) + '<span class="u">°C</span>') + '</div>' +
@@ -4175,9 +4184,7 @@
       '<span style="display:inline-block;width:22px"></span>' +
       '<button class="round" data-act="temp+">' + svg('plus') + '</button>' +
       '<div class="hero-sub" style="margin-left:auto">设定 ' + fmtTemp(tgt) + '°C' + (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
-      '<div class="ctl-label">模式</div><div class="opts">' + modeHtml + '</div>' +
-      (fans.length ? '<div class="ctl-label">风速</div><div class="opts">' + fanHtml + '</div>' : '') +
-      swingRow + presetRow + sleepRow(id);
+      modeRow + fanRow + swingRow + presetRow + sleepRow(id);
   }
 
   function coverSheet(tile, id, st, attrs) {
