@@ -41,7 +41,11 @@
     prefs: function () { return prefs(); },
     log: function (m) { actLog(m); }
   };
-  var MKT_INDEX = 'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json';
+  /* 索引源按序尝试：raw 在国内平板网络常不通，jsDelivr 兜底可达 */
+  var MKT_INDEXES = [
+    'https://cdn.jsdelivr.net/gh/Eggplant4363/HomeControl@main/panel/plugins/index.json',
+    'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json'
+  ];
   function fetchText(url, ok, err) {
     var x = new XMLHttpRequest();
     x.open('GET', url, true);
@@ -90,12 +94,16 @@
         if (th) th.innerHTML = panelSheetHtml();
       }
     };
-    fetchText(MKT_INDEX, function (txt) {
-      var j = null;
-      try { j = JSON.parse(txt); } catch (e) { }
-      S.mktRemote = (j && j.plugins) || [];
-      rerender();
-    }, function () { S.mktRemote = []; rerender(); });
+    var tryAt = function (i) {
+      if (i >= MKT_INDEXES.length) { S.mktRemote = []; rerender(); return; }
+      fetchText(MKT_INDEXES[i], function (txt) {
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) { }
+        S.mktRemote = (j && j.plugins) || [];
+        rerender();
+      }, function () { tryAt(i + 1); });
+    };
+    tryAt(0);
   }
   function mktDelete(id) {
     var st = null;
@@ -111,7 +119,18 @@
     var list = S.mktRemote || [], pg = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) pg = list[i];
     if (!pg) return;
-    fetchText(pg.url, function (code) {
+    var urls = [];
+    urls.push(pg.url);
+    if (urls[0].indexOf('raw.githubusercontent.com') > -1) {
+      urls.push(urls[0].replace('https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/', 'https://cdn.jsdelivr.net/gh/Eggplant4363/HomeControl@main/'));
+    }
+    var tryAt2 = function (i) {
+      if (i >= urls.length) { toast('下载失败'); return; }
+      fetchText(urls[i], function (code) {
+        install(code);
+      }, function () { tryAt2(i + 1); });
+    };
+    var install = function (code) {
       var st = null;
       try { st = JSON.parse(storeRaw('pluginStore') || 'null'); } catch (e) { }
       if (!st) st = {};
@@ -121,7 +140,8 @@
       toast('已安装 ' + pg.name);
       var th = settingsHost();
       if (th) th.innerHTML = panelSheetHtml();
-    }, function () { toast('下载失败'); });
+    };
+    tryAt2(0);
   }
 
   var cfg = window.PANEL_CONFIG;
