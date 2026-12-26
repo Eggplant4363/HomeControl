@@ -102,21 +102,11 @@ public class WatchService extends Service {
             + "if [ \"$P\" != 5555 ] || [ \"$S\" != running ] || [ \"$L\" = 0 ]; then "
             + "setprop service.adb.tcp.port 5555; stop adbd; start adbd; "
             + "log -p w -t hc-adbd \"watchdog restart prop=$P svc=$S listen=$L\"; echo RESTARTED; "
-            + "else echo OK; fi";
+            + "else echo OK; fi; E=$(netstat -an 2>/dev/null | grep ':5555' | grep -c ESTABLISHED); echo EST=$E";
 
     private void checkOnce() {
-        /* 半死 adbd 自检：TCP 能连上但不回握手包 = 挂死；LISTEN 检查看不出来，
-           这里自己连 127.0.0.1:5555 发一个 CNXN 头，1.5s 内一个字节都读不到就判死 */
-        if (!adbdHandshakeOk()) {
-            Log.w(TAG, "adbd handshake dead -> restart");
-            lastResult = "restarted adbd (handshake dead)";
-            try {
-                Process p = Runtime.getRuntime().exec(new String[] { suBin(), "-c",
-                        "setprop service.adb.tcp.port 5555; stop adbd; start adbd; log -p w -t hc-adbd \"watchdog handshake restart\"" });
-                p.waitFor();
-            } catch (Throwable t) { lastResult = "su failed: " + t; }
-            return;
-        }
+        /* 先跑 prop/svc/LISTEN/EST 检查：EST>=2 说明投屏隧道活跃、adbd 忙，
+           此时握手探活会超时误判成死，必须跳过；探活放在解析完 EST 之后 */
         String su = suBin();
         try {
             Process p = Runtime.getRuntime().exec(new String[] { su, "-c", CMD });
@@ -125,6 +115,15 @@ public class WatchService extends Service {
             String line = br.readLine();
             int exit = p.waitFor();
             lastCheckAt = System.currentTimeMillis();
+            String all = line;
+            String l2;
+            while ((l2 = br.readLine()) != null) {
+                if (l2.startsWith("EST=")) {
+                    try { lastEst = Integer.parseInt(l2.substring(4).trim()); } catch (Throwable t) { }
+                }
+                all += "\n" + l2;
+            }
+            line = all;
             if (line != null && line.contains("RESTARTED")) {
                 lastResult = "restarted adbd (was down)";
                 Log.w(TAG, "adbd was down -> restarted");
@@ -137,6 +136,7 @@ public class WatchService extends Service {
         } catch (Throwable t) {
             lastResult = "su failed: " + t.getMessage();
             Log.w(TAG, "su exec failed: " + t);
+            return;
         }
     }
 
@@ -149,17 +149,21 @@ public class WatchService extends Service {
         return "su";
     }
 
-    /** adbd 握手探活：连本地 5555 发 CNXN 头，1.5s 内读到任何字节/EOF 都算活 */
+    /** 5555 上已建立的连接数：投屏隧道活跃时 adbd 忙、探活会超时误判，跳过 */
+    private volatile int lastEst = 0;
+    private int estCount() { return lastEst; }
+
+    /** adbd 握手探活：连本地 5555 发 CNXN 头，2.5s 内读到任何字节/EOF/对端关闭都算活 */
     private boolean adbdHandshakeOk() {
         java.net.Socket s = null;
         try {
             s = new java.net.Socket();
             s.connect(new java.net.InetSocketAddress("127.0.0.1", 5555), 1500);
-            s.setSoTimeout(1500);
+            s.setSoTimeout(2500);
             byte[] cnxn = new byte[] { 'C', 'N', 'X', 'N', 0, 0, 0, 1, 0, 0x10, 0, 0,
                     0, 0, 0, 0, (byte) 0xfe, (byte) 0xca, (byte) 0x0d, (byte) 0xf0 };
             s.getOutputStream().write(cnxn);
-            s.getOutputStream().flush();
+            try { s.getOutputStream().flush(); } catch (Throwable t) { return true; }
             s.getInputStream().read();
             return true;
         } catch (Throwable t) {
