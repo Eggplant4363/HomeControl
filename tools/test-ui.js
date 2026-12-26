@@ -1841,6 +1841,25 @@ ok(nIcons2.indexOf('bell:') >= 0, 'icons.js 有铃铛图标');
 ok(nCss2.indexOf('.notify-bell') >= 0 && nCss2.indexOf('.notify-badge') >= 0, 'CSS 有铃铛与角标样式');
 ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('panel/js/notify.js') >= 0, 'lint-es5 覆盖 notify.js');
 
+/* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
+var HCHost = windowStub.HC;
+ok(HCHost && HCHost.defs.length >= 5, 'HC 宿主有随包插件注册');
+var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
+HCHost.define({
+  id: 'test.probe', name: '探针', version: '0',
+  match: function (t) { return t.entity === 'select.probe_target'; },
+  mid: function () { return '<div class="t-val" data-role="val"></div><i class="probe-mid"></i>'; }
+});
+ok(api.midHtml(probeTile).indexOf('probe-mid') >= 0, 'mid 委托给插件');
+HCHost.define({
+  id: 'test.probe', name: '探针', version: '1',
+  match: function () { return false; },
+  mid: function () { return '<i class="probe-mid"></i>'; }
+});
+var probeHtml = api.midHtml(probeTile);
+ok(probeHtml.indexOf('probe-mid') < 0, '插件不 match 时落回核心分支');
+ok(probeHtml.indexOf('t-val') >= 0, '核心灯卡面有数值骨架');
+
 console.log('');
 if (failed === 0) {
   console.log('ALL PASS (' + passed + ' checks)');
