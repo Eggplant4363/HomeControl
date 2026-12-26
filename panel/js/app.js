@@ -542,9 +542,12 @@
     if (tile.type !== 'select' || isNa(st)) return null;
     var opts = (attrs && attrs.options) || [];
     if (!opts.length || opts.length > 6) return null;
+    /* Chrome 51 WebView 画不出内联元素的边框/背景盒（只画文字），
+       卡面挡位用字形圆：实心●当前挡、空心○其余，span 包着还能点按直切 */
     var cur = String(st), out = '';
     for (var i = 0; i < opts.length; i++) {
-      out += '<i class="lvl' + (String(opts[i]) === cur ? ' on' : '') + '" data-act="sel:' + esc(opts[i]) + '"></i>';
+      var on = String(opts[i]) === cur;
+      out += '<span class="lvlT' + (on ? ' on' : '') + '" data-act="sel:' + esc(opts[i]) + '">' + (on ? '●' : '○') + '</span>';
     }
     return out;
   }

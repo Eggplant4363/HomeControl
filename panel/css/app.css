@@ -550,13 +550,12 @@ body::before { content: none; }
 .ring-c { fill: var(--text-3); font-size: 12px; }
 
 /* 选择卡卡面挡位圆点 */
-.t-dots { display: flex; gap: 12px; align-items: center; padding: 8px 0; }
-.t-dots .lvl { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: inline-block; }
-.t-dots .lvl.on { background: var(--accent); border-color: var(--accent); }
-.tile.tiny .t-dots { gap: 8px; padding: 4px 0; }
-.tile.tiny .t-dots .lvl { width: 14px; height: 14px; border-color: var(--text-3); }
-.t-dots .lvl { border-color: var(--text-3); }
-body.a11y .t-dots .lvl { width: 22px; height: 22px; }
+.t-dots { display: flex; align-items: center; justify-content: center; padding: 8px 0; font-size: 24px; line-height: 1; }
+.t-dots .lvlT { color: var(--text-3); margin: 0 7px; }
+.t-dots .lvlT.on { color: var(--accent); }
+.tile.tiny .t-dots { padding: 4px 0; font-size: 20px; }
+.tile.tiny .t-dots .lvlT { margin: 0 5px; }
+body.a11y .t-dots { font-size: 30px; }
 
 .opts { display: flex; flex: 1; }
 .opt {
