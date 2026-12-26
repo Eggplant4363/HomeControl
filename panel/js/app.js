@@ -75,7 +75,8 @@
     });
     h += '<div class="set-sec">插件市场</div>';
     var list = S.mktRemote;
-    if (!list) h += '<div class="cfg-desc">正在拉取市场索引…</div>';
+    if (S.mktErr) h += '<div class="cfg-desc">索引拉取失败（检查外网 / jsDelivr 可达性）</div>';
+    else if (!list) h += '<div class="cfg-desc">正在拉取市场索引…</div>';
     else if (!list.length) h += '<div class="cfg-desc">市场暂无可安装插件</div>';
     else {
       list.forEach(function (pg) {
@@ -88,6 +89,7 @@
   }
   function mktFetch() {
     S.mktRemote = null;
+    S.mktErr = false;
     var rerender = function () {
       if (settingsTab() === 'plugins') {
         var th = settingsHost();
@@ -95,11 +97,11 @@
       }
     };
     var tryAt = function (i) {
-      if (i >= MKT_INDEXES.length) { S.mktRemote = []; rerender(); return; }
+      if (i >= MKT_INDEXES.length) { S.mktRemote = []; S.mktErr = true; rerender(); return; }
       fetchText(MKT_INDEXES[i], function (txt) {
         var j = null;
         try { j = JSON.parse(txt); } catch (e) { }
-        S.mktRemote = (j && j.plugins) || [];
+        S.mktRemote = (j && j.plugins) || []; S.mktErr = false;
         rerender();
       }, function () { tryAt(i + 1); });
     };
