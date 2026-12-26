@@ -549,13 +549,13 @@ body::before { content: none; }
 .ring-lbl.on { fill: var(--text-hi); }
 .ring-c { fill: var(--text-3); font-size: 12px; }
 
-/* 选择卡卡面挡位圆点 */
-.t-dots { display: flex; align-items: center; justify-content: center; padding: 8px 0; font-size: 24px; line-height: 1; }
-.t-dots .lvlT { color: var(--text-3); margin: 0 7px; }
-.t-dots .lvlT.on { color: var(--accent); }
-.tile.tiny .t-dots { padding: 4px 0; font-size: 20px; }
-.tile.tiny .t-dots .lvlT { margin: 0 5px; }
-body.a11y .t-dots { font-size: 30px; }
+/* 选择卡卡面挡位小圆环：SVG 扇区，点扇区直切挡位 */
+.t-dots { display: flex; align-items: center; justify-content: center; padding: 6px 0; }
+.t-dots .ringMini { width: 62px; height: 62px; }
+.t-dots .mseg { fill: rgba(var(--surf), .10); }
+.t-dots .mseg.on { fill: rgb(var(--accent)); }
+.tile.tiny .t-dots .ringMini { width: 52px; height: 52px; }
+body.a11y .t-dots .ringMini { width: 74px; height: 74px; }
 
 .opts { display: flex; flex: 1; }
 .opt {

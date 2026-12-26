@@ -542,14 +542,22 @@
     if (tile.type !== 'select' || isNa(st)) return null;
     var opts = (attrs && attrs.options) || [];
     if (!opts.length || opts.length > 6) return null;
-    /* Chrome 51 WebView 画不出内联元素的边框/背景盒（只画文字），
-       卡面挡位用字形圆：实心●当前挡、空心○其余，span 包着还能点按直切 */
-    var cur = String(st), out = '';
-    for (var i = 0; i < opts.length; i++) {
-      var on = String(opts[i]) === cur;
-      out += '<span class="lvlT' + (on ? ' on' : '') + '" data-act="sel:' + esc(opts[i]) + '">' + (on ? '●' : '○') + '</span>';
+    /* 卡面挡位小圆环：SVG 扇区（老 WebView 画不出内联盒子但能画 SVG），
+       当前挡实心高亮，点扇区直切；字形方案太丑弃用 */
+    var cur = String(st), n = opts.length, step = 360 / n;
+    var pad = Math.min(6, step * 0.15);
+    var out = '<svg viewBox="0 0 100 100" class="ringMini">';
+    for (var i = 0; i < n; i++) {
+      var a0 = (i * step + pad - 90) * Math.PI / 180;
+      var a1 = ((i + 1) * step - pad - 90) * Math.PI / 180;
+      var large = (a1 - a0) > Math.PI ? 1 : 0;
+      var d = 'M' + (50 + 46 * Math.cos(a0)).toFixed(1) + ' ' + (50 + 46 * Math.sin(a0)).toFixed(1) +
+        ' A46 46 0 ' + large + ' 1 ' + (50 + 46 * Math.cos(a1)).toFixed(1) + ' ' + (50 + 46 * Math.sin(a1)).toFixed(1) +
+        ' L' + (50 + 28 * Math.cos(a1)).toFixed(1) + ' ' + (50 + 28 * Math.sin(a1)).toFixed(1) +
+        ' A28 28 0 ' + large + ' 0 ' + (50 + 28 * Math.cos(a0)).toFixed(1) + ' ' + (50 + 28 * Math.sin(a0)).toFixed(1) + ' Z';
+      out += '<path class="mseg' + (String(opts[i]) === cur ? ' on' : '') + '" d="' + d + '" data-act="sel:' + esc(opts[i]) + '"></path>';
     }
-    return out;
+    return out + '</svg>';
   }
 
   /** 小卡读数：选择卡的当前选项可能很长（「有线和无线开关」），截断免得撑破排版 */
