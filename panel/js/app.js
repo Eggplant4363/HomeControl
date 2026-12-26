@@ -537,6 +537,18 @@
     return String(st) + (attrs.unit_of_measurement ? '<span class="u">' + esc(attrs.unit_of_measurement) + '</span>' : '');
   }
 
+  /** 选择卡卡面挡位圆点：≤6 选项直接在卡上画圆点，点哪个切哪个（长按仍开弹层） */
+  function selDotsHtml(tile, st, attrs) {
+    if (tile.type !== 'select' || isNa(st)) return null;
+    var opts = (attrs && attrs.options) || [];
+    if (!opts.length || opts.length > 6) return null;
+    var cur = String(st), out = '';
+    for (var i = 0; i < opts.length; i++) {
+      out += '<i class="lvl' + (String(opts[i]) === cur ? ' on' : '') + '" data-act="sel:' + esc(opts[i]) + '"></i>';
+    }
+    return out;
+  }
+
   /** 小卡读数：选择卡的当前选项可能很长（「有线和无线开关」），截断免得撑破排版 */
   function tinyRead(tile, st, attrs) {
     if (tile.type === 'select' && !isNa(st)) {
@@ -1197,7 +1209,9 @@
     var val = tileChild(node, '[data-role="val"]');
     if (val) {
       /* 1×1 传感卡用大字读数（t-big），宽卡还是原来的 t-val */
-      paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), valHtml(tile, st, attrs));
+      var dots = selDotsHtml(tile, st, attrs);
+      if (dots) paintReadout(val, 't-dots', dots);
+      else paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), valHtml(tile, st, attrs));
     }
 
     /* 半高卡右侧的小读数 */
@@ -3512,6 +3526,8 @@
       renderSheet();
       return;
     }
+    /* 卡面挡位圆点直切 */
+    if (act.indexOf('sel:') === 0 && item) { setSelect(item.tile.entity, act.slice(4)); return; }
     /* 文本卡保存 */
     if (act === 'txt-save' && item) {
       var tid = item.tile.entity;

@@ -549,6 +549,14 @@ body::before { content: none; }
 .ring-lbl.on { fill: var(--text-hi); }
 .ring-c { fill: var(--text-3); font-size: 12px; }
 
+/* 选择卡卡面挡位圆点 */
+.t-dots { display: flex; gap: 12px; align-items: center; padding: 8px 0; }
+.t-dots .lvl { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: inline-block; }
+.t-dots .lvl.on { background: var(--accent); border-color: var(--accent); }
+.tile.tiny .t-dots { gap: 8px; padding: 4px 0; }
+.tile.tiny .t-dots .lvl { width: 12px; height: 12px; }
+body.a11y .t-dots .lvl { width: 22px; height: 22px; }
+
 .opts { display: flex; flex: 1; }
 .opt {
   height: 44px; padding: 0 18px; margin-right: 8px; border-radius: 10px;
