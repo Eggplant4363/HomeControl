@@ -7259,6 +7259,68 @@ function bindDim() {
     document.addEventListener('touchcancel', barUp, true);
     document.addEventListener('mouseup', barUp, true);
 
+    /* HA 参考：空调卡面弧环可直接拖——按住弧跟手算角度定温度，松手 set_temperature */
+    function arcNodeOf(ev) {
+      var t = ev.target;
+      while (t && t !== el.grid) {
+        if (t.classList && t.classList.contains('t-arc')) return t.closest('.tile');
+        t = t.parentNode;
+      }
+      return null;
+    }
+    function arcPos(d, ev) {
+      var arc = d.node.querySelector('.t-arc');
+      var r = arc.getBoundingClientRect();
+      var pt = (ev.touches && ev.touches[0]) ? ev.touches[0] : ev;
+      var ang = Math.atan2(pt.clientY - (r.top + r.height / 2), pt.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+      if (ang < 0) ang += 360;
+      if (ang < 135) ang += 360;
+      ang = Math.max(135, Math.min(405, ang));
+      d.frac = (ang - 135) / 270;
+      d.tgt = Math.round((d.lo + d.frac * (d.hi - d.lo)) / d.step) * d.step;
+      d.tgt = Math.round(d.tgt * 100) / 100;
+      paintArcCard(d.node, null, stateOf(d.entity), { temperature: d.tgt, min_temp: d.lo, max_temp: d.hi });
+      var v = d.node.querySelector('[data-role="val"]');
+      if (v) v.innerHTML = d.tgt + '<span class="u">°C</span>';
+    }
+    function arcDown(ev) {
+      var node = arcNodeOf(ev);
+      if (!node || S.editing) return;
+      var ent = node.getAttribute('data-entity');
+      var attrs = attrsOf(ent);
+      S.arcDrag = {
+        entity: ent, node: node,
+        lo: num(attrs.min_temp, 16), hi: num(attrs.max_temp, 32),
+        step: num(attrs.target_temp_step, 1)
+      };
+      arcPos(S.arcDrag, ev);
+      ev.stopPropagation();
+      if (ev.cancelable) ev.preventDefault();
+    }
+    function arcMove(ev) {
+      if (!S.arcDrag) return;
+      arcPos(S.arcDrag, ev);
+      if (ev.cancelable) ev.preventDefault();
+    }
+    function arcUp(ev) {
+      var d = S.arcDrag;
+      if (!d) return;
+      S.arcDrag = null;
+      var cur = num(attrsOf(d.entity).temperature, 24);
+      patch(d.entity, null, { temperature: d.tgt });
+      callService('climate', 'set_temperature', { entity_id: d.entity, temperature: d.tgt })
+        .then(null, function () { patch(d.entity, null, { temperature: cur }); });
+      actLog('arc drag ' + d.entity + ' ' + d.tgt);
+      if (ev && ev.cancelable) ev.preventDefault();
+    }
+    el.grid.addEventListener('touchstart', arcDown, true);
+    el.grid.addEventListener('mousedown', arcDown, true);
+    document.addEventListener('touchmove', arcMove, { passive: false, capture: true });
+    document.addEventListener('mousemove', arcMove, true);
+    document.addEventListener('touchend', arcUp, true);
+    document.addEventListener('touchcancel', arcUp, true);
+    document.addEventListener('mouseup', arcUp, true);
+
     el.mask.addEventListener('click', function () {
       /* 打开弹层的那一次触摸，其 click 可能在弹层已经出现之后才派发，
          落点就变成了遮罩 → 会「开了立刻关」，这里给 400ms 静默期 */
