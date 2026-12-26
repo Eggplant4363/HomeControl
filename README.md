@@ -987,3 +987,38 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 脚本会打印每张卡的 `名称 | 状态`，方便确认有没有挤压、截断、名称被状态顶掉。
 注意：列数参数必须传**数字**，传 JSON 会被 PowerShell 吃掉双引号（localStorage 里存成 `{cols:6}` 而失效）。
+
+## 卡片插件开发（插件化架构）
+
+卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/*.js`（index.html 挂脚本）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。
+
+### 写一个卡片插件
+
+```js
+(function () {
+  var HC = window.HC;
+  if (!HC) return;
+  HC.define({
+    id: 'hc.card.mytype', name: '我的卡', version: '1.0.0',
+    match: function (tile) { return tile.type === 'mytype'; },
+    mid: function (tile, attrs) { return '<div class="t-val" data-role="val"></div>'; },
+    val: function (tile, st, attrs) { return String(st); }   // 可选：接管数值渲染
+  });
+})();
+```
+
+- `mid(tile, attrs)`：卡面中段 HTML；带 `data-role="val"` 的节点由核心按状态刷新。
+- `val(tile, st, attrs)`：可选，返回数值位 HTML（核心 `updateTile` 优先用它，没注册才落回内置 `valHtml`）。
+- 随包插件要进 `tools/test-ui.js` 的桩环境（自动 glob `panel/js/plugins/*.js`）与 `tools/lint-es5.js` 清单。
+
+### HC.api（HA 式接口）
+
+| 分组 | 方法 |
+| --- | --- |
+| HA | `callService(domain, service, data)`、`stateOf(id)`、`attrsOf(id)`、`caps(id)` / `dual(id)`（空调温区）、`isBinary(tile)`、`hasBri` / `hasPos` / `lightPct`、`fmtTemp`、`CAM` / `HVAC` 状态词表 |
+| UI | `esc`、`svg(name)`、`barHtml()`（亮度条骨架）、`toast(msg)` |
+| 数据 | `store.get/set(key)`、`prefs()`、`log(msg)` |
+
+### 市场上架
+
+在 `panel/plugins/index.json` 的 `plugins` 数组加 `{ id, name, version, url }`（url 指插件 js 的 raw 地址；面板拉索引/下载走 jsDelivr 优先、raw 兜底）。平板上：设置 → 插件 → 市场 → 安装；同页卸载后重载生效。索引与下载都有示例 `demo.js` 可抄。
