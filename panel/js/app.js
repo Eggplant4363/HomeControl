@@ -3946,10 +3946,12 @@
     if (!opts.length) return sensorSheet(tile, id, st, attrs);
     /* 离线/未知时读数位置给「—」，不显示 unknown 这种机器词；选项自己会说话，不加提示小字 */
     return '<div class="sheet-hero"><div class="hero-val">' + (isNa(st) ? '—' : esc(String(st))) + '</div></div>' +
-      (opts.length > 6 ? '<input class="rn-in" type="text" data-role="sel-search" placeholder="搜索选项" style="margin-bottom:10px">' : '') +
-      '<div class="ctl-label">选项</div><div class="opts multi">' + opts.map(function (o) {
-        return '<button class="opt' + (String(o) === String(st) ? ' on' : '') + '" data-act="sel:' + esc(o) + '">' + esc(o) + '</button>';
-      }).join('') + '</div>';
+      (opts.length <= 6
+        ? ringHtml(opts.map(function (o) { return { k: o, t: String(o) }; }), String(st), 'sel:')
+        : '<input class="rn-in" type="text" data-role="sel-search" placeholder="搜索选项" style="margin-bottom:10px">' +
+          '<div class="ctl-label">选项</div><div class="opts multi">' + opts.map(function (o) {
+            return '<button class="opt' + (String(o) === String(st) ? ' on' : '') + '" data-act="sel:' + esc(o) + '">' + esc(o) + '</button>';
+          }).join('') + '</div>');
   }
 
   /* 音箱卡：歌名 + 播放/暂停/上一首/下一首 + 音量滑条。 */
