@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -SkipApk   # 只改了
 
 它会依次做：adb 在线检查（离线时直接告诉你「长按电源键 10 秒」而不是抛异常）→ 装 APK → 推 `panel\` 到 `/sdcard/HomeControl/panel/` → 改写 `url.txt` → force-stop + 启动 → 校验 `page finished` / 无脚本错误 / 前台是壳 App，最后打印 DEPLOY OK。
 
-版本号随构建更新：`versionName 0.7.143` / `versionCode 180`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
+版本号随构建更新：`versionName 0.7.144` / `versionCode 181`（`build.ps1` 的默认值就是当前版本。**约定：每次改动后都发一次新版本，迭代尽可能小**——versionCode +1、versionName 只进补丁位，如 `-VersionCode 107 -VersionName "0.7.70"`，并同步改这一行，不用再写一次性升版本脚本——装到已装更高 versionCode 的设备上会 `INSTALL_FAILED_VERSION_DOWNGRADE`），诊断页第一行就能看到「版本 0.7.80 · MI PAD 2」。
 
 面板把自己也注册进 Home Assistant（0.7.9）：走 `POST /api/states/<entity_id>`（实测 201，不存在就新建，不需要 MQTT），每分钟报一次 `sensor.homecontrol_panel`（在线状态、型号、App 版本、IP/SSID、皮肤、电量、充电、`last_seen`）、`binary_sensor.homecontrol_panel_connected`、`sensor.homecontrol_panel_battery`、`binary_sensor.homecontrol_panel_charging`、`switch.homecontrol_panel_dark_mode`。那个开关是双向的：面板写自己的皮肤，HA 里把开关拨了，面板跟着换皮肤（`selfWritten` 用来区分「HA 那边改了」和「我们自己写的」，不会自己跟自己打架）。注意 HA 的 REST 建的是实体，不是设备注册表里的设备，所以在 HA 界面上它们归在「未分配设备」下。
 ## 构建与部署
@@ -104,20 +104,20 @@ powershell -ExecutionPolicy Bypass -File .\tools\push.ps1 -Prod     # 生产形�
 - **工具链**：docs/TOOLING.md（每个脚本跑什么、需要什么前提、失败了怎么办；含 env.ps1 变量表与端口表）
 - **全屏常亮**：`FLAG_KEEP_SCREEN_ON`，并带 `SHOW_WHEN_LOCKED / DISMISS_KEYGUARD`，锁屏时也能盖上来
 - **保活（不被系统回收）**：壳 App 起一个前台服务（`app/src/com/homecontrol/panel/KeepAliveService.java`，常驻通知「中控屏运行中」，`FLAG_NO_CLEAR` 划不掉，`START_STICKY` 被杀后系统会重启它）。平板当前刷的是 LineageOS 13（无 MIUI 省电干预，但 2GB 内存下 LMK 仍可能杀后台），前台服务 + 看门狗已覆盖大部分场景
-- **断线自愈**：JS 心跳 4s；看门狗只在**屏幕亮着**时判卡死（熄屏 + Doze 会冻结 WebView 定时器，老版本因此在熄屏后每 45s 重载一次，整夜不停），首帧前给 180s 宽限（慢网络下 `first states` 实测可到 35s，原来 45s 阈值会把启动中的页面打断）；页面加载失败按 3s / 10s 重试，最多 10 次后停在「已停止自动重试」而不是无限重试
+- **断线自愈**：JS 心跳 4s；看门狗只在**屏幕亮着**时判卡死（熄屏 + Doze 会冻结 WebView 定时器，老版本因此在熄屏后每 45s 重载一次，整夜不停），首帧前给 181s 宽限（慢网络下 `first states` 实测可到 35s，原来 45s 阈值会把启动中的页面打断）；页面加载失败按 3s / 10s 重试，最多 10 次后停在「已停止自动重试」而不是无限重试
 - **逃生口**：1.5 秒内连按两次返回键 → 打开系统设置（恢复原桌面：设置 → 主屏幕 → 系统桌面）
 - **配置读取**：`/sdcard/HomeControl/url.txt` 指定页面地址（`file://` 或 `http(s)://`）；`/sdcard/HomeControl/ha.json` 提供 HA 地址与令牌
 - **平板内直接配置**：点 / 长按 0.8 秒右上角状态胶囊 → 「连接设置」弹层，填地址 + 令牌点「保存并重连」（写入 `ha.json` 后自动 reload）；点「改用模拟数据」删掉 `ha.json` 回到模拟模式。这样上墙后不用再摸电脑
 - **夜间 / 空闲熄屏**：空闲 90 秒（夜间 23:00–07:00 只需 20 秒）自动把整屏压成**纯黑**（以前是半透明遮罩，底下卡片的残影会透出来），中间留一个 220px 粗体纯白的大号时间 + 一行日期副行（`11月18日 · 周三`），时间在整屏正中；**不再有「轻触屏幕唤醒」那行提示**——整屏纯黑上只有时间，本身就在说「碰一下」，多余的字反而破坏黑夜里的干净画面；轻触任意位置唤醒，唤醒那一下不会误触下面的卡片。**有音乐在放时**时间抬到上方、底部浮出「封面 + 曲名 + 艺术家 + 进度条 + 已播/总时长」（`panel/js/dimscreen.js` 的 `DimScreen`：只读 `MusicUI.isPlaying()` / `MusicUI.playing()` 和音乐页已有的 `#mFill`/`#mPos`/`#mDur`，不碰播放逻辑、不改播放状态；暂停或退出音乐页后 1 秒内自动收起，没放歌时不占位、时钟也不跳位）。回归：`node tools/check-dim.js <序列>`（读 `getComputedStyle` 断言纯黑、不透明度 1、时钟 ≥200px/≥700 粗）+ `node tools/e2e-dim.js`（24 项：提示节点已删、日期格式、放歌时四要素 + 时钟不跳位、暂停收起）。参数在 `panel/js/config.js` 的 `dim` 段
 - **连背光一起调**：压暗时通过 `window.setAttributes()` 把本窗口的 `screenBrightness` 降到 `dim.brightness`（默认 0.35），退出时传 `-1` 恢复系统亮度。只作用本窗口、不需要 WRITE_SETTINGS 权限；夜里是真的不刺眼、也省电，不是只盖一层黑遮罩
-- **防烧屏位移**：默认每 60 秒把 `#app` 在 5×5 个离散位置之间确定性轮换，单位偏移覆盖 `[-2,2]×[-2,2]`，`maxShift` 只取 1～2，实际位移 = 单位偏移 × `maxShift`（`cfg.burnIn.shiftEverySec` / `maxShift`，`panel/js/app.js` 的 `startPixelShift()`），配合 `scale(1.01)` 盖住边缘。`refreshEveryMin` 默认 `0`，可设 60～180 分钟做一次低频整页刷新，补充处理 LCD 残影；该刷新不单独开 timer，只在位移 tick 中判断，因此最多延迟一个 `shiftEverySec` 周期。暗屏时两种动作都暂停；退出暗屏后不会立即补刷，会等下一次位移 tick 再判断。关闭「防烧屏位移」会清掉位移并停止轮换；若关闭时没有 timer，再开启会从偏移表起点重新开始。
+- **防烧屏位移**：默认每 60 秒把 `#app` 在 5×5 个离散位置之间确定性轮换，单位偏移覆盖 `[-2,2]×[-2,2]`，`maxShift` 只取 1～2，实际位移 = 单位偏移 × `maxShift`（`cfg.burnIn.shiftEverySec` / `maxShift`，`panel/js/app.js` 的 `startPixelShift()`），配合 `scale(1.01)` 盖住边缘。`refreshEveryMin` 默认 `0`，可设 60～181 分钟做一次低频整页刷新，补充处理 LCD 残影；该刷新不单独开 timer，只在位移 tick 中判断，因此最多延迟一个 `shiftEverySec` 周期。暗屏时两种动作都暂停；退出暗屏后不会立即补刷，会等下一次位移 tick 再判断。关闭「防烧屏位移」会清掉位移并停止轮换；若关闭时没有 timer，再开启会从偏移表起点重新开始。
 - **记住房间**：选中的房间存 localStorage['hc.room']，凌晨静默重载 / 应用重启后回到同一个房间，不会跳回「全部」；如果那个房间在真实 HA 里已经不存在，自动回落到「全部」
 - **误触撤销**：点卡片开关后，底部提示条给 5 秒「撤销」（`toggle()` 里调 `toast(text,'撤销',fn)`，`fn` 发反向 `turn_on`/`turn_off`）。墙上触摸屏手臂伸过去容易蹭到旁边卡片，撤销比重做一次便宜。整条提示可点——Chromium 57 里 pointer-events:none 的父元素即使子元素设 `auto` 也点不到（elementFromPoint 能命中但事件不派发），所以带动作时给 .toast.act 整条放开
 - **亮度条直接拖**：可调光的灯（`light` 且 `supported_color_modes` 含亮度）卡片上有一条 22px 高的进度条，手指按住任意位置就能拖，拖动中每 140ms 推一次 `light.turn_on {brightness_pct}`，本地先改、不跟着 HA 回包抖；关灯时条留在原位画到 0（半透明），一眼看出这盏灯能调。能力判断在 `panel/js/app.js` 的 `pctMeta()`，拖完那一下的 click 会被吞掉，不会顺手关灯
 - **顶栏住户头像 + 在家/离家**：「已连接」左边显示 `person.*` 的圆形头像（取 `attributes.entity_picture`，相对路径自动拼上 HA 地址，是公开图所以不需要带令牌；加载失败退回首字母），旁边一句在家人话。`home` → 「在家」（头像描绿环），`not_home` → 「离家」、自定义区域名原样显示、`unknown/unavailable` → 「状态未知」；家里有多个 person 时最多并排 3 个头像，文字显示「2/3 在家」。逻辑在 `panel/js/app.js` 的 `renderWho()` / `whoState()`，头像签名不变就不重绘，1254 个实体的高频回包不会反复重载图片
 - **没人在家就熄屏**（设置里 `离家熄屏 · 回家亮屏`，默认开）：判定复用上面那套 `person.*` —— 有人 `home` 亮屏，**全部 `not_home`** 才熄屏，没有 person 实体或全是 `unknown` 时不动屏幕（宁可一直亮着，别把屏关死）。亮屏 = 挂回 `FLAG_KEEP_SCREEN_ON` + 短暂唤醒锁 + 还原原来的自动锁屏值；熄屏 = 取消 keep-on + 把系统「自动锁屏」压到短值（设置里选 2/5/15 秒）+ 试反射 `goToSleep`（多数 ROM 不让用，靠超时）。改系统设置要 `WRITE_SETTINGS`：Android 5.x 装包即有，6+ 要授权一次（设置页有「去系统设置允许」按钮；MIUI 平板 5 那个授权页调不起来，正式部署用 `adb -s <序列> shell appops set com.homecontrol.panel WRITE_SETTINGS allow` 授一次，重装后要重授）。MIUI 不认我们写的超时（它有自己的省电策略）时，过一会儿检查一次：屏幕还亮就把面板压成**全黑 + 背光最低**，等同熄屏，回家自动恢复。回归 `node tools/check-away.js <序列>`
 - **房间多 / 实体多**：房间 tab 放不下时自动改为可横向滑动（选中的房间会自动滑进可视区）；某个房间实体超过 8 张时网格改为可纵向滑动，行高固定，不会把卡片挤出屏幕又没法翻。场景键超过 4 个时同样可横向滑动，且场景区最宽只占 46%，不会把房间 tab 挤没
-- **图标按卡片比例走，文字按「角色档」定档（同屏同角色一个字号——既不写死也不按卡片现场算）**：`setColumns()` 每次算完网格把变量写到 `#grid` 上——`--cellw`/`--cellh`/`--unit`/`--k`（档位系数 sm .86 / md 1 / lg 1.14），两个**几何基准** `--fsz`（宽卡内容盒短边，钳 **[180, 300]**，下限按平板 2 原来的写死值标定，所以字不会比改之前小；上限挡住大卡字大到装不下——Chromium 57 没有 `clamp()/max()`，钳只能在 JS 里做）与 `--fsz-t`（小卡、半高卡的几何，钳 [90, 120]），再发三个**文字角色档**：`--fsz-n` 名字（= fsz×.086）、`--fsz-v` 数值（= fszT×.38）、`--fsz-s` 辅助行（= fsz×.068）。宽卡、小卡、半高卡的名字全同一档、数值全同一档——基线齐平；大卡加的是内容与几何，不是更大的字（业界 type scale 惯例：固定阶梯按角色取档）。例外只有三个：状态词 `.8×--fsz-v`、次要读数 `.7×--fsz-v`、气候 2×2 的 Display 档 `--fsz×.31`。实测：平板 2（视口 1024×768）4 列「中」档 → 名字 18 / 数值 38 / 辅助 14px；6 列「小」档钳到下限 → 15 / 34 / 12px（正好等于旧写死值，改之前是名字 15 / 数值 34~40 但同屏有 7 种数值字号，用户投诉「字大小不一」就是这条改的）；平板 5（视口 1920×1200）4 列「中」档 → 26 / 46 / 20px。**刻意保留写死像素的**是触控目标与编辑浮层：拖拽手柄 `.t-grip`（64/46/42）、工具条 `.t-tools`/`.t-tool`、勾选框 `.t-check`、弹层与音乐页字号——它们跟着卡片缩会小到点不动。完整角色档与几何比例见 docs/ARCHITECTURE.md 的「5c」节
+- **图标按卡片比例走，文字按「角色档」定档（同屏同角色一个字号——既不写死也不按卡片现场算）**：`setColumns()` 每次算完网格把变量写到 `#grid` 上——`--cellw`/`--cellh`/`--unit`/`--k`（档位系数 sm .86 / md 1 / lg 1.14），两个**几何基准** `--fsz`（宽卡内容盒短边，钳 **[181, 300]**，下限按平板 2 原来的写死值标定，所以字不会比改之前小；上限挡住大卡字大到装不下——Chromium 57 没有 `clamp()/max()`，钳只能在 JS 里做）与 `--fsz-t`（小卡、半高卡的几何，钳 [90, 120]），再发三个**文字角色档**：`--fsz-n` 名字（= fsz×.086）、`--fsz-v` 数值（= fszT×.38）、`--fsz-s` 辅助行（= fsz×.068）。宽卡、小卡、半高卡的名字全同一档、数值全同一档——基线齐平；大卡加的是内容与几何，不是更大的字（业界 type scale 惯例：固定阶梯按角色取档）。例外只有三个：状态词 `.8×--fsz-v`、次要读数 `.7×--fsz-v`、气候 2×2 的 Display 档 `--fsz×.31`。实测：平板 2（视口 1024×768）4 列「中」档 → 名字 18 / 数值 38 / 辅助 14px；6 列「小」档钳到下限 → 15 / 34 / 12px（正好等于旧写死值，改之前是名字 15 / 数值 34~40 但同屏有 7 种数值字号，用户投诉「字大小不一」就是这条改的）；平板 5（视口 1920×1200）4 列「中」档 → 26 / 46 / 20px。**刻意保留写死像素的**是触控目标与编辑浮层：拖拽手柄 `.t-grip`（64/46/42）、工具条 `.t-tools`/`.t-tool`、勾选框 `.t-check`、弹层与音乐页字号——它们跟着卡片缩会小到点不动。完整角色档与几何比例见 docs/ARCHITECTURE.md 的「5c」节
 - **诊断页**：长按左上角时间 → 显示模式、HA 地址、令牌（打码）、连接状态、连通测试、房间/卡片/实体数、**设备网络（IP + Wi-Fi SSID）**、视口、内核版本、最近一次 JS 错误；带按钮「重新加载 / 清缓存并重载 / 连接设置 / 回模拟数据 / 关闭」。上墙后不用连电脑就能自己判断问题
 - **夜间静默重载**：每天 04:00 自动 reload 一次释放 WebView 内存（2GB 老设备长时间点亮会越用越慢），每天只执行一次，由 `panel/js/config.js` 的 `reloadHour` 控制（设 `null` 关闭）
 
@@ -176,13 +176,13 @@ adb push music.json /sdcard/HomeControl/music.json
 
 ## 接入真实 Home Assistant
 
-**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.180.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
+**最快的方式**：点开或长按右上角状态胶囊 → 填 HA 地址（如 `http://192.181.1.10:8123`）+ 长期访问令牌 → 「保存并重连」。地址可以只写 base（`/api/websocket` 会自动补）。
 
 地址和令牌会被自动规整，不用记格式：
 
 | 你填的 | 实际用的 WS 端点 |
 | --- | --- |
-| `192.180.1.10:8123` | `ws://192.180.1.10:8123/api/websocket` |
+| `192.181.1.10:8123` | `ws://192.181.1.10:8123/api/websocket` |
 | `http://ha.local:8123/` | `ws://ha.local:8123/api/websocket` |
 | `https://ha.example.com` | `wss://ha.example.com/api/websocket` |
 | `http://ha:8123/ha/`（反代子路径） | `ws://ha:8123/ha/api/websocket` |
@@ -201,7 +201,7 @@ adb push music.json /sdcard/HomeControl/music.json
 2. 项目根目录建 `ha.json`（可复制 `ha.json.example`）：
 
 ```json
-{"url":"http://192.180.1.10:8123","token":"eyJhbGciOi..."}
+{"url":"http://192.181.1.10:8123","token":"eyJhbGciOi..."}
 ```
 
 3. 推上去并重启：
@@ -371,7 +371,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 
 守护逻辑跑在**面板里**而不是 HA 自动化：面板是常亮墙屏、自己本来就有定时器，能读自己电量、能调 HA 开关，改起来不用再去 HA 里配一条自动化。代价是面板进程没在跑时这条守护也不在（断电关机到 0% 的极端情况兜不住），但对常年通电的墙屏够用——真出过「不是没电就是满电」：面板被 MIUI 杀掉几小时后，充电开关停在最后状态，一路充到 100% 才被手动断开。所以 0.7.75 补了 95%/15% 硬护栏，但它仍然只在面板活着时执行。
 
-磁贴拉伸的真机验收（2026-11-08，MI PAD 2 / 6 列）：编辑态从卡片右下角 `(780,720)` 拖到 `(1180,1120)` → logcat `ACT grip down …` / `ACT resize … 3x2` / `ACT grip up … 3x2`，卡片当场变成 3 列 × 2 行（截图 `docs/screens/panel-tile-resize.png`）；再反向拖回 → `ACT resize … 2x1`（`docs/screens/panel-tile-resized.png`）。
+磁贴拉伸的真机验收（2026-11-08，MI PAD 2 / 6 列）：编辑态从卡片右下角 `(780,720)` 拖到 `(1181,1120)` → logcat `ACT grip down …` / `ACT resize … 3x2` / `ACT grip up … 3x2`，卡片当场变成 3 列 × 2 行（截图 `docs/screens/panel-tile-resize.png`）；再反向拖回 → `ACT resize … 2x1`（`docs/screens/panel-tile-resized.png`）。
 
 验收：`node tools\sim.js --mock --port 8791` + `node tools\e2e-settings.js`（CDP 真点击：
 开设置 → 切 3 列 → 隐藏传感器 → 点击语义改「打开面板」→ 恢复默认，全部断言）。
@@ -482,7 +482,7 @@ WebSocket 帧统计）。注意这是模拟器数字，Chromium 57 真机还没�
 
 真机验收（2026-11-13，MI PAD 2 / Android 5.1 / Chromium 57；平板 2 现运行 LineageOS 13 / Android 6.0.1）：
 ① 真实 GitHub → 「仓库还没有发布任何版本」（网络 + TLS + 404 映射通）；
-② 指向本地镜像 → 「发现新版本 v0.7.15（180 KB）」→ 下载 0%…100% → 「下载完成，点下面的按钮安装」；
+② 指向本地镜像 → 「发现新版本 v0.7.15（181 KB）」→ 下载 0%…100% → 「下载完成，点下面的按钮安装」；
 ③ 点安装 → 系统安装器弹出（`mCurrentFocus=com.android.packageinstaller/.PackageInstallerActivity`，截图 `build/padupd-6-installer.png`）。
 
 同一套流程在平板5（Android 13 / MIUI，截图 `build/pad5upd-1-found.png`…`pad5upd-3-install.png`）也走通了，多踩到一个坑：
@@ -825,7 +825,7 @@ JSB ACT first states 333ms · 实体 37
 还没填 HA 地址时，面板不是「空白 + 一个徽标」，而是第一次启动自动弹出三步引导（用 localStorage 的 hc.guide.v1 记住看过就不再弹）：
 
 1. 在 HA 里建长期访问令牌（网页 → 用户名 → 安全 → 长期访问令牌）
-2. 把地址和令牌填进这块屏（地址写 192.180.1.10:8123 这样就行，协议/路径自动补）
+2. 把地址和令牌填进这块屏（地址写 192.181.1.10:8123 这样就行，协议/路径自动补）
 3. 保存前会先探活：令牌不对当场提示，不用等连上
 
 底部两个出口：「填地址和令牌」直接开连接设置，「先看模拟数据」关掉引导（随时长按右上角胶囊还能再开）。
@@ -970,7 +970,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\smoke.ps1
 - 真实模式：协议层由 `tools/test-ha.js` 全绿覆盖；设备端 UI 链路用 fixture 方案验收通过；只差真实地址 + 令牌做最终联调
 - 局域网限制（实测）：平板 → PC 方向所有端口（80/443/8080/5037/5555/9999/8123）都是 SocketTimeoutException，Windows 防火墙三个 profile 全开且加规则需要管理员权限，所以「设备连 PC 上的假 HA」这条路不通；真实 HA 只要在同一网段且允许入站就没问题。`adb reverse` 也因旧 adbd 报 protocol fault 不可用，热更新改用 `.rev` 文件 + mtime 轮询
 - 上墙：已设为默认桌面，重启自动拉起（实测）；常亮、锁屏覆盖、看门狗、双返回键逃生口均可用；夜间/空闲自动熄屏（实测，纯黑 + 220px 粗体时钟 + 日期副行 + 放歌时底部「正在播放」，无唤醒提示文字；`node tools/check-dim.js <序列>` / `node tools/e2e-dim.js`；截图 docs/screens/panel-dim-clock.png 与 panel-dim-music.png；旧图 docs/screens/panel-night-dim.png 是改纯黑之前的半透明版本）；长按时间可开诊断页（docs/screens/panel-diag.png）；每天 04:00 静默重载一次
-- **假死自愈（实测）**：面板 JS 每 4 秒心跳一次；壳 App 的看门狗每 15 秒检查，**屏幕亮着**且超过 45 秒没心跳才 web.reload()（PowerManager.isInteractive()；熄屏 + Doze 会冻结 WebView 定时器，所以熄屏时看门狗直接跳过，不再整夜每 45s 重载），首帧前给 180 秒宽限（慢网络下 first states 实测可到 35 秒，45 秒阈值会把正在启动的页面打断）。真机验证两条：① URL 加 ?selftest=hang 让页面主线程卡死 60 秒 → logcat 出现 watchdog: no heartbeat for 45s, reloading，卡死结束后自动重载、页面恢复、无人工干预；② 熄屏静置 110 秒 → 0 条 watchdog/reload 日志（改之前每 45 秒一次）。诊断页与回归脚本可以读桥的 `info().beatAge`（距上次心跳多少毫秒）直接确认 JS 定时器还活着
+- **假死自愈（实测）**：面板 JS 每 4 秒心跳一次；壳 App 的看门狗每 15 秒检查，**屏幕亮着**且超过 45 秒没心跳才 web.reload()（PowerManager.isInteractive()；熄屏 + Doze 会冻结 WebView 定时器，所以熄屏时看门狗直接跳过，不再整夜每 45s 重载），首帧前给 181 秒宽限（慢网络下 first states 实测可到 35 秒，45 秒阈值会把正在启动的页面打断）。真机验证两条：① URL 加 ?selftest=hang 让页面主线程卡死 60 秒 → logcat 出现 watchdog: no heartbeat for 45s, reloading，卡死结束后自动重载、页面恢复、无人工干预；② 熄屏静置 110 秒 → 0 条 watchdog/reload 日志（改之前每 45 秒一次）。诊断页与回归脚本可以读桥的 `info().beatAge`（距上次心跳多少毫秒）直接确认 JS 定时器还活着
 - **进程被杀后的恢复**：默认桌面角色保证按 Home 键 / 重启都会重新拉起（实测 force-stop 后按 Home 重新拉起、重启后无需解锁直接进面板）；MIUI 的 AutoStart 会拒绝后台自启广播，所以不依赖开机广播这一路
 
 ## PC 侧排版自检（不用真机）
