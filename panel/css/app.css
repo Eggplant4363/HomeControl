@@ -554,7 +554,8 @@ body::before { content: none; }
 .t-dots .lvl { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: inline-block; }
 .t-dots .lvl.on { background: var(--accent); border-color: var(--accent); }
 .tile.tiny .t-dots { gap: 8px; padding: 4px 0; }
-.tile.tiny .t-dots .lvl { width: 12px; height: 12px; }
+.tile.tiny .t-dots .lvl { width: 14px; height: 14px; border-color: var(--text-3); }
+.t-dots .lvl { border-color: var(--text-3); }
 body.a11y .t-dots .lvl { width: 22px; height: 22px; }
 
 .opts { display: flex; flex: 1; }
