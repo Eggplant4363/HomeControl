@@ -1,3 +1,10 @@
 {
-  "plugins": []
+  "plugins": [
+    {
+      "id": "hc.card.demo",
+      "name": "示例插件",
+      "version": "1.0.0",
+      "url": "https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/demo.js"
+    }
+  ]
 }

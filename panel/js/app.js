@@ -28,6 +28,12 @@
     caps: function (id) { return climateTempCaps(id); },
     dual: function (id) { return dualTarget(id); },
     isBinary: function (t) { return binarySensor(t); },
+    isNa: function (st) { return isNa(st); },
+    hasBri: function (a) { return hasBrightness(a); },
+    lightPct: function (a) { return lightPct(a); },
+    hasPos: function (a) { return hasPosition(a); },
+    num: function (v, d) { return num(v, d); },
+    CAM: CAM_STATE, HVAC: HVAC,
     stateOf: function (id) { return stateOf(id); },
     attrsOf: function (id) { return attrsOf(id); },
     callService: function (dm, sv, dt) { return callService(dm, sv, dt); },
@@ -58,7 +64,10 @@
     var h = '<div class="set-sec">已安装卡片</div>';
     HC.defs.forEach(function (d) {
       h += '<div class="set-row"><div class="set-k">' + esc(d.name || d.id) + '</div><div class="set-v">' +
-        esc(d.id) + ' · v' + esc(d.version || '0') + (d.kind === 'bundled' ? ' · 随包' : '') + '</div></div>';
+        esc(d.id) + ' · v' + esc(d.version || '0') +
+        (d.kind === 'bundled' ? ' · 随包' :
+          ' <button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
+        '</div></div>';
     });
     h += '<div class="set-sec">插件市场</div>';
     var list = S.mktRemote;
@@ -87,6 +96,16 @@
       S.mktRemote = (j && j.plugins) || [];
       rerender();
     }, function () { S.mktRemote = []; rerender(); });
+  }
+  function mktDelete(id) {
+    var st = null;
+    try { st = JSON.parse(storeRaw('pluginStore') || 'null'); } catch (e) { }
+    if (!st || !st[id]) return;
+    delete st[id];
+    storeWrite('pluginStore', JSON.stringify(st));
+    toast('已卸载 ' + id + '，重载面板生效');
+    if (window.HCStore && window.HCStore.reloadPanel) setTimeout(function () { window.HCStore.reloadPanel(); }, 600);
+    else setTimeout(function () { location.reload(); }, 600);
   }
   function mktInstall(id) {
     var list = S.mktRemote || [], pg = null;
@@ -1327,10 +1346,15 @@
 
     var val = tileChild(node, '[data-role="val"]');
     if (val) {
-      /* 1×1 传感卡用大字读数（t-big），宽卡还是原来的 t-val */
+      /* 1×1 传感卡用大字读数（t-big），宽卡还是原来的 t-val；
+         数值渲染可被卡片插件的 val 钩子接管（插件化二期） */
       var dots = selDotsHtml(tile, st, attrs);
       if (dots) paintReadout(val, 't-dots', dots);
-      else paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), valHtml(tile, st, attrs));
+      else {
+        var dv = HC.find(tile);
+        var vh = (dv && dv.val) ? dv.val(tile, st, attrs) : valHtml(tile, st, attrs);
+        paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), vh);
+      }
     }
 
     /* 半高卡右侧的小读数 */
@@ -6451,6 +6475,7 @@ function bindDim() {
         return;
       }
       if (act === 'mkt') { mktInstall(actEl.getAttribute('data-val')); return; }
+      if (act === 'mkt-del') { mktDelete(actEl.getAttribute('data-val')); return; }
       if (act === 'ent-refresh') { refreshEntities(false); return; }
       if (act.indexOf('log-') === 0) { diagAction(act); return; }
       if (act === 'diag-open') { if (S.sheetShow === 'panel') closeSettingsView(); else closeSheet(); setTimeout(openDiagSheet, 60); return; }
@@ -6967,7 +6992,15 @@ function bindDim() {
       /* 刚拖/点过亮度条：那是「设置百分比」，绝不能再顺手把灯关掉 */
       if (S.pctFired) return;
       var tileEl = closest(ev.target, null, 'data-entity') || closest(ev.target, 'tile');
-      if (!tileEl) { S.tileSel = null; return; }
+      if (!tileEl) {
+        S.tileSel = null;
+        /* 空墙上的「＋添加卡片」等功能按钮不在 S.tileEls 里：编辑态直接走 data-act */
+        if (S.editing) {
+          var fAct0 = closest(ev.target, null, 'data-act');
+          if (fAct0) doAct(fAct0.getAttribute('data-act'), null);
+        }
+        return;
+      }
       var idx = S.tileEls.indexOf(tileEl);
       if (idx < 0 || !S.items[idx]) {
         /* 编辑态末尾的功能按钮（添加/导出/导入）不在 S.tileEls 里，直接走 data-act */

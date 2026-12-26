@@ -3,9 +3,9 @@
   var HC = window.HC;
   if (!HC) return;
   HC.define({
-    id: 'hc.card.climate', name: '空调卡', version: '1.0.0', kind: 'bundled',
+    id: 'hc.card.climate', name: '空调卡', version: '1.1.0', kind: 'bundled',
     match: function (tile) { return tile.type === 'climate'; },
-    mid: function (tile, attrs) {
+    mid: function (tile) {
       var api = HC.api;
       var cat = api.caps(tile.entity);
       if (api.dual(tile.entity) || (!cat.single && !cat.range)) {
@@ -20,6 +20,16 @@
         '<div class="t-ctl"><button class="t-step" data-act="temp-">' + api.svg('minus') + '</button>' +
         '<span class="t-set" data-role="set"></span>' +
         '<button class="t-step" data-act="temp+">' + api.svg('plus') + '</button></div></div></div>';
+    },
+    val: function (tile, st, attrs) {
+      var api = HC.api;
+      if (api.isNa(st)) return '离线';
+      if (st === 'off') return '';
+      var dt = api.dual(tile.entity);
+      if (dt) return api.fmtTemp(dt.low) + '–' + api.fmtTemp(dt.high) + '<span class="u">°C</span>';
+      var caps = api.caps(tile.entity);
+      if (!caps.single) return api.HVAC[st] || st;
+      return api.fmtTemp(attrs.temperature) + '<span class="u">°C</span>';
     }
   });
 })();
