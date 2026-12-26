@@ -4210,11 +4210,11 @@
     }
     return '<div class="sheet-hero"><div class="hero-val" data-role="s-val">' +
       (st === 'off' || st === 'unavailable' ? '关' : fmtTemp(tgt) + '<span class="u">°C</span>') + '</div>' +
-      '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) + '</div></div>' +
+      '<div class="hero-sub">' + (isNaN(cur) ? '' : '室温 ' + cur.toFixed(1) + '°C · ') + (HVAC[st] || st) +
+      (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
       '<div class="temp-row"><button class="round" data-act="temp-">' + svg('minus') + '</button>' +
       '<span style="display:inline-block;width:22px"></span>' +
-      '<button class="round" data-act="temp+">' + svg('plus') + '</button>' +
-      '<div class="hero-sub" style="margin-left:auto">设定 ' + fmtTemp(tgt) + '°C' + (attrs.fan_mode ? ' · 风速 ' + (FAN_NAME[attrs.fan_mode] || attrs.fan_mode) : '') + '</div></div>' +
+      '<button class="round" data-act="temp+">' + svg('plus') + '</button></div>' +
       ringsRow + sleepRow(id) + '</div>';
   }
 
