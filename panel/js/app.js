@@ -1628,6 +1628,12 @@
         set.textContent = hasPosition(attrs) ? '位置 ' + Math.round(num(attrs.current_position, 0)) + '%' : '';
       }
     }
+
+    /* 插件增量更新钩子：卡面自定义节点（变体 SVG 等）随状态推送更新 */
+    var dvP = HC.find(tile);
+    if (dvP && dvP.paint) {
+      dvP.paint(node, st, attrs, { span: sp, rows: rw, tiny: tiny, half: half });
+    }
   }
 
   /* ---------------- 列表渲染 ---------------- */

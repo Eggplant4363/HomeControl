@@ -54,6 +54,7 @@ window.PANEL_CONFIG = {
       tiles: [
         { type: 'light', entity: 'light.living_main', name: '主灯' },
         { type: 'light', entity: 'light.living_strip', name: '灯带' },
+        { type: 'light', entity: 'light.living_group', name: '灯组' },
         { type: 'switch', entity: 'switch.living_tv', name: '电视插座' },
         { type: 'climate', entity: 'climate.living_ac', name: '空调' },
         { type: 'camera', entity: 'camera.mock_cam', name: '客厅摄像头' },
@@ -136,7 +137,8 @@ window.MOCK_ENTITIES = {
   },
 
   'light.living_main': { state: 'on', attributes: { friendly_name: '客厅主灯', brightness: 204, color_temp: 300, min_mireds: 153, max_mireds: 500, supported_color_modes: ['hs', 'color_temp'], color_mode: 'hs', hs_color: [35, 62], rgb_color: [255, 176, 80] } },
-  'light.living_strip': { state: 'off', attributes: { friendly_name: '客厅灯带', brightness: 255, supported_color_modes: ['rgbw'], color_mode: 'rgbw', rgb_color: [110, 231, 183] } },
+  'light.living_strip': { state: 'off', attributes: { friendly_name: '客厅灯带', brightness: 255, supported_color_modes: ['rgbw'], color_mode: 'rgbw', rgb_color: [110, 231, 183], effect_list: ['随机', '颜色循环'], effect: '随机' } },
+  'light.living_group': { state: 'on', attributes: { friendly_name: '客厅灯组', entity_members: ['light.living_main', 'light.living_strip', 'light.master_bedside'] } },
   'switch.living_tv': { state: 'on', attributes: { friendly_name: '电视插座', power: 68 } },
   'climate.living_ac': { state: 'heat', attributes: { friendly_name: '客厅空调', current_temperature: 21.5, temperature: 24, current_humidity: 46, hvac_modes: ['off', 'cool', 'heat', 'fan_only', 'dry', 'auto'], fan_modes: ['auto', 'low', 'medium', 'high'], fan_mode: 'auto' } },
   'cover.living_curtain': { state: 'open', attributes: { friendly_name: '客厅窗帘', current_position: 60 } },
@@ -144,7 +146,7 @@ window.MOCK_ENTITIES = {
   'sensor.living_humidity': { state: '52', attributes: { friendly_name: '客厅湿度', unit_of_measurement: '%', device_class: 'humidity' } },
   'binary_sensor.living_motion': { state: 'off', attributes: { friendly_name: '客厅人体', device_class: 'motion' } },
 
-  'light.master_main': { state: 'off', attributes: { friendly_name: '主卧主灯', brightness: 255 } },
+  'light.master_main': { state: 'on', attributes: { friendly_name: '主卧主灯', brightness: 180, effect_list: ['随机', '闪烁'], effect: '随机' } },
   'light.master_bedside': { state: 'on', attributes: { friendly_name: '床头灯', brightness: 90, color_temp: 420 } },
   'climate.master_ac': { state: 'off', attributes: { friendly_name: '主卧空调', current_temperature: 24.8, temperature: 26, hvac_modes: ['off', 'cool', 'heat', 'fan_only', 'dry', 'auto'], fan_modes: ['auto', 'low', 'medium', 'high'], fan_mode: 'low' } },
   'cover.master_curtain': { state: 'closed', attributes: { friendly_name: '主卧窗帘', current_position: 0 } },
@@ -159,7 +161,7 @@ window.MOCK_ENTITIES = {
   'sensor.study_temp': { state: '27.1', attributes: { friendly_name: '书房温度', unit_of_measurement: '°C', device_class: 'temperature' } },
   'sensor.study_humidity': { state: '45', attributes: { friendly_name: '书房湿度', unit_of_measurement: '%', device_class: 'humidity' } },
 
-  'light.kitchen_main': { state: 'off', attributes: { friendly_name: '厨房吊灯', brightness: 255 } },
+  'light.kitchen_main': { state: 'on', attributes: { friendly_name: '厨房吊灯', brightness: 220 } },
   'switch.kitchen_fan': { state: 'off', attributes: { friendly_name: '排气扇', power: 0 } },
   'sensor.kitchen_temp': { state: '25.2', attributes: { friendly_name: '厨房温度', unit_of_measurement: '°C', device_class: 'temperature' } },
   'binary_sensor.kitchen_smoke': { state: 'off', attributes: { friendly_name: '烟雾报警', device_class: 'smoke' } },
