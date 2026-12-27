@@ -220,10 +220,9 @@ body::before { content: none; }
 .chip:active { transform: scale(.97); }
 .chip.active { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.34); color: var(--text-1); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
-/* 市场预览卡网格：两列卡，预览区真渲染插件卡面 */
-.mkt-grid { display: flex; flex-wrap: wrap; margin-top: 8px; }
-.mkt-card { width: 47%; margin: 0 6% 14px 0; background: var(--card); border-radius: 14px; padding: 10px; }
-.mkt-card:nth-child(2n) { margin-right: 0; }
+/* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
+.mkt-grid { -webkit-columns: 2; columns: 2; -webkit-column-gap: 12px; column-gap: 12px; margin-top: 8px; }
+.mkt-card { width: 100%; margin: 0 0 12px; background: var(--card); border-radius: 14px; padding: 10px; -webkit-break-inside: avoid; break-inside: avoid; }
 .mkt-pv { height: 96px; border-radius: 10px; background: var(--bg-deep); padding: 8px; overflow: hidden; border: 1px solid rgba(var(--line-rgb),.45); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
 .mkt-pv > * { width: 100%; }
 .mkt-pv.wide { height: 58px; }

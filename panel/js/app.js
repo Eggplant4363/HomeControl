@@ -202,8 +202,9 @@
     }
     return '<div class="' + cls + '">' + inner + '</div>';
   }
-  /* 预览卡面插入后补画：几何变量原本挂在 #grid 上，预览框在网格外继承不到，
-     按预览框实际尺寸重算一份；再 updateTile 补数值/亮度条/弧环。每个节点只画一次。 */
+  /* 预览卡面插入后补画：几何变量直接搬 #grid 的那份（拖拽 ghost 同款做法），
+     卡片按桌面网格的自然尺寸渲染，再整体等比缩到预览框里——观感和桌面卡片完全一致，
+     只是缩小版。最后 updateTile 补数值/亮度条/弧环。每个节点只画一次。 */
   function mktPreviewPaint() {
     var items = S.mktPv || {};
     var boxes = document.querySelectorAll('.mkt-pv .tile');
@@ -216,28 +217,29 @@
       /* 全量状态推送会把假实体样本冲掉（S.states 整体替换）：补画前重新注入一份 */
       if (item.pv) S.states[item.tile.entity] = { entity_id: item.tile.entity, state: item.pv.st, attributes: item.pv.attrs };
       var box = node.parentNode;
-      var bw = box.clientWidth || 200, bh = box.clientHeight || 96;
       var cn = node.className;
       var sm = /span-(\d+)/.exec(cn), span = sm ? +sm[1] : 1;
       var rm = /rows-(\d+)/.exec(cn), rows = rm ? +rm[1] : 1;
-      var units = cn.indexOf('half') >= 0 ? 1 : (rows > 1 ? rows : 1);
-      var unit = bh / units;
-      var cellw = bw / span;
-      var szp = prefs().size, k = szp === 'sm' ? 0.86 : szp === 'lg' ? 1.14 : 1;
-      var fsz = Math.round(Math.min(300, Math.max(110, (Math.min(cellw, bh) - 14) * k)));
-      var fszT = Math.round(Math.min(120, Math.max(64, (unit - 14) * k * 1.1)));
-      var fk = num(prefs().fontScale, 100);
-      var vars = {
-        '--fsz': fsz + 'px', '--fsz-t': fszT + 'px',
-        '--fsz-n': Math.round(fsz * .086 * fk / 100) + 'px',
-        '--fsz-v': Math.round(fszT * .38 * fk / 100) + 'px',
-        '--fsz-s': Math.round(fsz * .068 * fk / 100) + 'px',
-        '--cellw': Math.round(bw + 28) + 'px', '--cellh': Math.round(bh + 28) + 'px',
-        '--unit': Math.round(unit) + 'px', '--k': String(k)
-      };
-      for (var v in vars) node.style.setProperty(v, vars[v]);
-      node.style.width = '100%';
-      node.style.height = '100%';
+      var half = cn.indexOf('half') >= 0;
+      /* 桌面几何：#grid 上的变量原样搬过来（预览框在网格外继承不到） */
+      var gvars = ['--fsz', '--fsz-t', '--fsz-n', '--fsz-v', '--fsz-s', '--cellw', '--cellh', '--unit', '--k'];
+      var cellw = 200, unit = 120;
+      for (var gi = 0; gi < gvars.length; gi++) {
+        var gv = el.grid && el.grid.style.getPropertyValue(gvars[gi]);
+        if (gv) node.style.setProperty(gvars[gi], gv);
+      }
+      cellw = parseFloat((el.grid && el.grid.style.getPropertyValue('--cellw')) || '') || cellw;
+      unit = parseFloat((el.grid && el.grid.style.getPropertyValue('--unit')) || '') || unit;
+      var cw = cellw * span;
+      var ch = half ? unit : unit * (rows > 1 ? rows : 1);
+      /* 等比缩进预览框：只缩不放，桌面多大预览就按桌面比例缩多少 */
+      var maxW = box.clientWidth || 220, maxH = 132;
+      var s = Math.min(maxW / cw, maxH / ch, 1);
+      node.style.width = cw + 'px';
+      node.style.height = ch + 'px';
+      node.style.transformOrigin = '50% 50%';
+      node.style.transform = 'scale(' + s.toFixed(3) + ')';
+      box.style.height = Math.round(ch * s) + 18 + 'px';   /* +18 = 上下 padding 8×2 + 边框 1×2 */
       updateTile(node, item);
     }
   }
