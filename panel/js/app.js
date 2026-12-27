@@ -52,7 +52,7 @@
         for (var q = 0; q < c2.length; q++) s += caps[c2[q]] ? 3 : -2;
         s += d2.meta.pref || 0;
         if (d2.meta.fallback) s -= 100;
-        if (d2.meta.sizes && sKey && d2.meta.sizes.indexOf(sKey) < 0) s -= 4;
+        if (d2.meta.sizes && sKey) s += d2.meta.sizes.indexOf(sKey) >= 0 ? 2 : -4;
       }
       if (s > bestScore) { bestScore = s; best = d2; }
     }
