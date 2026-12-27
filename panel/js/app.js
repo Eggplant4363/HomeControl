@@ -57,10 +57,12 @@
     log: function (m) { actLog(m); }
   };
   /* 索引源按序尝试：raw 在国内平板网络常不通，jsDelivr 兜底可达 */
+  /* 索引源按序尝试：jsDelivr 在平板快（@main 缓存对新条目有滞后，发版后稍等即追平）；
+     随包本地兜底（离线至少看到随包列表）；raw 最后（其他网络可用，平板上失败慢） */
   var MKT_INDEXES = [
     'https://cdn.jsdelivr.net/gh/Eggplant4363/HomeControl@main/panel/plugins/index.json',
-    'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json',
-    'plugins/index.json'
+    'plugins/index.json',
+    'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json'
   ];
   function fetchText(url, ok, err) {
     var x = new XMLHttpRequest();
@@ -7910,6 +7912,7 @@ function boot() {
     refreshSheet: refreshSheet, refreshAddRows: refreshAddRows, els: el,
     cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,
     tileHtml: tileHtml, styleSheetHtml: styleSheetHtml,
+    pluginsSectionHtml: pluginsSectionHtml, setMktRemote: function (a) { S.mktRemote = a; S.mktType = ''; },
     bulkCount: bulkCount, toggleBulk: toggleBulk, doBulk: doBulk, bulk: function () { return { on: S.bulk, sel: S.bulkSel }; },
     /* 编辑态开关（test-ui 验「编辑态不显示尺寸标」用；真机上编辑态由弹层进出控制） */
     setEditMode: function (on) { S.editing = !!on; },

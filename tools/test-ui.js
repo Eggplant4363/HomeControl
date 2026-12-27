@@ -1886,6 +1886,18 @@ ok(api.cellRows(probeTile) === 1, '默认高随插件 sizes');
 HCHost.define({ id: 'test.probe.b', name: '探针B', version: '0', match: function () { return false; } });
 HCHost.define({ id: 'test.probe.c', name: '探针C', version: '0', match: function () { return false; } });
 
+/* 市场元数据：类型筛选 chips + sizes/preview 渲染 */
+api.setMktRemote([
+  { id: 'hc.card.x', name: 'X卡', version: '1.0.0', types: ['light'], sizes: [[2, 1]], preview: 'https://example.com/x.png' },
+  { id: 'hc.card.y', name: 'Y卡', version: '1.0.0', types: ['sensor'] }
+]);
+var mk = api.pluginsSectionHtml();
+ok(mk.indexOf('mkt-type:light') >= 0 && mk.indexOf('mkt-type:sensor') >= 0, '市场出类型筛选 chips');
+ok(mk.indexOf('mkt-thumb') >= 0, '市场条目出预览图');
+ok(mk.indexOf('2×1') >= 0, '市场条目出尺寸元数据');
+ok(mk.indexOf('light/Y卡'.replace('light/', '')) >= 0 || mk.indexOf('Y卡') >= 0, '市场条目在列');
+api.setMktRemote(null);
+
 console.log('');
 if (failed === 0) {
   console.log('ALL PASS (' + passed + ' checks)');
