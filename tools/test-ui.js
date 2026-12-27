@@ -1893,9 +1893,10 @@ api.setMktRemote([
 ]);
 var mk = api.pluginsSectionHtml();
 ok(mk.indexOf('mkt-type:light') >= 0 && mk.indexOf('mkt-type:sensor') >= 0, '市场出类型筛选 chips');
-ok(mk.indexOf('mkt-thumb') >= 0, '市场条目出预览图');
+ok(mk.indexOf('mkt-pv-img') >= 0, '有 preview 的条目出预览图');
+ok(mk.indexOf('mkt-pv-ph') >= 0, '无 preview 无代码的条目出形状占位');
 ok(mk.indexOf('2×1') >= 0, '市场条目出尺寸元数据');
-ok(mk.indexOf('light/Y卡'.replace('light/', '')) >= 0 || mk.indexOf('Y卡') >= 0, '市场条目在列');
+ok(mk.indexOf('mkt-card') >= 0, '市场出预览卡网格');
 api.setMktRemote(null);
 
 console.log('');

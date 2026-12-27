@@ -111,22 +111,85 @@
         });
         h += '</div>';
       }
+      h += '<div class="mkt-grid">';
       list.forEach(function (pg) {
         if (mktT && (pg.types || []).indexOf(mktT) < 0) return;
         var meta = [];
-        if (pg.types) meta.push(pg.types.join('/'));
         if (pg.sizes) {
           meta.push(pg.sizes.map(function (sc) { return sc[0] + '×' + (sc[1] < 1 ? '½' : sc[1]); }).join(','));
         }
-        h += '<div class="set-row"><div class="set-k">' +
-          (pg.preview ? '<img class="mkt-thumb" src="' + esc(pg.preview) + '" alt="">' : '') +
-          esc(pg.name) + '</div><div class="set-v">' +
-          (meta.length ? esc(meta.join(' · ')) + ' · ' : '') +
-          'v' + esc(pg.version) + ' <button class="btn" data-act="mkt" data-val="' + esc(pg.id) + '">安装</button></div></div>';
+        h += '<div class="mkt-card">' + mktPreviewHtml(pg) +
+          '<div class="mkt-foot"><span class="mkt-name">' + esc(pg.name) +
+          (meta.length ? '<span class="mkt-meta">' + esc(meta.join(' ')) + '</span>' : '') +
+          '</span><span class="mkt-ver">v' + esc(pg.version) + '</span>' +
+          '<button class="btn" data-act="mkt" data-val="' + esc(pg.id) + '">安装</button></div></div>';
       });
+      h += '</div>';
     }
     h += '<div class="cfg-desc">插件接口 HC.api：HA 调用/状态/属性、UI 助手、存储；HC.define 注册卡面插件</div>';
     return h;
+  }
+  /* 市场预览的假实体样本：让插件钩子有 attrs/st 可渲染（不碰真实状态） */
+  var MKT_SAMPLE = {
+    light: { name: '预览灯', st: 'on', attrs: { brightness: 180, supported_color_modes: ['brightness', 'color_temp'], color_temp: 350 } },
+    climate: { name: '预览空调', st: 'heat', attrs: { current_temperature: 24.5, temperature: 22, fan_mode: 'auto', hvac_modes: ['off', 'heat', 'cool'] } },
+    cover: { name: '预览窗帘', st: 'open', attrs: { current_position: 62, supported_features: 112 } },
+    sensor: { name: '预览传感器', st: '23.5', attrs: { temperature: 23.5, humidity: 51, device_class: 'temperature' } },
+    camera: { name: '预览摄像头', st: 'streaming', attrs: {} },
+    switch: { name: '预览开关', st: 'on', attrs: {} }
+  };
+  /* 预览=真渲染：拉到插件代码就在隔离 window 里跑一遍拿钩子，用样本实体渲染卡面；
+     代码没到退索引 preview 图，再退形状占位 */
+  function mktPreviewHtml(pg) {
+    var t = (pg.types && pg.types[0]) || 'light';
+    var sz = (pg.sizes && pg.sizes[0]) || [1, 1];
+    var cls = 'mkt-pv' + (sz[0] > 1 ? ' wide' : '') + (sz[1] > 1 ? ' tall' : '');
+    var code = S.mktCode && S.mktCode[pg.id];
+    var inner = '';
+    if (code) {
+      var cap = null;
+      try {
+        (new Function('window', code))({ HC: { api: HC.api, define: function (d) { cap = d; } } });
+      } catch (e) { }
+      if (cap) {
+        var pv = MKT_SAMPLE[t] || MKT_SAMPLE.light;
+        var tile = { type: t, entity: '__mkt_pv__', name: pv.name, dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: pv.attrs.device_class || '' };
+        try {
+          inner = cap.html
+            ? cap.html(tile, pv.st, pv.attrs, { span: sz[0], rows: sz[1], tiny: sz[0] === 1 && sz[1] === 1, half: false, editing: false })
+            : (cap.mid ? cap.mid(tile, pv.attrs) : '') +
+              '<div class="t-val" data-role="val">' + (cap.val ? cap.val(tile, pv.st, pv.attrs) : valHtml(tile, pv.st, pv.attrs)) + '</div>';
+        } catch (e) { inner = ''; }
+      }
+    }
+    if (!inner) {
+      inner = pg.preview
+        ? '<img class="mkt-pv-img" src="' + esc(pg.preview) + '" alt="">'
+        : '<div class="mkt-pv-ph">' + svg(iconFor({ type: t })) + '<span>' + esc(t) + '</span></div>';
+    }
+    return '<div class="' + cls + '">' + inner + '</div>';
+  }
+  function mktCodeFetch(pg) {
+    S.mktCode = S.mktCode || {};
+    if (S.mktCode[pg.id]) return;
+    var urls = [pg.url];
+    if (urls[0].indexOf('raw.githubusercontent.com') > -1) {
+      urls.push(urls[0].replace('https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/', 'https://cdn.jsdelivr.net/gh/Eggplant4363/HomeControl@main/'));
+    }
+    var rerender = function () {
+      if (settingsTab() === 'plugins') {
+        var th = settingsHost();
+        if (th) th.innerHTML = panelSheetHtml();
+      }
+    };
+    var tryAt = function (i) {
+      if (i >= urls.length) return;
+      fetchText(urls[i], function (code) {
+        S.mktCode[pg.id] = code;
+        rerender();
+      }, function () { tryAt(i + 1); });
+    };
+    tryAt(0);
   }
   function mktFetch() {
     S.mktRemote = null;
@@ -144,6 +207,7 @@
         try { j = JSON.parse(txt); } catch (e) { }
         S.mktRemote = (j && j.plugins) || []; S.mktErr = false;
         rerender();
+        (j && j.plugins || []).forEach(function (pg) { mktCodeFetch(pg); });
       }, function () { tryAt(i + 1); });
     };
     tryAt(0);
