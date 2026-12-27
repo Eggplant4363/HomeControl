@@ -7994,6 +7994,7 @@ function boot() {
     cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,
     tileHtml: tileHtml, styleSheetHtml: styleSheetHtml,
     pluginsSectionHtml: pluginsSectionHtml, setMktRemote: function (a) { S.mktRemote = a; S.mktType = ''; },
+    mktPreviewHtml: mktPreviewHtml, pickType: pickType,
     bulkCount: bulkCount, toggleBulk: toggleBulk, doBulk: doBulk, bulk: function () { return { on: S.bulk, sel: S.bulkSel }; },
     /* 编辑态开关（test-ui 验「编辑态不显示尺寸标」用；真机上编辑态由弹层进出控制） */
     setEditMode: function (on) { S.editing = !!on; },
