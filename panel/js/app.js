@@ -1633,13 +1633,21 @@
     return raw;
   }
 
+  /* 滑瓣拖拽时 input 事件一秒钟来几十个：applyPrefs（主题/字号/圆角/无障碍九个 apply）
+     每个都跑一遍必掉帧。防抖 150ms：拖完才真正落全套，松手前后无感。 */
+  var prefApplyTimer = null;
+  function scheduleApplyPrefs() {
+    clearTimeout(prefApplyTimer);
+    prefApplyTimer = setTimeout(applyPrefs, 150);
+  }
+
   function setPref(key, raw) {
     if (!(key in PREF_DEF)) return;
     var val = prefVal(raw), p = prefs();
     p[key] = val;
     storeWrite('prefs', JSON.stringify(p));
     actLog('pref ' + key + '=' + val);
-    applyPrefs();
+    scheduleApplyPrefs();
     /* 字号/圆角是行内值，偏好一变就重放 */
     if (key === 'fontScale') applyFontScale();
     if (key === 'radius') applyRadius();
@@ -3762,6 +3770,14 @@
     if (!e) { e = S.states[id] = { entity_id: id, state: '', attributes: {} }; }
     if (state != null) e.state = state;
     if (attrs) for (var k in attrs) e.attributes[k] = attrs[k];
+    /* 拖拽中（卡面亮度条 pctDrag / 弹层滑杆 dragging）touchmove 一秒几十次，
+       每次都 updateTile 整卡重绘，老 WebView 必掉帧：状态照写，卡片重绘限流 100ms，
+       松手时 barUp / onSliderCommit 补一次全量刷新兜底。 */
+    if (S.pctDrag || S.dragging) {
+      var now = Date.now();
+      if (now - (S.patchAt || 0) < 100) return;
+      S.patchAt = now;
+    }
     updateByEntity(id);
   }
 
@@ -4709,15 +4725,23 @@
         if (fill) fill.style.height = p + '%';
         if (inp && String(inp.value) !== String(p)) {
           inp.value = p;
+          /* 拖拽中只发 input（本地画）；change = 向 HA 发命令，挪到松手时发一次，
+             不然每个 touchmove 都打一发 HTTP，HA 被打满、手感更卡 */
           inp.dispatchEvent(new Event('input'));
-          inp.dispatchEvent(new Event('change'));
         }
         if (ev.preventDefault) ev.preventDefault();
       };
+      var vCommit = function () {
+        var inp = el.sheetInner.querySelector('[data-role="brightness"]');
+        if (inp) inp.dispatchEvent(new Event('change'));
+      };
       vp.addEventListener('touchstart', vset);
       vp.addEventListener('touchmove', vset);
+      vp.addEventListener('touchend', vCommit);
+      vp.addEventListener('touchcancel', vCommit);
       vp.addEventListener('mousedown', vset);
       vp.addEventListener('mousemove', function (ev) { if (ev.buttons) vset(ev); });
+      document.addEventListener('mouseup', function (ev) { if (vp.contains(ev.target) || S.dragging) vCommit(); });
     }
     var inputs = el.sheetInner.querySelectorAll('input[type=range]');
     for (var i = 0; i < inputs.length; i++) {
@@ -4773,6 +4797,7 @@
     var item = S.sheetItem;
     if (!item) return;
     var id = item.tile.entity;
+    updateByEntity(id);   /* 拖拽期 patch 限流攒下的最后一笔，松手补齐 */
     if (role === 'brightness') {
       callService('light', 'turn_on', { entity_id: id, brightness_pct: v }).then(null, function () {});
     } else if (role === 'position') {
@@ -7605,6 +7630,7 @@ function bindDim() {
       if (!d) return;
       S.pctDrag = null;
       pctSend(d, true);
+      updateByEntity(d.entity);   /* 拖拽期 patch 限流攒下的最后一笔，松手补齐 */
       S.pctHold = { entity: d.entity, target: d.pct, until: Date.now() + 5000 };
       d.bar.className = 't-bar';
       setTimeout(function () { S.pctFired = false; }, 400);
