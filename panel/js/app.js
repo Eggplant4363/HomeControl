@@ -231,7 +231,10 @@
       cellw = parseFloat((el.grid && el.grid.style.getPropertyValue('--cellw')) || '') || cellw;
       unit = parseFloat((el.grid && el.grid.style.getPropertyValue('--unit')) || '') || unit;
       var cw = cellw * span;
-      var ch = half ? unit : unit * (rows > 1 ? rows : 1);
+      /* 高度下限：桌面 unit 很小时（小屏/列数多）卡片内容塞不下「头+读数+条」，
+         读数会顶上去和图标重叠——预览按至少 128 的行高排版，保证观感正确 */
+      var unitP = Math.max(unit, 128);
+      var ch = half ? 64 : unitP * (rows > 1 ? rows : 1);
       /* 等比缩进预览框：只缩不放，桌面多大预览就按桌面比例缩多少 */
       var maxW = box.clientWidth || 220, maxH = 132;
       var s = Math.min(maxW / cw, maxH / ch, 1);
