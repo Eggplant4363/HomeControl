@@ -59,7 +59,8 @@
   /* 索引源按序尝试：raw 在国内平板网络常不通，jsDelivr 兜底可达 */
   var MKT_INDEXES = [
     'https://cdn.jsdelivr.net/gh/Eggplant4363/HomeControl@main/panel/plugins/index.json',
-    'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json'
+    'https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/index.json',
+    'plugins/index.json'
   ];
   function fetchText(url, ok, err) {
     var x = new XMLHttpRequest();
