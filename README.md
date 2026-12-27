@@ -1009,7 +1009,13 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 - `mid(tile, attrs)`：卡面中段 HTML；带 `data-role="val"` 的节点由核心按状态刷新。
 - `val(tile, st, attrs)`：可选，返回数值位 HTML（核心 `updateTile` 优先用它，没注册才落回内置 `valHtml`）。
+- `html(tile, st, attrs, size)`：可选，**整卡钩子**——返回整个卡体，核心只包外框（尺寸 class、`data-entity`、编辑工具、拖把手）。小米式卡片：作者自由排样式；`size` 给 `{span, rows, tiny, half, editing}`。
+- `sizes: [[span,rows],...]`：可选，**尺寸规格声明**（小米式卡片几乘几）；声明后默认尺寸取第一个规格，尺寸弹层只列声明过的规格。
 - 随包插件要进 `tools/test-ui.js` 的桩环境（自动 glob `panel/js/plugins/*.js`）与 `tools/lint-es5.js` 清单。
+
+### 换风格（一实体多卡片）
+
+同一实体命中多个插件时（`HC.all(tile)` > 1），编辑态选中卡出现「风格」按钮：弹层列全部命中插件 + 「自动」（注册序第一个），手选存 `hc.edit` 的 `pid` 表（entity → plugin id），核心 `HC.find` 优先认 pid。市场索引条目可带 `types`（适用实体类型，市场页出筛选 chips）、`sizes`（规格元数据）、`preview`（预览图 URL）。
 
 ### HC.api（HA 式接口）
 
