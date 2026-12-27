@@ -1159,13 +1159,17 @@
   }
 
   /* 卡片缩略图：8 秒刷新一次（只在真实模式下有后端可拉） */
+  /* 缩略图节点缓存：每 8 秒一次的 camPaint 不再 querySelectorAll 扫网格；
+     网格重建（renderGrid 换 sig）时置空重建 */
+  var camNodes = null;
   function camPaint() {
     if (!el.grid || !el.grid.querySelectorAll) return;
     /* 暗屏遮罩态下缩略图看不见：整夜每 8 秒下载 + 解码全是白做（这台板子稳态最大的网络开销） */
     if (S.dimOn) return;
     /* 设置页/弹层打开时网格整块 visibility:hidden，刷新缩略图只会白下载、白解码 */
     if (document.body && document.body.className.indexOf('sheet-open') > -1) return;
-    var nodes = el.grid.querySelectorAll('.cam-thumb');
+    if (!camNodes) camNodes = el.grid.querySelectorAll('.cam-thumb');
+    var nodes = camNodes;
     for (var i = 0; i < nodes.length; i++) {
       var box = nodes[i];
       var id = box.getAttribute('data-cam');
@@ -1436,7 +1440,8 @@
     /* 没有可信区间（门磁、人体感应、PM2.5 这类）就把刻度整根藏掉：
        一根空槽会让人以为读数坏了 */
     var meterBar = ico.querySelector('i');
-    if (meterBar) meterBar.style.display = isNaN(lvl) ? 'none' : '';
+    var md = isNaN(lvl) ? 'none' : '';
+    if (meterBar && meterBar.style.display !== md) meterBar.style.display = md;
   }
 
   /** 读数节点（大字 val / 半高 hval）：只在类名或内容真的变了才写 DOM */
@@ -2718,6 +2723,7 @@
     if (!S.firstGridAt) { S.firstGridAt = Date.now(); actLog('first grid ' + (S.firstGridAt - BOOT_T0) + 'ms'); }
     S.renderCount = (S.renderCount || 0) + 1;
     sparkNodes = null;              /* 旧的曲线节点全没了，按 id 的节点表要作废 */
+    camNodes = null;                /* 缩略图节点缓存同理由 renderGrid 作废 */
     var items = itemsFor(S.room);
     var sig = S.room + '|' + (S.editing ? 'E' : 'N') + '|' + items.map(function (it) {
       return it.tile.entity + ':' + cardSpan(it.tile.entity, num(prefs().cols, 4), it.tile) + 'x' + cellRows(it.tile);
@@ -5224,7 +5230,13 @@
       updTimer = null;
       var list = updPending;
       updPending = null;
-      for (var i = 0; i < list.length; i++) updateByEntity(list[i]);
+      /* 同一批里同一实体只更一次：重连爆发时同一实体会连推几条 */
+      var seen = {};
+      for (var i = 0; i < list.length; i++) {
+        if (seen[list[i]]) continue;
+        seen[list[i]] = 1;
+        updateByEntity(list[i]);
+      }
     }, 60);
   }
 
