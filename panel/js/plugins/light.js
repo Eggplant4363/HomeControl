@@ -122,7 +122,7 @@
   }
   HC.define({
     id: 'hc.card.light.ring', name: '灯卡·亮度环', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['bri'], sizes: ['2x2'] },
+    meta: { caps: ['bri'], sizes: ['2x2', '3x2'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -146,7 +146,7 @@
   }
   HC.define({
     id: 'hc.card.light.band', name: '灯卡·光带', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['bri'], sizes: ['2x1'] },
+    meta: { caps: ['bri'], sizes: ['2x1', '3x1'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -188,7 +188,7 @@
   }
   HC.define({
     id: 'hc.card.light.ct', name: '灯卡·色温', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['ct'], sizes: ['2x1'], pref: 5 },
+    meta: { caps: ['ct'], sizes: ['2x1', '3x1'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -226,7 +226,7 @@
   }
   HC.define({
     id: 'hc.card.light.shade', name: '灯卡·灯罩', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['bri'], sizes: ['2x2'] },
+    meta: { caps: ['bri'], sizes: ['2x2', '3x2'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -262,7 +262,7 @@
   }
   HC.define({
     id: 'hc.card.light.flow', name: '灯卡·流光', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['effect'], sizes: ['2x1'], pref: 5 },
+    meta: { caps: ['effect'], sizes: ['2x1', '3x1'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -349,7 +349,7 @@
   }
   HC.define({
     id: 'hc.card.light.cord', name: '灯卡·拉绳', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['bri'], sizes: ['2x2'], pref: 4 },
+    meta: { caps: ['bri'], sizes: ['2x2', '3x2'], pref: 4 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -419,7 +419,7 @@
   }
   HC.define({
     id: 'hc.card.light.color', name: '灯卡·颜色', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['color'], sizes: ['2x1'], pref: 4 },
+    meta: { caps: ['color'], sizes: ['2x1', '3x1'], pref: 4 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';
@@ -457,7 +457,7 @@
   }
   HC.define({
     id: 'hc.card.light.group', name: '灯卡·灯组', version: '1.0.0', kind: 'bundled',
-    meta: { caps: ['members'], sizes: ['2x2'], pref: 5 },
+    meta: { caps: ['members'], sizes: ['2x2', '3x2'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
       if (o.half) return '';

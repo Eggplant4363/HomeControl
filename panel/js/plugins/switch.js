@@ -68,7 +68,8 @@
   function stretchPaint(node, st) {
     var tr = node.querySelector('.lv-st');
     if (!tr) return;
-    var cls = 'lv-st' + (on(st) ? ' on' : '');
+    /* mini 类要保留：paint 重写 className 时别把迷你轨道冲掉 */
+    var cls = 'lv-st' + (tr.getAttribute('data-mini') ? ' mini' : '') + (on(st) ? ' on' : '');
     /* 状态翻转：先加 st 类触发拉伸，170ms 后撤掉回弹 */
     if (node.__stStretch !== st) {
       node.__stStretch = st;
@@ -91,7 +92,7 @@
       if (o.half) return '';
       if (o.tiny) {
         return '<div class="t-core lv-core">' +
-          '<span class="lv-st mini' + (on(st) ? ' on' : '') + '"><span class="lv-st-k">' +
+          '<span class="lv-st mini" data-mini="1"><span class="lv-st-k">' +
           '<svg viewBox="0 0 24 24"><path class="lv-st-x" d="M7.5 7.5l9 9M16.5 7.5l-9 9"/><path class="lv-st-v" d="M5.5 12.5l4.5 4.5 8.5-9"/></svg>' +
           '</span></span></div><div class="t-line" data-role="cardname"></div>';
       }

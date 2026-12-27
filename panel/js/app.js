@@ -6,6 +6,7 @@
      localStorage hc.pluginStore）。核心只提供注册表与 HC.api（HA 式接口）。 */
   var HC = window.HC = window.HC || {};
   HC.defs = HC.defs || [];
+  HC.__pvPid = HC.__pvPid || {};   /* 市场/已安装预览：entity → 强制绑定的 def id，绕过自动竞争 */
   HC.define = function (d) {
     if (!d || !d.id) return;
     d.kind = d.kind || 'plugin';
@@ -25,38 +26,52 @@
       members: (a.entity_members || []).length > 0
     };
   }
+  /* 尺寸键：与插件 meta.sizes 声明同一套（'1x1' / '2x1' / '2x2'）；'half' 是列表行，不按尺寸过滤 */
+  function sizeKey(size) {
+    if (!size) return '';
+    if (size.half) return 'half';
+    return (size.span || 1) + 'x' + (size.rows || 1);
+  }
+  /* 能力硬过滤：meta.caps 是这张脸要用的能力，缺任一非 bri 能力就画不了，直接出局。
+     bri 豁免——没亮度的灯（灯组/开关型）也允许光晕/光带这类脸，跟风格弹层一个口径。 */
+  function capsFit(d, caps) {
+    if (!d.meta || !d.meta.caps) return true;
+    for (var i = 0; i < d.meta.caps.length; i++) {
+      if (d.meta.caps[i] !== 'bri' && !caps[d.meta.caps[i]]) return false;
+    }
+    return true;
+  }
+  /* 尺寸硬过滤：meta.sizes 声明适配尺寸，不匹配就出局（不再靠扣分让不适配的脸硬赢）。
+     没声明 = 任意尺寸都行；half 是列表行，变体用 html 弃权，不参与尺寸过滤。 */
+  function sizeFit(d, sKey) {
+    if (!sKey || sKey === 'half') return true;
+    if (!d.meta || !d.meta.sizes) return true;
+    return d.meta.sizes.indexOf(sKey) >= 0;
+  }
+  /* 自动选脸（不含用户手选）：先能力+尺寸硬过滤，再按 meta.pref 降序，同分先注册者赢。
+     meta.fallback 的默认卡面只在没有任何变体适配时兜底。拆出来给风格弹层显示「当前自动」。 */
+  HC.autoPick = function (tile, size) {
+    var caps = entityCaps(tile.entity);
+    var sKey = sizeKey(size);
+    var best = null, bestPref = -1e9, fallback = null;
+    for (var i = 0; i < HC.defs.length; i++) {
+      var d = HC.defs[i];
+      if (!d.match || !d.match(tile)) continue;
+      if (d.meta && d.meta.fallback) { fallback = d; continue; }
+      if (!capsFit(d, caps) || !sizeFit(d, sKey)) continue;
+      var pf = (d.meta && d.meta.pref) || 0;
+      if (pf > bestPref) { bestPref = pf; best = d; }   /* 严格大于：同 pref 先注册者赢 */
+    }
+    return best || fallback;
+  };
   HC.find = function (tile, size) {
-    /* 用户手选的卡风格优先（编辑态→风格）；没选时能力驱动自动选脸 */
+    /* 预览强制绑定 / 用户手选的卡风格优先（编辑态→风格）；没选时能力驱动自动选脸 */
     var e = editState();
-    var pid = e.pid && tile && e.pid[tile.entity];
+    var pid = (HC.__pvPid && tile && HC.__pvPid[tile.entity]) || (e.pid && tile && e.pid[tile.entity]);
     if (pid) {
       for (var j = 0; j < HC.defs.length; j++) if (HC.defs[j].id === pid) return HC.defs[j];
     }
-    var cands = [];
-    for (var i = 0; i < HC.defs.length; i++) {
-      var d = HC.defs[i];
-      if (d.match && d.match(tile)) cands.push(d);
-    }
-    if (!cands.length) return null;
-    if (cands.length === 1) return cands[0];
-    /* meta.caps=这张脸画得了的能力，meta.pref=底权重，meta.sizes=适配尺寸，
-       meta.fallback=兜底脸（默认卡面）。分数 = pref + 3×覆盖 − 2×缺失 + 尺寸贴合 − 兜底惩罚；
-       没 meta 的 defs 保持注册序优先（分数 0，先注册者赢平局）。 */
-    var caps = entityCaps(tile.entity);
-    var sKey = size ? (size.half ? 'half' : size.span + 'x' + size.rows) : '';
-    var best = cands[0], bestScore = -1e9;
-    for (var k = 0; k < cands.length; k++) {
-      var d2 = cands[k], s = 0;
-      if (d2.meta && d2.meta.caps) {
-        var c2 = d2.meta.caps;
-        for (var q = 0; q < c2.length; q++) s += caps[c2[q]] ? 3 : -2;
-        s += d2.meta.pref || 0;
-        if (d2.meta.fallback) s -= 100;
-        if (d2.meta.sizes && sKey) s += d2.meta.sizes.indexOf(sKey) >= 0 ? 2 : -4;
-      }
-      if (s > bestScore) { bestScore = s; best = d2; }
-    }
-    return best;
+    return HC.autoPick(tile, size) || HC.all(tile)[0] || null;
   };
   /* 命中这张卡的全部插件（换风格的候选列表） */
   HC.all = function (tile) {
@@ -192,6 +207,7 @@
      老版只跑静态钩子：亮度条恒空、空调弧环恒占位，看不出装好之后的样子。
      兜底链：真卡面渲染失败 → 索引 preview 图 → 类型形状占位 */
   function mktPvCleanup() {
+    HC.__pvPid = {};
     for (var i = HC.defs.length - 1; i >= 0; i--) {
       if (HC.defs[i].__mktPv) HC.defs.splice(i, 1);
     }
@@ -216,6 +232,11 @@
       var item = { tile: tile, room: '', name: pv.name, pv: pv };
       S.mktPv = S.mktPv || {};
       S.mktPv[ent] = item;
+      if (cap0) {
+        /* 随包插件预览：强制绑定到目标 def，绕过自动竞争——否则每个灯变体的预览
+           都会长成自动选中的那张脸（样本灯是 1×1 带色温 → 永远光晕），看不出差别 */
+        HC.__pvPid[ent] = cap0.id;
+      }
       if (cap && cap0 == null) {
         /* 市场插件：临时注册 def（只命中本预览实体，不会抢真实卡片），HC.find/sizes 走它的钩子 */
         HC.defs.push({
@@ -2469,7 +2490,9 @@
       /* 亮度条要靠实时属性判断：首屏渲染时 tile.attributes 可能还是空的 */
       var la = attrsOf(tile.entity);
       if (la && la.supported_color_modes == null && la.brightness == null) la = tile.attributes || {};
-      if (hasBrightness(la || {})) return 2;
+      la = la || {};
+      if ((la.entity_members || []).length) return 2;   /* 灯组矩阵是 2×2 大件，别退成 1×1 光晕 */
+      if (hasBrightness(la)) return 2;
     }
     return 1;
   }
@@ -2478,6 +2501,10 @@
     var dS = HC.find(tile);
     if (dS && dS.sizes && dS.sizes.length) return num(dS.sizes[0][1], 1);
     if (tile.type === 'camera' || tile.type === 'climate') return 2;
+    if (tile.type === 'light') {
+      var laH = attrsOf(tile.entity);
+      if (laH && (laH.entity_members || []).length) return 2;   /* 灯组矩阵占两行 */
+    }
     return 1;
   }
 
@@ -3160,10 +3187,15 @@
       }
       return true;
     });
+    /* 「自动」现在不是注册序第一个，而是能力+尺寸硬过滤后按 pref 选中的那张；把当前结果亮出来 */
+    var spA = cardSpan(tile.entity, num(prefs().cols, 4), tile);
+    var rwA = cellRows(tile);
+    var autoDef = HC.autoPick(tile, { span: spA, rows: rwA });
+    var autoTxt = autoDef ? '当前：' + (autoDef.name || autoDef.id) : '按能力与尺寸匹配';
     var h = '<div class="cfg-head">卡片风格</div><div class="ed-list">';
     h += '<button class="ed-row' + (!cur ? ' on' : '') + '" data-act="card-style-auto">' +
       '<span class="ed-box">' + (!cur ? '✓' : '') + '</span>' +
-      '<span class="ed-name">自动</span><span class="ed-id">注册序第一个命中</span></button>';
+      '<span class="ed-name">自动</span><span class="ed-id">' + esc(autoTxt) + '</span></button>';
     list.forEach(function (d) {
       var on = cur === d.id;
       h += '<button class="ed-row' + (on ? ' on' : '') + '" data-act="card-style-set:' + esc(d.id) + '">' +
