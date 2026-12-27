@@ -277,17 +277,14 @@
 
   var el = {};
   var toastTimer = null;
-  /* 防烧屏：确定性轮换 7×7 偏移，保证 maxShift=2 时确实覆盖到 ±6px；
-   * 旧随机逻辑可能连续抽到相同或很接近的位置，这里按顺序遍历所有位置。 */
-  var BURN_IN_OFFSETS = [
-    [-3, -3], [-2, -3], [-1, -3], [0, -3], [1, -3], [2, -3], [3, -3],
-    [-3, -2], [-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [3, -2],
-    [-3, -1], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [3, -1],
-    [-3, 0], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [3, 0],
-    [-3, 1], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [3, 1],
-    [-3, 2], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [3, 2],
-    [-3, 3], [-2, 3], [-1, 3], [0, 3], [1, 3], [2, 3], [3, 3]
-  ];
+  /* 防烧屏：确定性轮换 13×13 偏移（±6 格），maxShift=2 时覆盖 ±12px、单步 2px。
+   * 旧 7×7/±6px 范围太小，静态内容仍长期压在同一片像素上，实测仍有残影；
+   * 扩大到 ±12px 后同一像素的受压比例约减半，遍历一圈 169 格 ≈ 2.8 小时。 */
+  var BURN_IN_OFFSETS = (function () {
+    var a = [], R = 6;
+    for (var y = -R; y <= R; y++) for (var x = -R; x <= R; x++) a.push([x, y]);
+    return a;
+  })();
   var S = { lastErr: '', lastProbe: null,
     states: {},
     room: cfg.defaultRoom || cfg.rooms[0].id,
@@ -5244,10 +5241,10 @@
     } catch (e) { return; }
     setTimeout(function () { location.reload(); }, 4000);
   }
-  /* 防烧屏：确定性轮换整体位移。像素级偏移看不出来，但静态的时钟/卡片边框不会一直压在同一个物理像素上。
-   * 旧随机 ±max 会连续抽到同一位置；改为 7×7 偏移循环，保证 maxShift=2 时覆盖 ±6px。
-   * refreshEveryMin 是可选的低频整页刷新，用于补充处理 LCD 残影；默认 0 关闭。
-   * transform 只作用 #app 合成层，不触发整页布局；scale(1.02) 盖住位移露出的边缘。 */
+  /* 防烧屏：确定性轮换整体位移。静态的时钟/卡片边框不会一直压在同一个物理像素上。
+   * 13×13 偏移循环覆盖 ±12px（maxShift=2）；refreshEveryMin 是低频整页刷新，
+   * 补充消除 LCD 残影，默认 90 分钟。transform 只作用 #app 合成层，不触发整页布局；
+   * scale 按位移范围与视口短边现算（不再是写死的 1.02），盖住位移露出的边缘。 */
   function burnRefreshDue(now) {
     var min = num(cfg.burnIn && cfg.burnIn.refreshEveryMin, 0);
     return min > 0 && now - S.refreshAt >= min * 60000;
@@ -5258,6 +5255,10 @@
     var bi = cfg.burnIn || {};
     var every = Math.max(10, num(bi.shiftEverySec, 60));
     var max = Math.min(2, Math.max(1, num(bi.maxShift, 2)));
+    /* scale 盖住最大位移：短边每侧至少多出 range+2px，避免露出底色 */
+    var range = 6 * max;
+    var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
+    var burnScale = 1 + (2 * range + 4) / Math.min(vw, vh);
     var app = document.getElementById('app');
     if (!app) return;
     startBurnRefresh();
@@ -5276,8 +5277,8 @@
       S.shiftIndex = (S.shiftIndex + 1) % BURN_IN_OFFSETS.length;
       var dx = BURN_IN_OFFSETS[idx][0] * max;
       var dy = BURN_IN_OFFSETS[idx][1] * max;
-      /* 缩一点点盖住位移留下的边，不然边缘会露出 6px 底色 */
-      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.02)';
+      /* 缩一点点盖住位移留下的边，不然边缘会露出底色 */
+      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + burnScale.toFixed(4) + ')';
       actLog('shift ' + dx + ',' + dy);
     };
     step();
