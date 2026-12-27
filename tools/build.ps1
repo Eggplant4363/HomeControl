@@ -9,8 +9,8 @@
 [CmdletBinding()]
 param(
     [string]$OutName = "homecontrol.apk",
-    [int]$VersionCode = 205,
-    [string]$VersionName = "0.7.168",
+    [int]$VersionCode = 206,
+    [string]$VersionName = "0.7.169",
     [string]$Variant = "debug"          # debug | release
 )
 
@@ -120,7 +120,9 @@ Write-Host "[4/7] javac ok"
 
 # 5. dex
 $classes = @(Get-ChildItem (Join-Path $b "classes") -Recurse -Filter *.class | ForEach-Object { $_.FullName })
-& (Join-Path $bt "d8.bat") --release --min-api 21 --lib $androidJar --output (Join-Path $b "dex") @classes
+$classArgs = Join-Path $b "classes-args.txt"
+$classes | Set-Content -Path $classArgs -Encoding ASCII
+& (Join-Path $bt "d8.bat") --release --min-api 21 --lib $androidJar --output (Join-Path $b "dex") "@$classArgs"
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 Write-Host "[5/7] d8 ok"
 
