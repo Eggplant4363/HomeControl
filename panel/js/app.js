@@ -13,11 +13,26 @@
     HC.defs.push(d);
   };
   HC.find = function (tile) {
+    /* 用户手选的卡风格优先（编辑态→风格）；没选按注册序第一个 match */
+    var e = editState();
+    var pid = e.pid && tile && e.pid[tile.entity];
+    if (pid) {
+      for (var j = 0; j < HC.defs.length; j++) if (HC.defs[j].id === pid) return HC.defs[j];
+    }
     for (var i = 0; i < HC.defs.length; i++) {
       var d = HC.defs[i];
       if (d.match && d.match(tile)) return d;
     }
     return null;
+  };
+  /* 命中这张卡的全部插件（换风格的候选列表） */
+  HC.all = function (tile) {
+    var out = [];
+    for (var i = 0; i < HC.defs.length; i++) {
+      var d = HC.defs[i];
+      if (d.match && d.match(tile)) out.push(d);
+    }
+    return out;
   };
   HC.api = {
     esc: function (t) { return esc(t); },
@@ -79,8 +94,31 @@
     else if (!list) h += '<div class="cfg-desc">正在拉取市场索引…</div>';
     else if (!list.length) h += '<div class="cfg-desc">市场暂无可安装插件</div>';
     else {
+      /* 类型筛选 chips（小米式卡片市场：按适用实体类型逛） */
+      var mktT = S.mktType || '';
+      var types = [];
       list.forEach(function (pg) {
-        h += '<div class="set-row"><div class="set-k">' + esc(pg.name) + '</div><div class="set-v">' +
+        (pg.types || []).forEach(function (t) { if (types.indexOf(t) < 0) types.push(t); });
+      });
+      if (types.length) {
+        h += '<div class="cfg-row">';
+        h += '<button class="chip' + (!mktT ? ' active' : '') + '" data-act="mkt-type:">全部</button>';
+        types.forEach(function (t) {
+          h += '<button class="chip' + (mktT === t ? ' active' : '') + '" data-act="mkt-type:' + esc(t) + '">' + esc(t) + '</button>';
+        });
+        h += '</div>';
+      }
+      list.forEach(function (pg) {
+        if (mktT && (pg.types || []).indexOf(mktT) < 0) return;
+        var meta = [];
+        if (pg.types) meta.push(pg.types.join('/'));
+        if (pg.sizes) {
+          meta.push(pg.sizes.map(function (sc) { return sc[0] + '×' + (sc[1] < 1 ? '½' : sc[1]); }).join(','));
+        }
+        h += '<div class="set-row"><div class="set-k">' +
+          (pg.preview ? '<img class="mkt-thumb" src="' + esc(pg.preview) + '" alt="">' : '') +
+          esc(pg.name) + '</div><div class="set-v">' +
+          (meta.length ? esc(meta.join(' · ')) + ' · ' : '') +
           'v' + esc(pg.version) + ' <button class="btn" data-act="mkt" data-val="' + esc(pg.id) + '">安装</button></div></div>';
       });
     }
@@ -1160,6 +1198,16 @@
           '<button class="t-tool t-add" data-act="card-add">+ 添加</button>' +
         '</div>'
       : '';
+    /* 整卡钩子：插件返回整个卡体（小米式卡片：作者自由排样式），
+       核心只包外框（尺寸类、data-entity、编辑工具、拖把手） */
+    var defH = HC.find(tile);
+    if (defH && defH.html) {
+      return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
+        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
+        defH.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
+          { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing }) +
+        tools + grip + '</div>';
+    }
     /* 半高卡：图标 + 名称，读数卡再带一个值（够不着圆钮/大字的排版） */
     if (half) {
       var stH = stateOf(tile.entity), attrsH = attrsOf(tile.entity);
@@ -1382,7 +1430,11 @@
 
     /* 半高卡右侧的小读数 */
     var hval = tileChild(node, '[data-role="hval"]');
-    if (hval) paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''), valHtml(tile, st, attrs));
+    if (hval) {
+      var dvH = HC.find(tile);
+      paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''),
+        dvH && dvH.val ? dvH.val(tile, st, attrs) : valHtml(tile, st, attrs));
+    }
 
     var pbar = tileChild(node, '[data-role="pbar"]');
     if (pbar) paintTileBar(pbar, tile, st, attrs);
@@ -2170,7 +2222,9 @@
          自动布局每次重建都会把 cfg.rooms 覆盖掉，所以要把这些卡记下来再补回去 */
       extra: (o.extra && typeof o.extra === 'object') ? o.extra : {},
       /* 手动指定的 1×1 卡模板：entity -> 'read'（大字读数）/'control'（圆钮控制），缺省自动 */
-      templates: (o.templates && typeof o.templates === 'object') ? o.templates : {}
+      templates: (o.templates && typeof o.templates === 'object') ? o.templates : {},
+      /* 每张卡手选的卡风格插件（编辑态→风格）：entity -> plugin id */
+      pid: (o.pid && typeof o.pid === 'object') ? o.pid : {}
     };
   }
 
@@ -2206,6 +2260,9 @@
      其余（开关、按钮、场景、普通传感器）都是 1×1 方格。用户在编辑里改过则以用户为准。 */
   function defaultCellW(tile) {
     if (!tile) return 1;
+    /* 插件声明的尺寸规格优先（小米式卡片规格） */
+    var dS = HC.find(tile);
+    if (dS && dS.sizes && dS.sizes.length) return num(dS.sizes[0][0], 1);
     if (tile.type === 'camera' || tile.type === 'climate') return 2;
     if (tile.type === 'light') {
       /* 亮度条要靠实时属性判断：首屏渲染时 tile.attributes 可能还是空的 */
@@ -2217,6 +2274,8 @@
   }
   function defaultCellH(tile) {
     if (!tile) return 1;
+    var dS = HC.find(tile);
+    if (dS && dS.sizes && dS.sizes.length) return num(dS.sizes[0][1], 1);
     if (tile.type === 'camera' || tile.type === 'climate') return 2;
     return 1;
   }
@@ -2839,7 +2898,12 @@
     var explicit = esp.span[item.tile.entity] !== undefined || esp.rows[item.tile.entity] !== undefined;
     var dw = Math.min(defaultCellW(item.tile), cols);
     var dh = defaultCellH(item.tile);
-    var defs = [
+    var pdef = HC.find(item.tile);
+    var defs = (pdef && pdef.sizes && pdef.sizes.length)
+      ? pdef.sizes.map(function (sc) {
+        return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + (num(sc[1], 1) < 1 ? '½' : num(sc[1], 1)), d: '插件声明规格' };
+      })
+      : [
       { c: 1, r: 0.5, t: '1×½ 半高', d: '一条：图标、名称和一个小读数' },
       { c: 1, r: 1, t: '1×1', d: '一个方格：图标、名称与主数值' },
       { c: 2, r: 1, t: '2×1', d: '横着两格：多一条亮度条或曲线' },
@@ -2877,6 +2941,47 @@
     el.mask.className = 'mask show';
     el.sheet.className = 'sheet show';
     actLog('size sheet open ' + item.tile.entity);
+  }
+
+  /* 换风格：同一实体可以命中多个卡片插件（像换主题），逐卡手选 */
+  function styleSheetHtml(item) {
+    var tile = item.tile;
+    var e = editState();
+    var cur = e.pid && e.pid[tile.entity];
+    var list = HC.all(tile);
+    var h = '<div class="cfg-head">卡片风格</div><div class="ed-list">';
+    h += '<button class="ed-row' + (!cur ? ' on' : '') + '" data-act="card-style-auto">' +
+      '<span class="ed-box">' + (!cur ? '✓' : '') + '</span>' +
+      '<span class="ed-name">自动</span><span class="ed-id">注册序第一个命中</span></button>';
+    list.forEach(function (d) {
+      var on = cur === d.id;
+      h += '<button class="ed-row' + (on ? ' on' : '') + '" data-act="card-style-set:' + esc(d.id) + '">' +
+        '<span class="ed-box">' + (on ? '✓' : '') + '</span>' +
+        '<span class="ed-name">' + esc(d.name || d.id) + '</span>' +
+        '<span class="ed-id">' + esc(d.id) + ' · v' + esc(d.version || '0') + '</span></button>';
+    });
+    h += '</div><div class="cfg-actions"><button class="btn primary" data-act="span-close">返回</button></div>';
+    return h;
+  }
+  function setCardStyle(entity, id) {
+    var e = editState();
+    if (id) e.pid[entity] = id; else delete e.pid[entity];
+    writeEdit(e);
+    /* pid 不在 renderGrid 的 sig 里，必须 force 整网格重建，否则走 updateTile 快路径卡面不换 */
+    renderGrid(true);
+  }
+  function openStyleSheet(item) {
+    if (!item) return;
+    S.sheetShow = 'style';
+    S.sheetItem = item;
+    S.sheetEntity = item.tile.entity;
+    el.sheetInner.innerHTML = styleSheetHtml(item);
+    if (el.sheetInner) el.sheetInner.scrollTop = 0;
+    S.sheetOpenedAt = Date.now();
+    freezeGrid(true);
+    el.mask.className = 'mask show';
+    el.sheet.className = 'sheet show';
+    actLog('style sheet open ' + item.tile.entity);
   }
 
   function openAddSheet() {
@@ -3235,8 +3340,13 @@
     if (item && cardSpan(item.tile.entity, num(prefs().cols, 4), item.tile) === 1 && cellRows(item.tile) === 1) {
       tplBtn0 = '<button class="t-tool" data-act="card-template">模板</button>';
     }
+    /* 换风格：同一实体命中多个卡片插件时才出现（小米式卡片：一实体多样式） */
+    var styleBtn0 = '';
+    if (item && HC.all(item.tile).length > 1) {
+      styleBtn0 = '<button class="t-tool" data-act="card-style">风格</button>';
+    }
     bar.innerHTML = '<div class="tb-name">' + esc(displayName(item.tile)) + '</div>' +
-      tplBtn0 +
+      tplBtn0 + styleBtn0 +
       '<button class="t-tool" data-act="card-move-left">◀</button>' +
       '<button class="t-tool" data-act="card-move-right">▶</button>' +
       '<button class="t-tool t-span" data-act="card-size">尺寸 <b>' +
@@ -3782,6 +3892,17 @@
     if (act === 'card-size-default') {
       resetCardSize(item.tile.entity);
       if (S.sheetShow === 'size' && S.sheetItem) el.sheetInner.innerHTML = sizeSheetHtml(S.sheetItem);
+      return;
+    }
+    if (act === 'card-style') { openStyleSheet(item); return; }
+    if (act.indexOf('card-style-set:') === 0) {
+      setCardStyle(item.tile.entity, act.slice(15));
+      if (S.sheetShow === 'style' && S.sheetItem) el.sheetInner.innerHTML = styleSheetHtml(S.sheetItem);
+      return;
+    }
+    if (act === 'card-style-auto') {
+      setCardStyle(item.tile.entity, null);
+      if (S.sheetShow === 'style' && S.sheetItem) el.sheetInner.innerHTML = styleSheetHtml(S.sheetItem);
       return;
     }
     if (act === 'card-span') {
@@ -6499,6 +6620,12 @@ function bindDim() {
       }
       if (act === 'mkt') { mktInstall(actEl.getAttribute('data-val')); return; }
       if (act === 'mkt-del') { mktDelete(actEl.getAttribute('data-val')); return; }
+      if (act.indexOf('mkt-type:') === 0) {
+        S.mktType = act.slice(9);
+        var thM = settingsHost();
+        if (thM) thM.innerHTML = panelSheetHtml();
+        return;
+      }
       if (act === 'ent-refresh') { refreshEntities(false); return; }
       if (act.indexOf('log-') === 0) { diagAction(act); return; }
       if (act === 'diag-open') { if (S.sheetShow === 'panel') closeSettingsView(); else closeSheet(); setTimeout(openDiagSheet, 60); return; }
@@ -7781,6 +7908,7 @@ function boot() {
     setAllTiles: function (a) { S.allTiles = a || []; },
     refreshSheet: refreshSheet, refreshAddRows: refreshAddRows, els: el,
     cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,
+    tileHtml: tileHtml, styleSheetHtml: styleSheetHtml,
     bulkCount: bulkCount, toggleBulk: toggleBulk, doBulk: doBulk, bulk: function () { return { on: S.bulk, sel: S.bulkSel }; },
     /* 编辑态开关（test-ui 验「编辑态不显示尺寸标」用；真机上编辑态由弹层进出控制） */
     setEditMode: function (on) { S.editing = !!on; },

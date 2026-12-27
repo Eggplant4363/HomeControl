@@ -219,6 +219,7 @@ body::before { content: none; }
 .chip svg { width: 16px; height: 16px; margin-right: 8px; opacity: .85; }
 .chip:active { transform: scale(.97); }
 .chip.active { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.34); color: var(--text-1); }
+.mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 
 .tabs {
   display: flex; flex: 1; justify-content: flex-start; overflow-x: auto; overflow-y: hidden;

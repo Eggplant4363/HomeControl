@@ -4,7 +4,20 @@
       "id": "hc.card.demo",
       "name": "示例插件",
       "version": "1.0.0",
-      "url": "https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/demo.js"
+      "url": "https://raw.githubusercontent.com/Eggplant4363/HomeControl/main/panel/plugins/demo.js",
+      "types": [
+        "sensor"
+      ],
+      "sizes": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ]
     }
   ]
 }

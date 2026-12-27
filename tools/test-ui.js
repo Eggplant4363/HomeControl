@@ -1860,6 +1860,32 @@ var probeHtml = api.midHtml(probeTile);
 ok(probeHtml.indexOf('probe-mid') < 0, '插件不 match 时落回核心分支');
 ok(probeHtml.indexOf('t-val') >= 0, '核心灯卡面有数值骨架');
 
+/* 小米式卡片三件：尺寸声明 / 整卡钩子 / 换风格 */
+HCHost.define({
+  id: 'test.probe.b', name: '探针B', version: '0',
+  match: function (t) { return t.entity === 'select.probe_target'; },
+  html: function () { return '<i class="probe-html"></i>'; }
+});
+var eP = api.readEdit();
+eP.pid = eP.pid || {};
+eP.pid['select.probe_target'] = 'test.probe.b';
+api.writeEdit(eP);
+ok(api.tileHtml({ tile: probeTile, room: '' }).indexOf('probe-html') >= 0, '整卡钩子 html 接管');
+ok(api.styleSheetHtml({ tile: probeTile }).indexOf('探针B') >= 0, '风格弹层列候选');
+HCHost.define({
+  id: 'test.probe.c', name: '探针C', version: '0',
+  match: function (t) { return t.entity === 'select.probe_target'; },
+  sizes: [[2, 1]]
+});
+ok(HCHost.all(probeTile).length === 2, 'HC.all 列出全部命中');
+eP = api.readEdit();
+eP.pid['select.probe_target'] = 'test.probe.c';
+api.writeEdit(eP);
+ok(api.cardSpan('select.probe_target', 4, probeTile) === 2, '默认宽随插件 sizes');
+ok(api.cellRows(probeTile) === 1, '默认高随插件 sizes');
+HCHost.define({ id: 'test.probe.b', name: '探针B', version: '0', match: function () { return false; } });
+HCHost.define({ id: 'test.probe.c', name: '探针C', version: '0', match: function () { return false; } });
+
 console.log('');
 if (failed === 0) {
   console.log('ALL PASS (' + passed + ' checks)');
