@@ -82,15 +82,27 @@
       try { (new Function(st[id].code))(); } catch (e) { actLog('plugin load fail ' + id); }
     }
   }
+  /* 已安装/市场共用预览渲染：随包插件钩子就在 defs 里，直接给 cap */
+  function pickType(d) {
+    var ts = ['light', 'climate', 'cover', 'sensor', 'camera', 'switch'];
+    for (var i = 0; i < ts.length; i++) {
+      var pv = MKT_SAMPLE[ts[i]];
+      var tile = { type: ts[i], entity: '__mkt_pv__', name: pv.name, dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: pv.attrs.device_class || '' };
+      try { if (d.match && d.match(tile)) return ts[i]; } catch (e) { }
+    }
+    return 'light';
+  }
   function pluginsSectionHtml() {
-    var h = '<div class="set-sec">已安装卡片</div>';
+    var h = '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     HC.defs.forEach(function (d) {
-      h += '<div class="set-row"><div class="set-k">' + esc(d.name || d.id) + '</div><div class="set-v">' +
-        esc(d.id) + ' · v' + esc(d.version || '0') +
-        (d.kind === 'bundled' ? ' · 随包' :
-          ' <button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
+      h += '<div class="mkt-card">' + mktPreviewHtml({ id: d.id, name: d.name, version: d.version, sizes: d.sizes, types: [pickType(d)] }, d) +
+        '<div class="mkt-foot"><span class="mkt-name">' + esc(d.name || d.id) +
+        '<span class="mkt-meta">' + esc(d.id) + (d.kind === 'bundled' ? ' · 随包' : '') + '</span></span>' +
+        (d.kind === 'bundled' ? '<span class="mkt-ver">v' + esc(d.version || '0') + '</span>'
+          : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
         '</div></div>';
     });
+    h += '</div>';
     h += '<div class="set-sec">插件市场</div>';
     var list = S.mktRemote;
     if (S.mktErr) h += '<div class="cfg-desc">索引拉取失败（检查外网 / jsDelivr 可达性）</div>';
@@ -122,7 +134,8 @@
           '<div class="mkt-foot"><span class="mkt-name">' + esc(pg.name) +
           (meta.length ? '<span class="mkt-meta">' + esc(meta.join(' ')) + '</span>' : '') +
           '</span><span class="mkt-ver">v' + esc(pg.version) + '</span>' +
-          '<button class="btn" data-act="mkt" data-val="' + esc(pg.id) + '">安装</button></div></div>';
+          '<button class="btn" data-act="' + (mktInstalled(pg.id) ? 'mkt-del' : 'mkt') + '" data-val="' + esc(pg.id) + '">' +
+          (mktInstalled(pg.id) ? '卸载' : '安装') + '</button></div></div>';
       });
       h += '</div>';
     }
@@ -140,18 +153,19 @@
   };
   /* 预览=真渲染：拉到插件代码就在隔离 window 里跑一遍拿钩子，用样本实体渲染卡面；
      代码没到退索引 preview 图，再退形状占位 */
-  function mktPreviewHtml(pg) {
+  function mktPreviewHtml(pg, cap0) {
     var t = (pg.types && pg.types[0]) || 'light';
     var sz = (pg.sizes && pg.sizes[0]) || [1, 1];
     var cls = 'mkt-pv' + (sz[0] > 1 ? ' wide' : '') + (sz[1] > 1 ? ' tall' : '');
     var code = S.mktCode && S.mktCode[pg.id];
     var inner = '';
-    if (code) {
-      var cap = null;
+    var cap = cap0 || null;
+    if (!cap && code) {
       try {
         (new Function('window', code))({ HC: { api: HC.api, define: function (d) { cap = d; } } });
       } catch (e) { }
-      if (cap) {
+    }
+    if (cap) {
         var pv = MKT_SAMPLE[t] || MKT_SAMPLE.light;
         var tile = { type: t, entity: '__mkt_pv__', name: pv.name, dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: pv.attrs.device_class || '' };
         try {
@@ -160,7 +174,6 @@
             : (cap.mid ? cap.mid(tile, pv.attrs) : '') +
               '<div class="t-val" data-role="val">' + (cap.val ? cap.val(tile, pv.st, pv.attrs) : valHtml(tile, pv.st, pv.attrs)) + '</div>';
         } catch (e) { inner = ''; }
-      }
     }
     if (!inner) {
       inner = pg.preview
@@ -168,6 +181,10 @@
         : '<div class="mkt-pv-ph">' + svg(iconFor({ type: t })) + '<span>' + esc(t) + '</span></div>';
     }
     return '<div class="' + cls + '">' + inner + '</div>';
+  }
+  function mktInstalled(id) {
+    for (var i = 0; i < HC.defs.length; i++) if (HC.defs[i].id === id) return true;
+    return false;
   }
   function mktCodeFetch(pg) {
     S.mktCode = S.mktCode || {};
