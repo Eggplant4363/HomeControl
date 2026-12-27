@@ -213,13 +213,21 @@ api.setStates({
 var readHtml = api.tileHtml({ tile: { entity: 'sensor.bed', type: 'sensor', name: '卧室温度' }, room: '' });
 ok(readHtml.indexOf('t-big') > -1, '1×1 传感卡：大字读数模板（t-big）');
 ok(readHtml.indexOf('21.5') > -1, '1×1 传感卡：读数写进模板');
-/* 1×1 控制卡圆钮模板用开关验：灯卡现在能力驱动自动选脸（1×1 → 光晕变体） */
-api.setStates({ 'switch.sw1': { entity_id: 'switch.sw1', state: 'on', attributes: {} } });
-var ctrlHtml = api.tileHtml({ tile: { entity: 'switch.sw1', type: 'switch', name: '主灯' }, room: '' });
+/* 1×1 控制卡宿主圆钮模板：用无插件变体的控制实体验（开关/灯现在都有自动变体接管） */
+api.setStates({
+  'switch.sw1': { entity_id: 'switch.sw1', state: 'on', attributes: {} },
+  'button.btn1': { entity_id: 'button.btn1', state: 'pressed', attributes: {} }
+});
+var ctrlHtml = api.tileHtml({ tile: { entity: 'button.btn1', type: 'button', name: '按钮' }, room: '' });
 ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）');
-ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
+ok(ctrlHtml.indexOf('按钮') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
+/* 开关加了弹性变体后：1×1 自动选脸接管，不再落宿主圆钮 */
+var swHtml = api.tileHtml({ tile: { entity: 'switch.sw1', type: 'switch', name: '主灯' }, room: '' });
+ok(swHtml.indexOf('lv-st') > -1, '1×1 开关自动选脸：弹性变体接管');
+ok(swHtml.indexOf('t-round') === -1, '1×1 开关不再走宿主圆钮模板');
+ok(swHtml.indexOf('t-power') === -1, '1×1 开关：卡上不挂电源钮');
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
 ok(litTiny.indexOf('lv-core') > -1, '1×1 灯自动选脸：光晕变体接管');
 ok(litTiny.indexOf('t-round') === -1, '1×1 灯不再走宿主圆钮模板');
@@ -1917,6 +1925,29 @@ ok(mk.indexOf('__mkt_pv_hc.card.x') >= 0, '预览假实体按插件隔离');
 ok(mk.indexOf('2×1') >= 0, '市场条目出尺寸元数据');
 ok(mk.indexOf('mkt-card') >= 0, '市场出预览卡网格');
 api.setMktRemote(null);
+
+/* ---------------- 灯卡自动选脸矩阵：能力 × 尺寸 → 期望变体 ----------------
+   硬过滤（capsFit + sizeFit）后按 meta.pref 降序、同分先注册者赢；不再靠魔法分数。
+   setStates 是整体替换，放最后跑，不影响前面的断言。 */
+function mxFind(attrs, span, rows) {
+  api.setStates({ 'light.mx': { entity_id: 'light.mx', state: 'on', attributes: attrs } });
+  var d = HCHost.find({ entity: 'light.mx', type: 'light', name: '矩阵灯' }, { span: span, rows: rows });
+  return d ? d.id : '(null)';
+}
+eq(mxFind({ brightness: 200 }, 1, 1), 'hc.card.light.halo', '矩阵：纯亮度 1×1 → 光晕');
+eq(mxFind({ brightness: 200 }, 2, 1), 'hc.card.light.band', '矩阵：纯亮度 2×1 → 光带');
+eq(mxFind({ brightness: 200 }, 2, 2), 'hc.card.light.cord', '矩阵：纯亮度 2×2 → 拉绳（pref 最高）');
+eq(mxFind({ brightness: 200, color_temp: 300 }, 2, 1), 'hc.card.light.ct', '矩阵：色温 2×1 → 色温条');
+eq(mxFind({ brightness: 200, effect_list: ['rainbow'] }, 2, 1), 'hc.card.light.flow', '矩阵：效果 2×1 → 流光');
+eq(mxFind({ brightness: 200, supported_color_modes: ['rgb'] }, 2, 1), 'hc.card.light.color', '矩阵：颜色 2×1 → 颜色杯');
+eq(mxFind({ entity_members: ['light.a', 'light.b'] }, 2, 2), 'hc.card.light.group', '矩阵：灯组 2×2 → 灯组矩阵');
+eq(mxFind({ brightness: 200 }, 1, 1), 'hc.card.light.halo', '矩阵：尺寸硬过滤，1×1 不被 2×2 变体抢走');
+/* 手选优先于自动：pid 命中就直接用，绕过硬过滤 */
+var mxE = api.readEdit(); mxE.pid = mxE.pid || {}; mxE.pid['light.mx'] = 'hc.card.light.ring';
+api.writeEdit(mxE);
+api.setStates({ 'light.mx': { entity_id: 'light.mx', state: 'on', attributes: { brightness: 200 } } });
+eq((HCHost.find({ entity: 'light.mx', type: 'light', name: 'x' }, { span: 1, rows: 1 }) || {}).id, 'hc.card.light.ring', '矩阵：手选 pid 优先于自动选脸');
+mxE = api.readEdit(); delete mxE.pid['light.mx']; api.writeEdit(mxE);
 
 console.log('');
 if (failed === 0) {

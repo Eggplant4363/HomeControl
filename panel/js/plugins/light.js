@@ -280,6 +280,163 @@
     paint: flowPaint
   });
 
+  /* ---------- 8 拉绳吊灯（Lucian #465 移植） ---------- */
+  function cordSvg() {
+    return '<svg class="lv-svg lv-cord" viewBox="0 0 64 64">' +
+      '<path data-role="lvcone2" d="M20 26h24l14 32H6z" fill="rgb(var(--lv-warm))" fill-opacity="0"/>' +
+      '<circle data-role="lvglow2" cx="32" cy="24" r="15" fill="rgb(var(--lv-warm))" fill-opacity="0"/>' +
+      '<path d="M32 0v9" stroke="var(--text-4)" stroke-width="1.4"/>' +
+      '<path d="M21 24c0-7 5-11 11-11s11 4 11 11z" fill="rgb(var(--lv-warm))" fill-opacity=".85"/>' +
+      '<circle data-role="lvbulb2" cx="32" cy="25" r="3.2" fill="#8a7a5c"/>' +
+      '<path d="M36 24v12" stroke="var(--text-4)" stroke-width="1.1"/>' +
+      '</svg>' +
+      '<button type="button" class="lv-cord-bd" aria-label="开关">' +
+      '<svg viewBox="0 0 18 28"><path d="M9 1.5c1.2 0 2 .9 2 2.2v1.6c3.6 1.6 5.6 5.6 5.6 10.4 0 6-3.4 10.3-7.6 10.3S1.4 21.7 1.4 15.7c0-4.8 2-8.8 5.6-10.4V3.7c0-1.3.8-2.2 2-2.2z" fill="#B97A42"/></svg></button>';
+  }
+  /* 木珠绑定：老内核用 touch+mouse 双绑（PointerEvents 是 55+），拉过阈值才开关 */
+  function cordBind(node) {
+    var bd = node.querySelector('.lv-cord-bd');
+    if (!bd || bd.__hc) return;
+    bd.__hc = 1;
+    var ent = node.getAttribute('data-entity');
+    var drag = null;
+    function down(y) { drag = { y: y, moved: false, dy: 0 }; }
+    function move(y, ev) {
+      if (!drag) return;
+      var dy = y - drag.y;
+      if (Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved && ev && ev.preventDefault) ev.preventDefault();
+      drag.dy = dy;
+      bd.style.transform = 'translateY(' + (dy > 0 ? Math.min(26, dy * 0.5) : dy * 0.1).toFixed(1) + 'px)';
+    }
+    function up() {
+      if (!drag) return;
+      var d = drag; drag = null;
+      bd.style.transform = '';
+      if (!d.moved || d.dy > 14) api.callService('light', 'toggle', { entity_id: ent });
+    }
+    bd.addEventListener('touchstart', function (e) { down(e.touches[0].clientY); }, false);
+    bd.addEventListener('touchmove', function (e) { move(e.touches[0].clientY, e); }, false);
+    bd.addEventListener('touchend', up, false);
+    bd.addEventListener('mousedown', function (e) {
+      down(e.clientY); e.preventDefault();
+      function mm(ev) { move(ev.clientY, ev); }
+      function mu() {
+        document.removeEventListener('mousemove', mm, false);
+        document.removeEventListener('mouseup', mu, false);
+        up();
+      }
+      document.addEventListener('mousemove', mm, false);
+      document.addEventListener('mouseup', mu, false);
+    }, false);
+  }
+  function cordPaint(node, st, attrs) {
+    var b = on(st) ? 0.3 + 0.7 * bri01(attrs, st) : 0;
+    setOp(node, 'lvcone2', b * 0.55); setOp(node, 'lvglow2', b * 0.3);
+    var bulb = node.querySelector('[data-role="lvbulb2"]');
+    if (bulb) {
+      var f = on(st) ? '#FFF9E3' : '#8a7a5c';
+      if (bulb.getAttribute('fill') !== f) bulb.setAttribute('fill', f);
+    }
+    /* 状态翻转晃一下：交替类名让动画能重复触发 */
+    var bd = node.querySelector('.lv-cord-bd');
+    if (bd && node.__cordSt !== st) {
+      node.__cordSt = st;
+      node.__cordAlt = !node.__cordAlt;
+      bd.className = 'lv-cord-bd ' + (node.__cordAlt ? 'sw-a' : 'sw-b');
+    }
+    cordBind(node);
+  }
+  HC.define({
+    id: 'hc.card.light.cord', name: '灯卡·拉绳', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['bri'], sizes: ['2x2'], pref: 4 },
+    match: function (tile) { return tile.type === 'light'; },
+    html: function (tile, st, attrs, o) {
+      if (o.half) return '';
+      if (o.tiny) {
+        return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + '</div>' +
+          '<div class="t-line" data-role="cardname"></div>';
+      }
+      return head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + cordSvg() + '</div></div>';
+    },
+    val: function (tile, st, attrs) {
+      if (api.isNa(st)) return '离线';
+      if (!api.hasBri(attrs)) return '';
+      return (st === 'on' ? pct(attrs, st) : 0) + '<span class="u">%</span>';
+    },
+    paint: cordPaint
+  });
+
+  /* ---------- 9 颜色选择杯（Lucian #020 移植） ---------- */
+  var LUCIAN_COLORS = [['#F07C6A', '珊瑚'], ['#F2C86B', '奶油'], ['#7FA38A', '鼠尾草'], ['#A796E8', '薰衣草'], ['#E9E6E0', '云白']];
+  function colorSvg() {
+    var dots = '';
+    for (var i = 0; i < LUCIAN_COLORS.length; i++) {
+      dots += '<button type="button" class="lv-color-d" data-c="' + LUCIAN_COLORS[i][0] + '" style="background:' + LUCIAN_COLORS[i][0] + '"></button>';
+    }
+    return '<div class="lv-color">' +
+      '<span class="lv-color-cup" data-role="lvcup"><span class="lv-color-fill" data-role="lvfill"></span></span>' +
+      '<span class="lv-color-row"><span class="lv-color-ring" data-role="lvrng"></span>' + dots + '</span></div>';
+  }
+  function colorBind(node) {
+    if (node.__hcColor) return;
+    node.__hcColor = 1;
+    var ent = node.getAttribute('data-entity');
+    var ds = node.querySelectorAll('.lv-color-d');
+    for (var i = 0; i < ds.length; i++) {
+      (function (btn, hex) {
+        btn.addEventListener('click', function () {
+          var r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
+          api.callService('light', 'turn_on', { entity_id: ent, rgb_color: [r, g, b], brightness: 200 });
+        }, false);
+      })(ds[i], ds[i].getAttribute('data-c'));
+    }
+  }
+  function colorPaint(node, st, attrs) {
+    var cur = attrs.rgb_color, idx = -1;
+    if (cur && cur.length === 3) {
+      var best = 1e9;
+      for (var i = 0; i < LUCIAN_COLORS.length; i++) {
+        var h = LUCIAN_COLORS[i][0];
+        var dr = parseInt(h.substr(1, 2), 16) - cur[0], dg = parseInt(h.substr(3, 2), 16) - cur[1], db = parseInt(h.substr(5, 2), 16) - cur[2];
+        var d = dr * dr + dg * dg + db * db;
+        if (d < best) { best = d; idx = i; }
+      }
+    }
+    var cup = node.querySelector('[data-role="lvcup"]');
+    var fill = node.querySelector('[data-role="lvfill"]');
+    var rng = node.querySelector('[data-role="lvrng"]');
+    var hex = idx >= 0 ? LUCIAN_COLORS[idx][0] :
+      (on(st) && cur ? 'rgb(' + cur[0] + ',' + cur[1] + ',' + cur[2] + ')' : 'rgba(var(--surf), .14)');
+    if (fill) fill.style.background = hex;
+    if (cup) cup.style.boxShadow = on(st) ? '0 0 22px 4px ' + hex : '';
+    if (rng && idx >= 0) {
+      var d0 = node.querySelector('.lv-color-d');
+      var step = d0 ? d0.offsetWidth + 10 : 34;
+      rng.style.transform = 'translateX(' + idx * step + 'px)';
+    }
+    colorBind(node);
+  }
+  HC.define({
+    id: 'hc.card.light.color', name: '灯卡·颜色', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['color'], sizes: ['2x1'], pref: 4 },
+    match: function (tile) { return tile.type === 'light'; },
+    html: function (tile, st, attrs, o) {
+      if (o.half) return '';
+      if (o.tiny) {
+        return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + '</div>' +
+          '<div class="t-line" data-role="cardname"></div>';
+      }
+      return head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + colorSvg() + '</div></div>';
+    },
+    val: function (tile, st, attrs) {
+      if (api.isNa(st)) return '离线';
+      if (!api.hasBri(attrs)) return '';
+      return (st === 'on' ? pct(attrs, st) : 0) + '<span class="u">%</span>';
+    },
+    paint: colorPaint
+  });
+
   /* ---------- 7 灯组矩阵 ---------- */
   function groupHtml(attrs) {
     var m = attrs.entity_members || [];

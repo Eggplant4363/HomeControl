@@ -1677,6 +1677,66 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lv-mdot.on { color: rgb(var(--lv-warm)); background: rgba(var(--lv-warm), .12); }
 .lv-mdot.na { opacity: .45; }
 
+/* ---------------- Lucian 移植三件套（拉绳吊灯 / 弹性开关 / 颜色杯） ---------------- */
+/* 拉绳吊灯：灯在 lv-wrap 顶部，木珠钮在灯下面，拉拽位移由 paint 绑定的 touch/mouse 写 transform */
+.lv-cord { width: 96px; height: 96px; }
+.lv-cord-bd {
+  position: relative; width: 24px; height: 34px; margin: -6px 0 0 0;
+  border: 0; padding: 0; background: none; transform-origin: 50% 0;
+}
+.lv-cord-bd svg { width: 18px; height: 28px; margin-left: 3px; }
+.lv-cord-bd.sw-a { animation: lv-sw-a .5s cubic-bezier(.34, 1.8, .5, 1); }
+.lv-cord-bd.sw-b { animation: lv-sw-b .5s cubic-bezier(.34, 1.8, .5, 1); }
+@keyframes lv-sw-a { 0% { transform: rotate(0); } 30% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
+@keyframes lv-sw-b { 0% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 60% { transform: rotate(4deg); } 100% { transform: rotate(0); } }
+
+/* 弹性开关：轨道 + 滑块；st 类临时拉宽滑块（回弹动画），叉/勾描边随状态过渡 */
+.lv-st {
+  position: relative; width: 84px; height: 44px; border-radius: 999px;
+  background: rgba(var(--surf), .16); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .6);
+}
+.lv-st::before {
+  content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit;
+  background: linear-gradient(135deg, #2FD8A8, #14B8A6 55%, #0EA5E9);
+  opacity: 0; transition: opacity .45s;
+}
+.lv-st.on::before { opacity: 1; }
+.lv-st-k {
+  position: absolute; top: 6px; left: 6px; width: 32px; height: 32px; border-radius: 999px;
+  background: #fff; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .3);
+  transition: left .5s cubic-bezier(.34, 1.56, .64, 1), width .18s;
+}
+.lv-st.on .lv-st-k { left: 46px; }
+.lv-st.st .lv-st-k { width: 44px; }
+.lv-st.on.st .lv-st-k { left: 34px; }
+.lv-st svg { width: 18px; height: 18px; fill: none; stroke-width: 3; stroke-linecap: round; }
+.lv-st-x { stroke: var(--text-4); stroke-dasharray: 14; stroke-dashoffset: 0; transition: stroke-dashoffset .3s; }
+.lv-st-v { stroke: #14B8A6; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .35s .1s; }
+.lv-st.on .lv-st-x { stroke-dashoffset: 14; }
+.lv-st.on .lv-st-v { stroke-dashoffset: 0; }
+.lv-st.mini { width: 44px; height: 24px; }
+.lv-st.mini .lv-st-k { top: 3px; left: 3px; width: 18px; height: 18px; box-shadow: none; }
+.lv-st.mini.on .lv-st-k { left: 23px; }
+.lv-st.mini svg { width: 12px; height: 12px; }
+.lv-st.mini.st .lv-st-k { width: 24px; }
+.lv-st.mini.on.st .lv-st-k { left: 17px; }
+
+/* 颜色杯：杯体 + 底部填色 + 色点行 + 滑动选中环（transform 位移，Chrome 60 可用） */
+.lv-color { display: flex; align-items: center; }
+.lv-color-cup {
+  position: relative; width: 40px; height: 72px; margin-right: 16px;
+  border-radius: 8px 8px 14px 14px; overflow: hidden; background: rgba(var(--surf), .14);
+}
+.lv-color-fill { position: absolute; left: 0; right: 0; bottom: 0; top: 0; transition: background-color .6s; }
+.lv-color-row { position: relative; display: flex; align-items: center; }
+.lv-color-ring {
+  position: absolute; left: -2px; top: 50%; width: 28px; height: 28px; margin-top: -14px;
+  border-radius: 999px; box-shadow: 0 0 0 2px var(--text-2);
+  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1);
+}
+.lv-color-d { width: 24px; height: 24px; margin-right: 10px; border: 0; padding: 0; border-radius: 999px; }
+
 /* 关闭系统动画：把所有动画/过渡压到 0（设置里「关闭系统动画」开着时） */
 html.no-anim *, html.no-anim *::before, html.no-anim *::after {
   animation-duration: .001s !important;
