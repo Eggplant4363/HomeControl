@@ -40,8 +40,10 @@
     toast: function (m) { toast(m); },
     barHtml: function () { return barHtml(); },
     fmtTemp: function (t) { return fmtTemp(t); },
-    caps: function (id) { return climateTempCaps(id); },
-    dual: function (id) { return dualTarget(id); },
+    /* 插件钩子按实体 id 调用：这里负责把 id 换成 attrs 再问能力（原来直接把 id 当 attrs 传，
+       字符串上取不到 supported_features/temperature，空调卡永远走兜底分支、弧环画不出来） */
+    caps: function (id) { return climateTempCaps(attrsOf(id)); },
+    dual: function (id) { return dualTarget(attrsOf(id)); },
     isBinary: function (t) { return binarySensor(t); },
     isNa: function (st) { return isNa(st); },
     hasBri: function (a) { return hasBrightness(a); },
@@ -93,6 +95,7 @@
     return 'light';
   }
   function pluginsSectionHtml() {
+    mktPvCleanup();   /* 上一轮预览临时注册的 def 先清掉，避免反复累积 */
     var h = '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     HC.defs.forEach(function (d) {
       h += '<div class="mkt-card">' + mktPreviewHtml({ id: d.id, name: d.name, version: d.version, sizes: d.sizes, types: [pickType(d)] }, d) +
@@ -151,36 +154,92 @@
     camera: { name: '预览摄像头', st: 'streaming', attrs: {} },
     switch: { name: '预览开关', st: 'on', attrs: {} }
   };
-  /* 预览=真渲染：拉到插件代码就在隔离 window 里跑一遍拿钩子，用样本实体渲染卡面；
-     代码没到退索引 preview 图，再退形状占位 */
+  /* 预览 = 真卡面缩样：用样本实体 + 插件钩子跑真实 tileHtml，插入后 mktPreviewPaint
+     把几何变量缩到预览框、updateTile 补画动态部分（亮度条/弧环/大数值）。
+     老版只跑静态钩子：亮度条恒空、空调弧环恒占位，看不出装好之后的样子。
+     兜底链：真卡面渲染失败 → 索引 preview 图 → 类型形状占位 */
+  function mktPvCleanup() {
+    for (var i = HC.defs.length - 1; i >= 0; i--) {
+      if (HC.defs[i].__mktPv) HC.defs.splice(i, 1);
+    }
+  }
   function mktPreviewHtml(pg, cap0) {
     var t = (pg.types && pg.types[0]) || 'light';
     var sz = (pg.sizes && pg.sizes[0]) || [1, 1];
     var cls = 'mkt-pv' + (sz[0] > 1 ? ' wide' : '') + (sz[1] > 1 ? ' tall' : '');
     var code = S.mktCode && S.mktCode[pg.id];
-    var inner = '';
     var cap = cap0 || null;
     if (!cap && code) {
       try {
         (new Function('window', code))({ HC: { api: HC.api, define: function (d) { cap = d; } } });
       } catch (e) { }
     }
-    if (cap) {
-        var pv = MKT_SAMPLE[t] || MKT_SAMPLE.light;
-        var tile = { type: t, entity: '__mkt_pv__', name: pv.name, dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: pv.attrs.device_class || '' };
-        try {
-          inner = cap.html
-            ? cap.html(tile, pv.st, pv.attrs, { span: sz[0], rows: sz[1], tiny: sz[0] === 1 && sz[1] === 1, half: false, editing: false })
-            : (cap.mid ? cap.mid(tile, pv.attrs) : '') +
-              '<div class="t-val" data-role="val">' + (cap.val ? cap.val(tile, pv.st, pv.attrs) : valHtml(tile, pv.st, pv.attrs)) + '</div>';
-        } catch (e) { inner = ''; }
-    }
+    var inner = '';
+    var ent = '__mkt_pv_' + pg.id;
+    var pv = MKT_SAMPLE[t] || MKT_SAMPLE.light;
+    try {
+      S.states[ent] = { entity_id: ent, state: pv.st, attributes: pv.attrs };
+      var tile = { type: t, entity: ent, name: pv.name, dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: pv.attrs.device_class || '' };
+      var item = { tile: tile, room: '', name: pv.name, pv: pv };
+      S.mktPv = S.mktPv || {};
+      S.mktPv[ent] = item;
+      if (cap && cap0 == null) {
+        /* 市场插件：临时注册 def（只命中本预览实体，不会抢真实卡片），HC.find/sizes 走它的钩子 */
+        HC.defs.push({
+          id: pg.id + ':pv', name: pg.name, version: pg.version, __mktPv: true,
+          match: function (tl) { return tl.entity === ent && (!cap.match || cap.match(tl)); },
+          sizes: cap.sizes, html: cap.html, mid: cap.mid, val: cap.val
+        });
+      }
+      var wasEd = S.editing; S.editing = false;
+      inner = tileHtml(item);
+      S.editing = wasEd;
+    } catch (e) { inner = ''; }
     if (!inner) {
       inner = pg.preview
         ? '<img class="mkt-pv-img" src="' + esc(pg.preview) + '" alt="">'
         : '<div class="mkt-pv-ph">' + svg(iconFor({ type: t })) + '<span>' + esc(t) + '</span></div>';
     }
     return '<div class="' + cls + '">' + inner + '</div>';
+  }
+  /* 预览卡面插入后补画：几何变量原本挂在 #grid 上，预览框在网格外继承不到，
+     按预览框实际尺寸重算一份；再 updateTile 补数值/亮度条/弧环。每个节点只画一次。 */
+  function mktPreviewPaint() {
+    var items = S.mktPv || {};
+    var boxes = document.querySelectorAll('.mkt-pv .tile');
+    for (var i = 0; i < boxes.length; i++) {
+      var node = boxes[i];
+      if (node.__pv) continue;
+      node.__pv = 1;
+      var item = items[node.getAttribute('data-entity')];
+      if (!item) continue;
+      /* 全量状态推送会把假实体样本冲掉（S.states 整体替换）：补画前重新注入一份 */
+      if (item.pv) S.states[item.tile.entity] = { entity_id: item.tile.entity, state: item.pv.st, attributes: item.pv.attrs };
+      var box = node.parentNode;
+      var bw = box.clientWidth || 200, bh = box.clientHeight || 96;
+      var cn = node.className;
+      var sm = /span-(\d+)/.exec(cn), span = sm ? +sm[1] : 1;
+      var rm = /rows-(\d+)/.exec(cn), rows = rm ? +rm[1] : 1;
+      var units = cn.indexOf('half') >= 0 ? 1 : (rows > 1 ? rows : 1);
+      var unit = bh / units;
+      var cellw = bw / span;
+      var szp = prefs().size, k = szp === 'sm' ? 0.86 : szp === 'lg' ? 1.14 : 1;
+      var fsz = Math.round(Math.min(300, Math.max(110, (Math.min(cellw, bh) - 14) * k)));
+      var fszT = Math.round(Math.min(120, Math.max(64, (unit - 14) * k * 1.1)));
+      var fk = num(prefs().fontScale, 100);
+      var vars = {
+        '--fsz': fsz + 'px', '--fsz-t': fszT + 'px',
+        '--fsz-n': Math.round(fsz * .086 * fk / 100) + 'px',
+        '--fsz-v': Math.round(fszT * .38 * fk / 100) + 'px',
+        '--fsz-s': Math.round(fsz * .068 * fk / 100) + 'px',
+        '--cellw': Math.round(bw + 28) + 'px', '--cellh': Math.round(bh + 28) + 'px',
+        '--unit': Math.round(unit) + 'px', '--k': String(k)
+      };
+      for (var v in vars) node.style.setProperty(v, vars[v]);
+      node.style.width = '100%';
+      node.style.height = '100%';
+      updateTile(node, item);
+    }
   }
   function mktInstalled(id) {
     for (var i = 0; i < HC.defs.length; i++) if (HC.defs[i].id === id) return true;
@@ -6583,6 +6642,8 @@ function bindDim() {
     html += '<div class="set-shell">' + settingsTabsHtml() +
       '<div class="set-main"><div class="set-title">' + esc(meta.t) + '</div>' +
       settingsSectionHtml(tab) + '</div></div>';
+    /* 插件预览的真卡面要等插入 DOM 后才能量尺寸补画（所有 panelSheetHtml 调用点都覆盖） */
+    setTimeout(mktPreviewPaint, 0);
     return html;
   }
 

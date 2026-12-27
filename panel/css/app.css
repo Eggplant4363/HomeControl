@@ -224,11 +224,10 @@ body::before { content: none; }
 .mkt-grid { display: flex; flex-wrap: wrap; margin-top: 8px; }
 .mkt-card { width: 47%; margin: 0 6% 14px 0; background: var(--card); border-radius: 14px; padding: 10px; }
 .mkt-card:nth-child(2n) { margin-right: 0; }
-.mkt-pv { min-height: 84px; border-radius: 10px; background: var(--bg-deep); padding: 10px; overflow: hidden; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+.mkt-pv { height: 96px; border-radius: 10px; background: var(--bg-deep); padding: 8px; overflow: hidden; border: 1px solid rgba(var(--line-rgb),.45); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
 .mkt-pv > * { width: 100%; }
-.mkt-pv.wide { min-height: 44px; }
-.mkt-pv.tall { min-height: 132px; }
-.mkt-pv .t-val { font-size: 20px; font-weight: 700; }
+.mkt-pv.wide { height: 58px; }
+.mkt-pv.tall { height: 128px; }
 .mkt-pv-ph { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; height: 64px; opacity: .55; }
 .mkt-pv-ph svg { width: 22px; height: 22px; margin-right: 6px; }
 .mkt-pv-img { width: 100%; border-radius: 8px; }

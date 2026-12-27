@@ -1906,8 +1906,9 @@ api.setMktRemote([
 ]);
 var mk = api.pluginsSectionHtml();
 ok(mk.indexOf('mkt-type:light') >= 0 && mk.indexOf('mkt-type:sensor') >= 0, '市场出类型筛选 chips');
-ok(mk.indexOf('mkt-pv-img') >= 0, '有 preview 的条目出预览图');
-ok(mk.indexOf('mkt-pv-ph') >= 0, '无 preview 无代码的条目出形状占位');
+ok(mk.indexOf('tile type-light') >= 0, '市场条目出真卡面缩样（预览不再只跑静态钩子）');
+ok(mk.indexOf('tile type-sensor') >= 0, '无代码条目也退真卡面');
+ok(mk.indexOf('__mkt_pv_hc.card.x') >= 0, '预览假实体按插件隔离');
 ok(mk.indexOf('2×1') >= 0, '市场条目出尺寸元数据');
 ok(mk.indexOf('mkt-card') >= 0, '市场出预览卡网格');
 api.setMktRemote(null);
@@ -1920,7 +1921,6 @@ if (failed === 0) {
   console.log(failed + ' failed, ' + passed + ' passed');
   process.exit(1);
 }
-
 
 
 
