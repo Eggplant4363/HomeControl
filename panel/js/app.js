@@ -5346,7 +5346,7 @@
   /* 防烧屏：确定性轮换整体位移。静态的时钟/卡片边框不会一直压在同一个物理像素上。
    * 13×13 偏移循环覆盖 ±12px（maxShift=2）；refreshEveryMin 是低频整页刷新，
    * 补充消除 LCD 残影，默认 90 分钟。transform 只作用 #app 合成层，不触发整页布局；
-   * scale 按位移范围与视口短边现算（不再是写死的 1.02），盖住位移露出的边缘。 */
+   * 只 translate 不 scale——露出的边与 body 同色，缩放反而会裁掉内边距里的内容。 */
   function burnRefreshDue(now) {
     var min = num(cfg.burnIn && cfg.burnIn.refreshEveryMin, 0);
     return min > 0 && now - S.refreshAt >= min * 60000;
@@ -5357,10 +5357,10 @@
     var bi = cfg.burnIn || {};
     var every = Math.max(10, num(bi.shiftEverySec, 60));
     var max = Math.min(2, Math.max(1, num(bi.maxShift, 2)));
-    /* scale 盖住最大位移：短边每侧至少多出 range+2px，避免露出底色 */
-    var range = 6 * max;
-    var vw = window.innerWidth || 1, vh = window.innerHeight || 1;
-    var burnScale = 1 + (2 * range + 4) / Math.min(vw, vh);
+    /* 不 scale：位移露出的边是 body 的 --bg，与页面同色、看不见（dim/sheet 等
+       弹层都是 #app 的兄弟节点，不受 transform 影响）；scale 反而把 #app 的
+       24px 内边距压薄，负向位移时裁掉时钟/右缘按钮（左上角缺块的根因）。
+       只 translate：内边距 24 ≥ 位移 12 + 余量 12。 */
     var app = document.getElementById('app');
     if (!app) return;
     startBurnRefresh();
@@ -5379,8 +5379,7 @@
       S.shiftIndex = (S.shiftIndex + 1) % BURN_IN_OFFSETS.length;
       var dx = BURN_IN_OFFSETS[idx][0] * max;
       var dy = BURN_IN_OFFSETS[idx][1] * max;
-      /* 缩一点点盖住位移留下的边，不然边缘会露出底色 */
-      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + burnScale.toFixed(4) + ')';
+      app.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
       actLog('shift ' + dx + ',' + dy);
     };
     step();
