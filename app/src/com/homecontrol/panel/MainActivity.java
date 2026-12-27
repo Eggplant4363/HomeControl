@@ -103,6 +103,10 @@ public class MainActivity extends Activity {
     private volatile int lastBriPct = -1;
     /** 面板自己想要的亮度（JS setBrightness 设的），回家亮屏时按它恢复，而不是 -1 */
     private volatile int wantBriPct = -1;
+    /** 光线传感器：缓存最近一次照度（lux，-1 = 无传感器/还没读数），面板「光线传感器自动亮度」用 */
+    private android.hardware.SensorManager lightSensorMgr;
+    private android.hardware.SensorEventListener lightListener;
+    private volatile float lastLux = -1f;
     /** MQTT 节点（HA 控制本机音乐）：配置在 /sdcard/HomeControl/mqtt.json，页面就绪后自动起 */
     private volatile MqttClient mqtt = null;
 
@@ -269,6 +273,23 @@ public class MainActivity extends Activity {
         PanelLog.write("boot", "start model=" + Build.MODEL + " device=" + Build.DEVICE
                 + " sdk=" + Build.VERSION.SDK_INT + " ver=" + pkgVersion() + "/" + pkgVersionCode()
                 + " heap=" + (Runtime.getRuntime().maxMemory() / 1024L) + "K");
+        /* 光线传感器：面板「光线传感器自动亮度」读照度用；注册一次全应用生命周期，传感器本身低功耗 */
+        try {
+            lightSensorMgr = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            if (lightSensorMgr != null) {
+                android.hardware.Sensor ls = lightSensorMgr.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT);
+                if (ls != null) {
+                    lightListener = new android.hardware.SensorEventListener() {
+                        @Override public void onSensorChanged(android.hardware.SensorEvent e) { lastLux = e.values[0]; }
+                        @Override public void onAccuracyChanged(android.hardware.Sensor s, int accuracy) { }
+                    };
+                    lightSensorMgr.registerListener(lightListener, ls, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+                    Log.i(TAG, "light sensor registered");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "light sensor failed: " + t);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // wall panel: come up over the keyguard and wake the screen ourselves
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -1093,6 +1114,7 @@ public class MainActivity extends Activity {
         PanelLog.write("exit", "onDestroy (clean)");
         ui.removeCallbacksAndMessages(null);        /* 看门狗/重试/横幅的 pending 回调全部作废 */
         try { netPool.shutdownNow(); } catch (Throwable t) { }
+        try { if (lightSensorMgr != null && lightListener != null) lightSensorMgr.unregisterListener(lightListener); } catch (Throwable t) { }
         try {
             if (mqtt != null) mqtt.stop();
         } catch (Throwable t) { }
@@ -1511,6 +1533,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int brightnessPct() {
             return currentBrightnessPct();
+        }
+        /** 环境光传感器照度（lux）；无传感器或还没读数时返回 -1 */
+        @JavascriptInterface
+        public int lightLux() {
+            float v = lastLux;
+            return v < 0 ? -1 : Math.round(v);
         }
         /** 离家熄屏 / 在家亮屏：面板按 HA 的 person.* 决定，offMs 是没人碰屏幕多久后熄灭 */
         @JavascriptInterface

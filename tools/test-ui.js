@@ -1716,8 +1716,21 @@ eq(abCalls[0], 1, '泵：离家亮度 >100 收进 100%');
 const abJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
 ok(abJs.indexOf('if (hm !== S.briMin) { S.briMin = hm; autoBriPump(false); }') >= 0, 'tick：分钟变化时泵自动亮度');
 ok(abJs.indexOf('/* 自动亮度同样跟着人员状态走 */') >= 0, 'renderWho：人员状态变化立即泵');
-ok(abJs.indexOf("key === 'awayBri') autoBriPump(true);") >= 0, 'setPref：自动亮度设置改动立即重算');
+ok(abJs.indexOf("key === 'briSensor') autoBriPump(true);") >= 0, 'setPref：自动亮度设置改动立即重算');
 ok(abJs.indexOf('S.briAutoReal = null;') >= 0, 'enterDim：熄屏期间暂停自动规则');
+
+/* 光线传感器模式：开着跟环境光走、压过时段规则；读不到传感器退回时段规则 */
+setBriPrefs({ autoBriNight: true, nightBriStart: (abCurMin - 5 + 1440) % 1440, nightBriEnd: (abCurMin + 5) % 1440, nightBri: 20, autoBriAway: false, briSensor: true, bright: 100 });
+windowStub.AndroidBridge.lightLux = function () { return 0; };
+eq(api.autoBriWant(), 'sensor:5', '传感器：0 lux → 5%（压过夜间规则）');
+windowStub.AndroidBridge.lightLux = function () { return 200; };
+eq(api.autoBriWant(), 'sensor:100', '传感器：200 lux → 唤醒亮度');
+windowStub.AndroidBridge.lightLux = function () { return -1; };
+eq(api.autoBriWant(), 'night:20', '传感器：读不到 → 退回夜间规则');
+delete windowStub.AndroidBridge.lightLux;
+setBriPrefs({ autoBriNight: true, nightBriStart: (abCurMin - 5 + 1440) % 1440, nightBriEnd: (abCurMin + 5) % 1440, nightBri: 20, autoBriAway: false, briSensor: false, bright: 100 });
+eq(api.autoBriWant(), 'night:20', '传感器：关着 → 夜间规则照常');
+ok(abJs.indexOf("pickRowHtml('dimBri')") >= 0, '设置页：空闲调暗亮度行存在');
 
 /* 还原现场 */
 windowStub.AndroidBridge = savedBridge;

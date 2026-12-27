@@ -1600,7 +1600,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, dimBri: 35, briSensor: false, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
       /* 界面设计：字号无级调节（100=默认，按 4% 步进）、圆角档位（10/16/22）、无障碍大按钮 */
       fontScale: 100, radius: 'md', a11y: false,
       /* 23 闹钟卡：每天重复的本地闹钟（到点弹提醒） */
@@ -1645,7 +1645,8 @@
     if (key === 'radius') applyRadius();
     /* 自动亮度的几个键改了就立刻重算：开关一开、时间/亮度一改，屏幕马上照新规则走 */
     if (key === 'autoBriNight' || key === 'nightBriStart' || key === 'nightBriEnd' ||
-        key === 'nightBri' || key === 'autoBriAway' || key === 'awayBri') autoBriPump(true);
+        key === 'nightBri' || key === 'autoBriAway' || key === 'awayBri' ||
+        key === 'briSensor') autoBriPump(true);
     /* 皮肤换了就把 HA 那个夜间开关立刻同步出去，不用等 60 秒的定时上报 */
     if (key === 'theme') reportSelf();
   }
@@ -5198,11 +5199,11 @@
   function enterDim() {
     /* 背光优先级（2026-12-17 需求）：夜间/离家自动调暗 ＞ 空闲遮罩亮度。
        规则命中时遮罩背光跟着规则走（夜间 5% 就是真 5%，不再被遮罩兜底的 35% 顶掉）；
-       没有规则命中才用 dim.brightness（config.js 可配，默认 0.35）。 */
+       没有规则命中才用「空闲调暗亮度」偏好 dimBri（设置页可配，默认 35%）。 */
     var sig = autoBriWant();
     actLog('dim enter' + (sig ? ' ' + sig : ''));
     S.briAutoReal = null;                        /* 遮罩态泵不碰亮度；exitDim 时再按规则重评 */
-    setBacklight(sig ? parseInt(sig.split(':')[1], 10) / 100 : num(dimCfg().brightness, 0.35));
+    setBacklight(sig ? parseInt(sig.split(':')[1], 10) / 100 : Math.max(1, Math.min(100, num(prefs().dimBri, 35))) / 100);
     if (S.sheetItem || S.sheetEntity) { scheduleDim(); return; }
     if (el.dim) {
       /* 纯黑不透明：以前按 level/nightLevel 写成半透明，底下卡片的残影会透出来 */
@@ -5913,9 +5914,26 @@ function bindDim() {
     }
     return home === 0 && away > 0;
   }
-  /** 当前规则签名：'' = 无规则（屏幕跟「唤醒亮度」基线走）；两条同时命中按离家算 */
+  /* 光线传感器模式：开着时亮度跟环境光走（压过夜间/离家的时段规则）；
+     桥不在或读不到传感器（-1）自动退回时段规则。对数曲线：0 lux → 5%，≥200 lux → 唤醒亮度。 */
+  function sensorBriPct() {
+    var b = window.AndroidBridge;
+    if (!b || !b.lightLux) return -1;
+    try {
+      var lux = parseInt(b.lightLux(), 10);
+      if (!isFinite(lux) || lux < 0) return -1;
+      var lo = 5, hi = Math.max(1, Math.min(100, num(prefs().bright, 100)));
+      var t = Math.log(1 + Math.min(lux, 200)) / Math.log(201);
+      return Math.max(lo, Math.min(hi, Math.round(lo + (hi - lo) * t)));
+    } catch (e) { return -1; }
+  }
+  /** 当前规则签名：'' = 无规则（屏幕跟「唤醒亮度」基线走）；传感器模式优先；时段规则两条同时命中按离家算 */
   function autoBriWant() {
     var p = prefs();
+    if (p.briSensor) {
+      var sp = sensorBriPct();
+      if (sp > 0) return 'sensor:' + sp;
+    }
     if (autoBriAwayOn()) return 'away:' + Math.max(1, Math.min(100, num(p.awayBri, 10)));
     if (autoBriNightOn()) return 'night:' + Math.max(1, Math.min(100, num(p.nightBri, 20)));
     return '';
@@ -5958,6 +5976,7 @@ function bindDim() {
     fontScale:     { label: '界面字号', min: 80, max: 130, step: 4, text: function (v) { return v + '%'; } },
     alarmTime:     { label: '闹钟时间', time: true },
     bright:        { label: '唤醒亮度', min: 5, max: 100, text: pctText },
+    dimBri:        { label: '空闲调暗亮度', min: 5, max: 100, text: pctText },
     nightBri:      { label: '夜间亮度', min: 5, max: 50, text: pctText },
     awayBri:       { label: '离家亮度', min: 5, max: 50, text: pctText },
     battLow:       { label: '开始充电', min: 15, max: 90, text: pctText },
@@ -6381,6 +6400,7 @@ function bindDim() {
     if (tab === 'screen') {
       return '<div class="set-sec">屏幕</div>' +
         segRow('空闲自动调暗', 'autoDim', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
+        pickRowHtml('dimBri') +
         segRow('离家熄屏 · 回家亮屏', 'awayScreen', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         pickRowHtml('awayOff') +
         screenAuthRow() +
@@ -6392,6 +6412,7 @@ function bindDim() {
         pickRowHtml('nightBri') +
         segRow('离家自动调暗', 'autoBriAway', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         pickRowHtml('awayBri') +
+        segRow('光线传感器自动亮度', 'briSensor', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('夜间调暗', 'night', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('防烧屏位移', 'burn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         segRow('待机天气', 'wxOn', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
@@ -6868,7 +6889,7 @@ function bindDim() {
       if (act === 'pref-reset') {
         resetPrefs();
         applyBattSoft();   /* 软件停充被重置回「关」：若正停充就恢复充电 */
-        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'battSoft', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri', 'animOff', 'cpuPerf', 'battWhitelist'].forEach(repaintSegRow);
+        ['cols', 'size', 'sensors', 'offline', 'tap', 'undo', 'autoDim', 'bright', 'night', 'burn', 'awayScreen', 'awayOff', 'entRefresh', 'lyricSize', 'battLow', 'battHigh', 'battSoft', 'autoBriNight', 'nightBriStart', 'nightBriEnd', 'nightBri', 'autoBriAway', 'awayBri', 'briSensor', 'animOff', 'cpuPerf', 'battWhitelist'].forEach(repaintSegRow);
         scheduleEntityRefresh();
         applyScreenPolicy();
         autoBriPump(true);   /* 恢复默认后规则全关：把压着的亮度放回基线 */
