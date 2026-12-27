@@ -213,11 +213,16 @@ api.setStates({
 var readHtml = api.tileHtml({ tile: { entity: 'sensor.bed', type: 'sensor', name: '卧室温度' }, room: '' });
 ok(readHtml.indexOf('t-big') > -1, '1×1 传感卡：大字读数模板（t-big）');
 ok(readHtml.indexOf('21.5') > -1, '1×1 传感卡：读数写进模板');
-var ctrlHtml = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
+/* 1×1 控制卡圆钮模板用开关验：灯卡现在能力驱动自动选脸（1×1 → 光晕变体） */
+api.setStates({ 'switch.sw1': { entity_id: 'switch.sw1', state: 'on', attributes: {} } });
+var ctrlHtml = api.tileHtml({ tile: { entity: 'switch.sw1', type: 'switch', name: '主灯' }, room: '' });
 ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）');
 ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
+var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
+ok(litTiny.indexOf('lv-core') > -1, '1×1 灯自动选脸：光晕变体接管');
+ok(litTiny.indexOf('t-round') === -1, '1×1 灯不再走宿主圆钮模板');
 
 /* 8. scene 不应被当成自动化 */
 ok(!api.isAuto({ entity: 'scene.movie' }), 'scene 不被当作自动化');

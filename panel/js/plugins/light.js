@@ -11,6 +11,7 @@
   /* 默认卡面（注册序第一 = 「自动」命中它）：数值 + 亮度条骨架 */
   HC.define({
     id: 'hc.card.light', name: '灯卡', version: '1.2.0', kind: 'bundled',
+    meta: { caps: ['bri'], fallback: true },
     match: function (tile) { return tile.type === 'light'; },
     mid: function () {
       return '<div class="t-val" data-role="val"></div>' + api.barHtml();
@@ -69,9 +70,11 @@
   }
   HC.define({
     id: 'hc.card.light.halo', name: '灯卡·光晕', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['bri'], sizes: ['1x1'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      var body = o.tiny || o.half
+      if (o.half) return '';   /* 半高列表行弃权，落回宿主模板 */
+      var body = o.tiny
         ? '<div class="t-core lv-core">' + haloSvg(32, 26, 24, 1.4) + '</div>' +
           '<div class="t-line" data-role="cardname"></div>'
         : head(tile) +
@@ -119,9 +122,11 @@
   }
   HC.define({
     id: 'hc.card.light.ring', name: '灯卡·亮度环', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['bri'], sizes: ['2x2'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      var core = o.tiny || o.half
+      if (o.half) return '';
+      var core = o.tiny
         ? '<div class="t-core lv-core">' + ringSvg(false) + '</div><div class="t-line" data-role="cardname"></div>'
         : head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + ringSvg(true) + '</div></div>';
       return core;
@@ -141,9 +146,11 @@
   }
   HC.define({
     id: 'hc.card.light.band', name: '灯卡·光带', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['bri'], sizes: ['2x1'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      if (o.tiny || o.half) {
+      if (o.half) return '';
+      if (o.tiny) {
         return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + bandHtml() + '</div>' +
           '<div class="t-line" data-role="cardname"></div>';
       }
@@ -181,9 +188,11 @@
   }
   HC.define({
     id: 'hc.card.light.ct', name: '灯卡·色温', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['ct'], sizes: ['2x1'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      if (o.tiny || o.half) {
+      if (o.half) return '';
+      if (o.tiny) {
         return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + ctHtml() + '</div>' +
           '<div class="t-line" data-role="cardname"></div>';
       }
@@ -217,9 +226,11 @@
   }
   HC.define({
     id: 'hc.card.light.shade', name: '灯卡·灯罩', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['bri'], sizes: ['2x2'] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      var body = o.tiny || o.half
+      if (o.half) return '';
+      var body = o.tiny
         ? '<div class="t-core lv-core">' + shadeSvg() + '</div><div class="t-line" data-role="cardname"></div>'
         : head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + shadeSvg() +
           '<div class="t-val lv-val" data-role="val"></div></div></div>';
@@ -251,9 +262,11 @@
   }
   HC.define({
     id: 'hc.card.light.flow', name: '灯卡·流光', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['effect'], sizes: ['2x1'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      if (o.tiny || o.half) {
+      if (o.half) return '';
+      if (o.tiny) {
         return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + '</div><div class="t-line" data-role="cardname"></div>';
       }
       return head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + flowHtml(attrs) +
@@ -287,9 +300,11 @@
   }
   HC.define({
     id: 'hc.card.light.group', name: '灯卡·灯组', version: '1.0.0', kind: 'bundled',
+    meta: { caps: ['members'], sizes: ['2x2'], pref: 5 },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, o) {
-      if (o.tiny || o.half) {
+      if (o.half) return '';
+      if (o.tiny) {
         return '<div class="t-core lv-core">' + haloSvg(32, 24, 22, 1.3) + '</div><div class="t-line" data-role="cardname"></div>';
       }
       return head(tile) + '<div class="tile-mid"><div class="lv-wrap">' + groupHtml(attrs) +

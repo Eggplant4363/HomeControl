@@ -12,18 +12,51 @@
     for (var i = 0; i < HC.defs.length; i++) if (HC.defs[i].id === d.id) { HC.defs[i] = d; return; }
     HC.defs.push(d);
   };
-  HC.find = function (tile) {
-    /* 用户手选的卡风格优先（编辑态→风格）；没选按注册序第一个 match */
+  /* 实体能力集合：插件 meta.caps 靠它竞争「自动卡面」，风格弹层也靠它过滤候选 */
+  function entityCaps(id) {
+    var a = attrsOf(id), modes = a.supported_color_modes || [];
+    var i, color = false;
+    for (i = 0; i < modes.length; i++) if (modes[i] === 'rgb' || modes[i] === 'xy' || modes[i] === 'hs') color = true;
+    return {
+      bri: hasBrightness(a),
+      ct: a.color_temp != null || modes.indexOf('color_temp') >= 0,
+      color: color,
+      effect: (a.effect_list || []).length > 0,
+      members: (a.entity_members || []).length > 0
+    };
+  }
+  HC.find = function (tile, size) {
+    /* 用户手选的卡风格优先（编辑态→风格）；没选时能力驱动自动选脸 */
     var e = editState();
     var pid = e.pid && tile && e.pid[tile.entity];
     if (pid) {
       for (var j = 0; j < HC.defs.length; j++) if (HC.defs[j].id === pid) return HC.defs[j];
     }
+    var cands = [];
     for (var i = 0; i < HC.defs.length; i++) {
       var d = HC.defs[i];
-      if (d.match && d.match(tile)) return d;
+      if (d.match && d.match(tile)) cands.push(d);
     }
-    return null;
+    if (!cands.length) return null;
+    if (cands.length === 1) return cands[0];
+    /* meta.caps=这张脸画得了的能力，meta.pref=底权重，meta.sizes=适配尺寸，
+       meta.fallback=兜底脸（默认卡面）。分数 = pref + 3×覆盖 − 2×缺失 + 尺寸贴合 − 兜底惩罚；
+       没 meta 的 defs 保持注册序优先（分数 0，先注册者赢平局）。 */
+    var caps = entityCaps(tile.entity);
+    var sKey = size ? (size.half ? 'half' : size.span + 'x' + size.rows) : '';
+    var best = cands[0], bestScore = -1e9;
+    for (var k = 0; k < cands.length; k++) {
+      var d2 = cands[k], s = 0;
+      if (d2.meta && d2.meta.caps) {
+        var c2 = d2.meta.caps;
+        for (var q = 0; q < c2.length; q++) s += caps[c2[q]] ? 3 : -2;
+        s += d2.meta.pref || 0;
+        if (d2.meta.fallback) s -= 100;
+        if (d2.meta.sizes && sKey && d2.meta.sizes.indexOf(sKey) < 0) s -= 4;
+      }
+      if (s > bestScore) { bestScore = s; best = d2; }
+    }
+    return best;
   };
   /* 命中这张卡的全部插件（换风格的候选列表） */
   HC.all = function (tile) {
@@ -1088,7 +1121,7 @@
     if (m) m.textContent = (st === 'off' || st === 'unavailable') ? '关' : (HVAC[st] || st);
   }
 
-  function midHtml(tile) {
+  function midHtml(tile, size) {
     /* 23 闹钟卡：一行说明 */
     if (tile.entity === '__alarm__') {
       return '<div class="t-val" data-role="val"></div><div class="cfg-desc" style="padding:10px 2px">到点在本面板弹提醒；设置页可开关/改时间</div>';
@@ -1106,7 +1139,7 @@
       return '<div class="wx-days">' + (dh || '<div class="cfg-desc">暂无预报数据</div>') + '</div>';
     }
     /* 卡面委托给卡片插件（随包 js/plugins/*.js 或市场安装的）；没注册退回裸数值 */
-    var d = HC.find(tile);
+    var d = HC.find(tile, size);
     if (d && d.mid) return d.mid(tile, attrsOf(tile.entity));
     return '<div class="t-val" data-role="val"></div>';
   }
@@ -1349,13 +1382,16 @@
       : '';
     /* 整卡钩子：插件返回整个卡体（小米式卡片：作者自由排样式），
        核心只包外框（尺寸类、data-entity、编辑工具、拖把手） */
-    var defH = HC.find(tile);
-    if (defH && defH.html) {
+    var defH = HC.find(tile, { span: span, rows: rows });
+    /* 插件整卡钩子可以弃权（半高列表行这类宿主模板）：返回空就落回宿主默认排版 */
+    var bodyH = defH && defH.html
+      ? defH.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
+        { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing })
+      : '';
+    if (bodyH) {
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
         (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
-        defH.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
-          { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing }) +
-        tools + grip + '</div>';
+        bodyH + tools + grip + '</div>';
     }
     /* 半高卡：图标 + 名称，读数卡再带一个值（够不着圆钮/大字的排版） */
     if (half) {
@@ -1408,7 +1444,7 @@
             : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>')) +
       '</div>' +
       tools +
-      '<div class="tile-mid">' + midHtml(tile) + '</div>' +
+      '<div class="tile-mid">' + midHtml(tile, { span: span, rows: rows }) + '</div>' +
       grip +
       '</div>';
   }
@@ -1572,7 +1608,7 @@
       var dots = selDotsHtml(tile, st, attrs);
       if (dots) paintReadout(val, 't-dots', dots);
       else {
-        var dv = HC.find(tile);
+        var dv = HC.find(tile, { span: sp, rows: rw });
         var vh = (dv && dv.val) ? dv.val(tile, st, attrs) : valHtml(tile, st, attrs);
         paintReadout(val, tiny ? 't-big' + (isNa(st) ? ' muted' : '') : valClass(tile, st), vh);
       }
@@ -1581,7 +1617,7 @@
     /* 半高卡右侧的小读数 */
     var hval = tileChild(node, '[data-role="hval"]');
     if (hval) {
-      var dvH = HC.find(tile);
+      var dvH = HC.find(tile, { span: sp, rows: rw });
       paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''),
         dvH && dvH.val ? dvH.val(tile, st, attrs) : valHtml(tile, st, attrs));
     }
@@ -1630,7 +1666,7 @@
     }
 
     /* 插件增量更新钩子：卡面自定义节点（变体 SVG 等）随状态推送更新 */
-    var dvP = HC.find(tile);
+    var dvP = HC.find(tile, { span: sp, rows: rw });
     if (dvP && dvP.paint) {
       dvP.paint(node, st, attrs, { span: sp, rows: rw, tiny: tiny, half: half });
     }
@@ -3114,7 +3150,16 @@
     var tile = item.tile;
     var e = editState();
     var cur = e.pid && e.pid[tile.entity];
-    var list = HC.all(tile);
+    /* 按实体能力过滤候选：画不了的能力（无色温/无效果/无成员）就不列那张脸；
+       bri 不参与过滤——没亮度的灯也仍能用光晕/光带这类脸 */
+    var capsF = entityCaps(tile.entity);
+    var list = HC.all(tile).filter(function (d) {
+      if (!d.meta || !d.meta.caps) return true;
+      for (var i = 0; i < d.meta.caps.length; i++) {
+        if (d.meta.caps[i] !== 'bri' && !capsF[d.meta.caps[i]]) return false;
+      }
+      return true;
+    });
     var h = '<div class="cfg-head">卡片风格</div><div class="ed-list">';
     h += '<button class="ed-row' + (!cur ? ' on' : '') + '" data-act="card-style-auto">' +
       '<span class="ed-box">' + (!cur ? '✓' : '') + '</span>' +
