@@ -157,3 +157,13 @@ powershell -File tools\verify.ps1 -Serial A3P4661B1BA6
 | release 包里居然有 `MockHaServer` | debug 与 release 共用 `build\classes`，沙箱让那个目录删不干净，上一轮 debug 的 `.class` 被一起 dex 进去 | 已修：变体各用一套中间目录（`build` / `build-release`，后者已加进 `.gitignore`）；每次发版用 python 读 `classes.dex` 断言 `Lcom/homecontrol/panel/MockHaServer;` **不在** release 里 |
 | javac 报「内部类 MainActivity.Bridge 中的静态声明非法」 | 把 `contentLength()` 写成了 `private static`，而 `Bridge` 是**非静态**内部类 | 改成实例方法（内部类能直接调外层实例方法）；Java 8 + SDK 22 的约束要一起守 |
 | javac 报「字符文字的行结尾不合法」 | node 一次性脚本里用模板字面量写 Java 的 `'\n'`，`\n` 被 JS 展开成**真换行**，字符字面量被劈成两行 | 往 Java 源码里写转义要写 `'\\n'`；改完立刻 `build.ps1` 编译验证，别等真机 |
+
+---
+
+## 6. 2026-12-29 全面重构（行为不变，降低维护成本）
+
+- **死代码**：app.js 删 8 个零引用函数（mktInstalled/paintTileSpark/paintTileSub/paintTileSet/paintTileName/moveCard/openEditSheet/syncSegRows）；icons.js 删 up/down 两个未用图标键。CSS 未用类扫描为 0，无可删。
+- **app.js 模块化**：剥掉 IIFE，顶层声明进全局（唯一撞名 `stop` 遮蔽 window.stop，无外部调用，安全）；按连续行段**纯搬迁**出 9 个模块：hc-grid / hc-self / hc-sheet / hc-dim / hc-diag / hc-pick / hc-settings / hc-notifyhost / hc-events。app.js 8488 → 4768 行。模块必须排在 app.js **之前**（index.html / test-ui.js / lint-es5.js 三处同步）；test-ui 的源码断言改读「app.js + 模块」合并文本（readPanelSrc），Java 断言合并 MainActivity + Bridge（readJavaSrc）。
+- **Java**：Bridge 从 MainActivity 的私有内部类拆成同包顶层类 `Bridge.java`（1420 行，构造传 MainActivity，原 private 成员改包级）；MainActivity 2538 → 1156 行。逻辑零改动，build.ps1 编译过。
+- **tools**：11 个零引用一次性探针移入 `tools/legacy/`（附 README）；留下的脚本 node --check 全绿。
+- **质量门**：test-ui 926 过 / 1 既有失败（「未知标签兜底到关于」）；lint-es5 / lint-css 全过；平板部署无脚本错误、1370 实体加载、截图渲染正常。

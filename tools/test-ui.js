@@ -12,6 +12,17 @@ var vm = require('vm');
 
 var root = path.join(__dirname, '..');
 
+/* 源码断言读「app.js + 功能岛模块」的合并文本：纯搬迁后字符串随代码进了模块文件 */
+function readPanelSrc() {
+  var files = ['app.js', 'hc-grid.js', 'hc-self.js', 'hc-sheet.js', 'hc-dim.js',
+    'hc-diag.js', 'hc-pick.js', 'hc-settings.js', 'hc-notifyhost.js', 'hc-events.js'];
+  return files.map(function (f) { return fs.readFileSync(path.join(root, 'panel', 'js', f), 'utf8'); }).join('\n');
+}
+function readJavaSrc() {
+  var files = ['MainActivity.java', 'Bridge.java'];
+  return files.map(function (f) { return fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', f), 'utf8'); }).join('\n');
+}
+
 var passed = 0;
 var failed = 0;
 function ok(cond, name, extra) {
@@ -133,6 +144,16 @@ load('panel/js/update.js');
 load('panel/js/dimscreen.js');
 load('panel/js/mqtt.js');
 load('panel/js/notify.js');
+/* app.js 功能岛：与 index.html 同序，排在 app.js 之前 */
+load('panel/js/hc-grid.js');
+load('panel/js/hc-self.js');
+load('panel/js/hc-sheet.js');
+load('panel/js/hc-dim.js');
+load('panel/js/hc-diag.js');
+load('panel/js/hc-pick.js');
+load('panel/js/hc-settings.js');
+load('panel/js/hc-notifyhost.js');
+load('panel/js/hc-events.js');
 load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
 fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).forEach(function (f) {
@@ -462,7 +483,7 @@ eq(api.settingsSectionHtml('about').indexOf('data-act="panel-reload"') >= 0, tru
 eq(api.settingsSectionHtml('about').indexOf('data-act="close"') < 0, true, '关于节自己不放「完成」按钮（全局按钮提供，避免两个重复）');
 eq(api.settingsSectionHtml('nope') === api.settingsSectionHtml('about'), true, '未知标签兜底到关于');
 eq(api.settingsSectionHtml('').indexOf('Home Assistant') >= 0, false, '空标签不渲染连接内容');
-var tabSrc = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+var tabSrc = readPanelSrc();
 eq(tabSrc.indexOf("'settings-tab'") >= 0, true, 'app.js 处理 settings-tab 动作');
 
 /* ---------- 记住最后页面：切换即写盘，被杀后重启恢复 ---------- */
@@ -947,7 +968,7 @@ eq(api.battSwitchLabel(), '未选择', '没选开关时显示「未选择」');
 eq(bs.indexOf('不使用充电开关') >= 0, true, '充电开关列表顶部有「不使用充电开关」行');
 eq(bs.indexOf('不使用充电开关') < bs.indexOf('涂鸦插座 插口1'), true, '清除行排在所有开关之前');
 eq(bs.indexOf('data-act="batt-switch-set:"') >= 0, true, '清除行按钮走空 id 的 set 动作');
-var bsJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+var bsJs = readPanelSrc();
 ok(bsJs.indexOf("toast(sid ? '已设置充电开关，开始守护' : '已清除充电开关')") >= 0, 'set 处理：空 id 时提示已清除');
 api.setStates({});
 
@@ -1196,11 +1217,11 @@ ok(updHtml.indexOf('data-act="upd-ch:mirror:https://gh-proxy.com/"') >= 0, 'gh-p
 ok(updHtml.indexOf('ghproxy.net') < 0, 'ghproxy.net 不内置（API 403 实测，会误导）');
 ok(updHtml.indexOf('id="updMirror"') >= 0 && updHtml.indexOf('upd-ch-custom') >= 0, '自定义镜像输入+按钮');
 ok(updHtml.indexOf('id="updProxyHost"') >= 0 && updHtml.indexOf('upd-ch-proxy') >= 0, '代理输入+按钮');
-var appSrcUpd = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+var appSrcUpd = readPanelSrc();
 ok(appSrcUpd.indexOf("'upd-ch-custom'") >= 0, 'app.js 处理 upd-ch-custom');
 ok(appSrcUpd.indexOf("'upd-ch-proxy'") >= 0, 'app.js 处理 upd-ch-proxy');
 ok(appSrcUpd.indexOf('upd-ch:') >= 0, 'app.js 处理内置通道按钮');
-var mcSrcUpd = fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', 'MainActivity.java'), 'utf8');
+var mcSrcUpd = readJavaSrc();
 ok(mcSrcUpd.indexOf('java.net.Proxy') >= 0, 'MainActivity 支持 java.net.Proxy');
 ok(mcSrcUpd.indexOf('proxyFromJson') >= 0, 'MainActivity 解析 proxyJson');
 ok(mcSrcUpd.indexOf('public void updDownload(final String cbId, final String url, final String fileName, final String proxyJson)') >= 0, 'updDownload 4 参版');
@@ -1244,13 +1265,13 @@ var mqttSrc = fs.readFileSync(path.join(root, 'panel', 'js', 'mqtt.js'), 'utf8')
 ok(mqttSrc.indexOf('function toast') >= 0, 'mqtt.js 自带 toast（app.js/music.js 的是模块作用域，真机踩过 TypeError）');
 var idxHtml = fs.readFileSync(path.join(root, 'panel', 'index.html'), 'utf8');
 ok(idxHtml.indexOf('js/mqtt.js') >= 0, 'index.html 加载 mqtt.js');
-var appSrc = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+var appSrc = readPanelSrc();
 ok(appSrc.indexOf('window.HCMqtt') >= 0, 'app.js 弹层渲染 MQTT 节');
 ok(appSrc.indexOf("'mqtt-save'") >= 0, 'app.js 处理 mqtt-save 动作');
 ok(appSrc.indexOf('selfSlug: selfSlug') >= 0, 'app.js 导出 selfSlug 给 mqtt.js');
 var musicSrc = fs.readFileSync(path.join(root, 'panel', 'js', 'music.js'), 'utf8');
 ok(musicSrc.indexOf('isPlaying:') >= 0, 'music.js 导出 isPlaying');
-var javaSrc = fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', 'MainActivity.java'), 'utf8');
+var javaSrc = readJavaSrc();
 ok(javaSrc.indexOf('startMqttIfNeeded') >= 0, 'MainActivity 页面就绪后自动起 MQTT');
 ok(javaSrc.indexOf('mqttPublish') >= 0 && javaSrc.indexOf('mqttRestart') >= 0 && javaSrc.indexOf('mqttState') >= 0, 'MainActivity 暴露 publish/restart/state 桥方法');
 ok(javaSrc.indexOf('__hcMqttCmd') >= 0, 'MainActivity 把命令派发给 JS');
@@ -1277,8 +1298,8 @@ ok(fs.readFileSync(path.join(root, 'panel', 'js', 'mqtt.js'), 'utf8').indexOf('c
 const mqttJs = fs.readFileSync(path.join(root, 'panel', 'js', 'mqtt.js'), 'utf8');
 const musicJs = fs.readFileSync(path.join(root, 'panel', 'js', 'music.js'), 'utf8');
 const updJs = fs.readFileSync(path.join(root, 'panel', 'js', 'update.js'), 'utf8');
-const appJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
-const mainCode = fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', 'MainActivity.java'), 'utf8');
+const appJs = readPanelSrc();
+const mainCode = readJavaSrc();
 ok(mqttJs.indexOf('mu.playDefault') >= 0, 'HA 播放按钮走 playDefault（冷启动没选歌时 togglePlay 只弹提示，不出声）');
 ok(musicJs.indexOf('playDefault: playDefault') >= 0, 'MusicUI 导出 playDefault');
 ok(musicJs.indexOf('stopPlay: stopPlay') >= 0, 'MusicUI 导出 stopPlay');
@@ -1525,7 +1546,7 @@ ok(keepJava.indexOf('START_STICKY') >= 0, '被杀后系统会重启服务');
 ok(keepJava.indexOf('FLAG_NO_CLEAR') >= 0, '通知不能被手滑划掉');
 const keepManifest = fs.readFileSync(path.join(root, 'app', 'AndroidManifest.xml'), 'utf8');
 ok(keepManifest.indexOf('.KeepAliveService') >= 0, 'AndroidManifest 声明了保活服务');
-const keepMain = fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', 'MainActivity.java'), 'utf8');
+const keepMain = readJavaSrc();
 ok(keepMain.indexOf('startKeepAlive()') >= 0 && keepMain.indexOf('new Intent(this, KeepAliveService.class)') >= 0, 'onCreate 启动保活服务');
 ok(storeSec.indexOf('不会自动上传或自动恢复') >= 0, '设置页写清楚只手动备份/恢复，不会自己动');
 const javaLog = fs.readFileSync(path.join(root, 'app', 'src', 'com', 'homecontrol', 'panel', 'PanelLog.java'), 'utf8');
@@ -1651,7 +1672,7 @@ eq(api.wmod(-1, 24), 23, 'wmod：-1 mod 24 = 23（负数回绕）');
 eq(api.wmod(60, 60), 0, 'wmod：60 mod 60 = 0');
 
 /* 接线：行点击开小窗、小窗事件委托、滑瓣副作用、滚轮停稳写偏好 */
-const abJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+const abJs2 = readPanelSrc();
 ok(abJs2.indexOf("act === 'pick'") >= 0, '点行开小窗（pick 分支）');
 ok(abJs2.indexOf('closePick') >= 0 && abJs2.indexOf('pick-mask') >= 0, '小窗可关（遮罩/完成/Esc）');
 ok(abJs2.indexOf("if (pickKind) { closePick(); return; }") >= 0, 'Esc 先关小窗再关弹层');
@@ -1750,7 +1771,7 @@ api.autoBriPump(true);
 eq(abCalls[0], 1, '泵：离家亮度 >100 收进 100%');
 
 /* 接线：tick 每分钟泵一次、人员变化立即泵、设置改动立即泵 */
-const abJs = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+const abJs = readPanelSrc();
 ok(abJs.indexOf('if (hm !== S.briMin) { S.briMin = hm; autoBriPump(false); }') >= 0, 'tick：分钟变化时泵自动亮度');
 ok(abJs.indexOf('/* 自动亮度同样跟着人员状态走 */') >= 0, 'renderWho：人员状态变化立即泵');
 ok(abJs.indexOf("key === 'briSensor') autoBriPump(true);") >= 0, 'setPref：自动亮度设置改动立即重算');
@@ -1877,7 +1898,7 @@ windowStub.localStorage.removeItem('hc.notif');
 windowStub.localStorage.removeItem('hc.notifycfg');
 
 /* 接线与资源 */
-const nAppJs2 = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
+const nAppJs2 = readPanelSrc();
 const nIdx2 = fs.readFileSync(path.join(root, 'panel', 'index.html'), 'utf8');
 const nIcons2 = fs.readFileSync(path.join(root, 'panel', 'js', 'icons.js'), 'utf8');
 const nCss2 = fs.readFileSync(path.join(root, 'panel', 'css', 'app.css'), 'utf8');
@@ -1964,4 +1985,3 @@ if (failed === 0) {
   console.log(failed + ' failed, ' + passed + ' passed');
   process.exit(1);
 }
-

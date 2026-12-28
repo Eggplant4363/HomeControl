@@ -129,6 +129,16 @@
   <script src="js/weather.js"></script>
   <script src="js/mqtt.js"></script>
   <script src="js/notify.js"></script>
+  <!-- app.js 功能岛（纯搬迁，顶层声明进全局供彼此裸引用；必须排在 app.js 之前） -->
+  <script src="js/hc-grid.js"></script>
+  <script src="js/hc-self.js"></script>
+  <script src="js/hc-sheet.js"></script>
+  <script src="js/hc-dim.js"></script>
+  <script src="js/hc-diag.js"></script>
+  <script src="js/hc-pick.js"></script>
+  <script src="js/hc-settings.js"></script>
+  <script src="js/hc-notifyhost.js"></script>
+  <script src="js/hc-events.js"></script>
   <script src="js/app.js"></script>
   <!-- 卡片插件（随包）：卡面渲染注册进 HC 宿主；市场插件启动时从 hc.pluginStore 装载 -->
   <script src="js/plugins/light.js"></script>

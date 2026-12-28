@@ -35,8 +35,6 @@ window.ICONS = {
   moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
-  up: '<path d="M6 15l6-6 6 6"/>',
-  down: '<path d="M6 9l6 6 6-6"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="1.6"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   gear: '<circle cx="12" cy="12" r="2.4"/><circle cx="12" cy="12" r="6.4"/><path d="M12 5.6v-3M12 21.4v-3M5.6 12h-3M21.4 12h-3M7.5 7.5L5.4 5.4M18.6 18.6l-2.1-2.1M16.5 7.5l2.1-2.1M5.4 18.6l2.1-2.1"/>',
