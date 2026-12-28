@@ -22,7 +22,8 @@ const DEFAULT_FILES = ['panel/js/config.js', 'panel/js/icons.js', 'panel/js/layo
   'panel/js/hc-grid.js', 'panel/js/hc-self.js', 'panel/js/hc-sheet.js', 'panel/js/hc-dim.js',
   'panel/js/hc-diag.js', 'panel/js/hc-pick.js', 'panel/js/hc-settings.js', 'panel/js/hc-notifyhost.js',
   'panel/js/hc-events.js', 'panel/js/app.js',
-  'panel/js/plugins/light.js'];
+  'panel/js/plugins/light.js', 'panel/js/plugins/light-bar.js', 'panel/js/plugins/light-shade.js',
+  'panel/js/plugins/light-rays.js', 'panel/js/plugins/light-flame.js', 'panel/js/plugins/light-orb.js'];
 const FILES = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_FILES;
 
 /* 每条规则：正则 + 说明 + 允许的例外（有些字符出现在字符串/注释里是合法的，宁可人工复核）

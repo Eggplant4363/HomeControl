@@ -156,9 +156,10 @@ load('panel/js/hc-notifyhost.js');
 load('panel/js/hc-events.js');
 load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
-fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).forEach(function (f) {
-  if (/\.js$/.test(f)) load('panel/js/plugins/' + f);
-});
+/* 与 index.html 同序：light.js（默认脸）先注册，备选卡面随后（autoPick 同分先注册者赢） */
+var pvFiles = fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).filter(function (f) { return /\.js$/.test(f); });
+pvFiles.sort(function (a, b) { return (a === 'light.js' ? -1 : b === 'light.js' ? 1 : a < b ? -1 : 1); });
+pvFiles.forEach(function (f) { load('panel/js/plugins/' + f); });
 load('panel/js/music.js');   /* 「我喜欢」的行为断言要用 MusicUI 的收藏接口 */
 
 var api = windowStub.__PANEL_TEST__;
@@ -1914,7 +1915,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-ok(HCHost && HCHost.defs.length === 1 && HCHost.defs[0].id === 'hc.card.light.halo', '随包插件只剩光晕环（独特 ID）');
+ok(HCHost && HCHost.defs.length === 6 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 6 个（光晕环默认 + 5 备选，独特 ID）');
+var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
+ok(pvIds === 'hc.card.light.bar,hc.card.light.flame,hc.card.light.halo,hc.card.light.orb,hc.card.light.rays,hc.card.light.shade', '备选卡面 ID 齐全');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',

@@ -1651,6 +1651,37 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lv1-bulb.on { stroke: rgb(var(--lv-warm)); }
 .lv1-pct { fill: var(--text-2); font-size: var(--pct-fs, 13px); font-weight: 500; }
 
+/* ---------------- 灯插件 · 5 个备选卡面（光柱/灯罩/流光/烛火/光球） ----------------
+   共用骨架 .lfx-core 居中 SVG；各面只画自己的形，暖色走 --lv-warm。 */
+.lbar, .lshade, .lrays, .lflame, .lorb { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.lfx-core { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.lfx-svg { width: 84%; height: 84%; }
+/* 光柱：轨道淡槽 + 暖色柱 */
+.lbar-track { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 4; }
+.lbar-fill { fill: rgb(var(--lv-warm)); transition: opacity .18s ease; }
+/* 灯罩：吊线 + 梯形罩 + 光锥 */
+.lshade-cord { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
+.lshade-shade { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linejoin: round; transition: stroke .2s; }
+.lshade-shade.on { stroke: rgb(var(--lv-warm)); }
+.lshade-cone { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+.lshade-bulb { fill: none; stroke: var(--text-4); stroke-width: 3; transition: stroke .2s; }
+.lshade-bulb.on { stroke: rgb(var(--lv-warm)); }
+/* 流光：八向光线整组透明度 + 灯泡 */
+.lrays-rays { transition: opacity .2s; }
+.lrays-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round; }
+.lrays-bulb { fill: none; stroke: var(--text-4); }
+.lrays-bulb.on { stroke: rgb(var(--lv-warm)); }
+/* 烛火：烛身 + 火苗 + 光晕 */
+.lflame-body { fill: none; stroke: var(--text-4); stroke-width: 3.5; transition: stroke .2s; }
+.lflame-body.on { stroke: rgb(var(--lv-warm)); }
+.lflame-wick { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
+.lflame-flame { fill: rgb(var(--lv-warm)); transition: opacity .2s; }
+.lflame-flame.off { opacity: 0; }
+.lflame-glow { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+/* 光球：淡轨圈 + 三层同心暖圆 */
+.lorb-ring { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 4; }
+.lorb-core, .lorb-mid, .lorb-outer { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+
 /* ---------------- 插件整卡外标签（手机桌面式归一） ----------------
    整卡钩子的 .tile 是透明外框：唯一边框在卡面 t-surf（保持原 1×1 框不被压扁），
    名字 t-label 绝对定位挂在框外下方，宿主统一渲染（updateTile 填 data-role=cardname）。 */

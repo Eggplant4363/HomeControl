@@ -990,7 +990,7 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 ## 卡片插件开发（插件化架构）
 
-卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/*.js`（index.html 挂脚本）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。当前随包只有灯插件族（`light.js`）；climate/cover/sensor/camera/switch 插件已移出（0.7.178），这些类型回落宿主默认模板，旧文件在 git 历史里可找回。
+卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/*.js`（index.html 挂脚本）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。当前随包是灯插件族：光晕环 `light.js`（默认自动脸）+ 5 个 1×1 备选卡面 `light-bar/light-shade/light-rays/light-flame/light-orb`（手动选风格）；climate/cover/sensor/camera/switch 插件已移出（0.7.178），这些类型回落宿主默认模板，旧文件在 git 历史里可找回。
 
 ### 写一个卡片插件
 
@@ -1025,11 +1025,16 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 宿主网格：`span` = 1..cols 列（默认 4 列），`rows` ∈ {½, 1, 2}。½ 是列表行，变体用 `html` 弃权、不参与尺寸过滤；3 列宽需 cols ≥ 3。`meta.sizes` 不声明 = 任意尺寸都行（兜底脸就是这么用的）。
 
-随包插件当前只有灯卡一个（0.7.178 重新设计，其余类型已移出、回落宿主模板）：
+随包灯插件 6 个：光晕环为默认自动脸，其余 5 个是 1×1 备选卡面（编辑态选中卡→「风格」手动选）；其余类型已移出、回落宿主模板：
 
 | 插件 | 尺寸 | 能力 | 卡面 |
 | --- | --- | --- | --- |
 | 光晕环 `hc.card.light.halo` | 1×1 | 无要求（开/关即画） | 环 = 亮度计，中心灯泡字形 + 柔光晕，右上状态点，整卡可点切换；非 1×1 与灯组弃权落宿主 |
+| 光柱 `hc.card.light.bar` | 1×1 | 无要求 | 竖向亮度柱，柱身可拖调亮度，整卡可点切换 |
+| 灯罩 `hc.card.light.shade` | 1×1 | 无要求 | 吊灯罩 + 光锥，强度 = 亮度 |
+| 流光 `hc.card.light.rays` | 1×1 | 无要求 | 灯泡 + 八向放射光线，光线透明度 = 亮度 |
+| 烛火 `hc.card.light.flame` | 1×1 | 无要求 | 蜡烛火苗，火苗高度与光晕 = 亮度 |
+| 光球 `hc.card.light.orb` | 1×1 | 无要求 | 三层同心柔光球，强度 = 亮度 |
 
 1×2 目前没有插件声明：用户手动调到 1×2 时插件尺寸硬过滤出局，回落宿主模板。要给插件加形态就在 `meta.sizes` 里加规格（如 `[1, 2]`），自动选脸、默认尺寸、尺寸弹层三处同时认（宿主 `declSizes` 顶层优先、meta 兜底）。
 
