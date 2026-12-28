@@ -30,7 +30,7 @@
   var ORDER = ['prefs', 'edit', 'names', 'icons', 'hidden', 'music', 'musicVol', 'musicMode'];
 
   /* 不算配置的本地状态：不导出、不同步、随便清 */
-  var TRANSIENT = ['hc.room', 'hc.reload', 'hc.guide.v1', 'hc.hint.v1', 'hc.selftest.done'];
+  var TRANSIENT = ['hc.room', 'hc.lastPage', 'hc.reload', 'hc.guide.v1', 'hc.hint.v1', 'hc.selftest.done'];
 
   /* ---------------- 设备身份：HA 里每台屏一份配置 ---------------- */
   /* 型号 slug（和 app.js 的 selfSlug 同算法：实体的设备后缀） */

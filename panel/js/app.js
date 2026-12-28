@@ -42,11 +42,17 @@
     return true;
   }
   /* 尺寸硬过滤：meta.sizes 声明适配尺寸，不匹配就出局（不再靠扣分让不适配的脸硬赢）。
-     没声明 = 任意尺寸都行；half 是列表行，变体用 html 弃权，不参与尺寸过滤。 */
+     没声明 = 任意尺寸都行；half 是列表行，变体用 html 弃权，不参与尺寸过滤。
+     规格规范是数组 [[span,rows],...]；兼容老插件的字符串形式 '2x1'。 */
   function sizeFit(d, sKey) {
     if (!sKey || sKey === 'half') return true;
     if (!d.meta || !d.meta.sizes) return true;
-    return d.meta.sizes.indexOf(sKey) >= 0;
+    for (var i = 0; i < d.meta.sizes.length; i++) {
+      var sc = d.meta.sizes[i];
+      var k = typeof sc === 'string' ? sc : num(sc[0], 1) + 'x' + num(sc[1], 1);
+      if (k === sKey) return true;
+    }
+    return false;
   }
   /* 自动选脸（不含用户手选）：先能力+尺寸硬过滤，再按 meta.pref 降序，同分先注册者赢。
      meta.fallback 的默认卡面只在没有任何变体适配时兜底。拆出来给风格弹层显示「当前自动」。 */
@@ -144,54 +150,125 @@
   }
   function pluginsSectionHtml() {
     mktPvCleanup();   /* 上一轮预览临时注册的 def 先清掉，避免反复累积 */
-    var h = '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
-    HC.defs.forEach(function (d) {
-      h += '<div class="mkt-card">' + mktPreviewHtml({ id: d.id, name: d.name, version: d.version, sizes: d.sizes, types: [pickType(d)] }, d) +
-        '<div class="mkt-foot"><span class="mkt-name">' + esc(d.name || d.id) +
-        '<span class="mkt-meta">' + esc(d.id) + (d.kind === 'bundled' ? ' · 随包' : '') + '</span></span>' +
-        (d.kind === 'bundled' ? '<span class="mkt-ver">v' + esc(d.version || '0') + '</span>'
-          : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
-        '</div></div>';
+    /* 插件页：只列已安装插件（市场以后再显示）；
+       第一层类型 tab、第二层尺寸 tab 都从已安装收集，条目第一行设备名、第二行尺寸 */
+    var mktT = S.mktType || '';
+    var types = [];
+    ['light', 'climate', 'cover', 'sensor', 'camera', 'switch'].forEach(function (t) {
+      var hit = false;
+      HC.defs.forEach(function (d) { try { if (pickType(d) === t) hit = true; } catch (e) { } });
+      if (hit) types.push(t);
+    });
+    var h = '<div class="cfg-row">';
+    h += '<button class="chip' + (!mktT ? ' active' : '') + '" data-act="mkt-type:">全部</button>';
+    types.forEach(function (t) {
+      h += '<button class="chip' + (mktT === t ? ' active' : '') + '" data-act="mkt-type:' + esc(t) + '">' + esc(typeLabel(t)) + '</button>';
     });
     h += '</div>';
-    h += '<div class="set-sec">插件市场</div>';
-    var list = S.mktRemote;
-    if (S.mktErr) h += '<div class="cfg-desc">索引拉取失败（检查外网 / jsDelivr 可达性）</div>';
-    else if (!list) h += '<div class="cfg-desc">正在拉取市场索引…</div>';
-    else if (!list.length) h += '<div class="cfg-desc">市场暂无可安装插件</div>';
-    else {
-      /* 类型筛选 chips（小米式卡片市场：按适用实体类型逛） */
-      var mktT = S.mktType || '';
-      var types = [];
-      list.forEach(function (pg) {
-        (pg.types || []).forEach(function (t) { if (types.indexOf(t) < 0) types.push(t); });
+    /* 第二层：尺寸 tab（'span:rows' 键），从类型过滤后的已安装声明收集 */
+    var sizeSet = [];
+    function collectSizes(sizes) {
+      (sizes || []).forEach(function (sc) {
+        var k = num(sc[0], 1) + ':' + num(sc[1], 1);
+        if (sizeSet.indexOf(k) < 0) sizeSet.push(k);
       });
-      if (types.length) {
-        h += '<div class="cfg-row">';
-        h += '<button class="chip' + (!mktT ? ' active' : '') + '" data-act="mkt-type:">全部</button>';
-        types.forEach(function (t) {
-          h += '<button class="chip' + (mktT === t ? ' active' : '') + '" data-act="mkt-type:' + esc(t) + '">' + esc(t) + '</button>';
-        });
-        h += '</div>';
-      }
-      h += '<div class="mkt-grid">';
-      list.forEach(function (pg) {
-        if (mktT && (pg.types || []).indexOf(mktT) < 0) return;
-        var meta = [];
-        if (pg.sizes) {
-          meta.push(pg.sizes.map(function (sc) { return sc[0] + '×' + (sc[1] < 1 ? '½' : sc[1]); }).join(','));
-        }
-        h += '<div class="mkt-card">' + mktPreviewHtml(pg) +
-          '<div class="mkt-foot"><span class="mkt-name">' + esc(pg.name) +
-          (meta.length ? '<span class="mkt-meta">' + esc(meta.join(' ')) + '</span>' : '') +
-          '</span><span class="mkt-ver">v' + esc(pg.version) + '</span>' +
-          '<button class="btn" data-act="' + (mktInstalled(pg.id) ? 'mkt-del' : 'mkt') + '" data-val="' + esc(pg.id) + '">' +
-          (mktInstalled(pg.id) ? '卸载' : '安装') + '</button></div></div>';
+    }
+    HC.defs.forEach(function (d) {
+      if (mktT && pickType(d) !== mktT) return;
+      collectSizes(declSizes(d));
+    });
+    sizeSet.sort(function (a, b) {
+      var pa = a.split(':'), pb = b.split(':');
+      return num(pa[0], 1) - num(pb[0], 1) || num(pa[1], 1) - num(pb[1], 1);
+    });
+    var mktSz = S.mktSize && sizeSet.indexOf(S.mktSize) >= 0 ? S.mktSize : '';
+    if (sizeSet.length) {
+      h += '<div class="cfg-row" style="margin-top:8px">';
+      h += '<button class="chip' + (!mktSz ? ' active' : '') + '" data-act="mkt-size:">全部尺寸</button>';
+      sizeSet.forEach(function (k) {
+        var p = k.split(':');
+        h += '<button class="chip' + (mktSz === k ? ' active' : '') + '" data-act="mkt-size:' + esc(k) + '">' +
+          p[0] + '×' + (num(p[1], 1) < 1 ? '½' : p[1]) + '</button>';
       });
       h += '</div>';
     }
-    h += '<div class="cfg-desc">插件接口 HC.api：HA 调用/状态/属性、UI 助手、存储；HC.define 注册卡面插件</div>';
+    /* 尺寸过滤：没声明 = 任意尺寸，选中尺寸也支持，恒过；声明了就得包含 */
+    function sizePass(sizes) {
+      if (!mktSz) return true;
+      if (!sizes || !sizes.length) return true;
+      for (var i = 0; i < sizes.length; i++) {
+        if (num(sizes[i][0], 1) + ':' + num(sizes[i][1], 1) === mktSz) return true;
+      }
+      return false;
+    }
+    var entries = [];
+    HC.defs.forEach(function (d) {
+      var t = pickType(d);
+      if (mktT && t !== mktT) return;
+      if (!sizePass(declSizes(d))) return;
+      entries.push(d);
+    });
+    h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
+    entries.forEach(function (d) {
+      /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
+      var dsz = declSizes(d) || [[1, 1]];
+      var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
+      /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
+         paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
+      h += '<div class="mkt-card" style="width:' + cwpx + 'px;max-width:100%">' +
+        mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: declSizes(d) || [[1, 1]], preview: null }, d) +
+        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + '</span>' +
+        (d.kind === 'bundled' ? '' : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
+        '</div></div>';
+    });
+    h += '</div>';
+    /* 插件市场整节先不显示（用户拍板：这一页只列已安装，市场以后再放出来；
+       索引拉取 mktFetch 与安装/卸载动作保留，恢复时把这段渲染加回即可） */
     return h;
+  }
+  /* 设备类型 → 中文名（插件页第一行）；尺寸规格 → '2×1、2×2'（第二行） */
+  var TYPE_LABEL = { light: '灯', switch: '开关', sensor: '传感器', climate: '空调', cover: '窗帘', camera: '摄像头' };
+  function typeLabel(t) { return TYPE_LABEL[t] || t; }
+  /* 插件设置：插件自declares meta.settings（k/名称/选项/默认值），宿主只给通
+  用弹层与 localStorage 存储；设置按卡片独立：HC.cfg(pid, cardKey) 合并默认值返回，
+  存储键 = pid（旧版全局，做各卡兜底）/ pid|cardKey（按卡） */
+  function pcfgAll() {
+    try { return JSON.parse(localStorage.getItem('hc.pcfg') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function pcfgDef(pid) {
+    for (var i = 0; i < HC.defs.length; i++) {
+      var d = HC.defs[i];
+      if (d.id === pid && d.meta && d.meta.settings) return d.meta.settings;
+    }
+    return [];
+  }
+  HC.cfg = function (pid, card) {
+    var all = pcfgAll();
+    var o = {};
+    /* 旧版插件级全局设置做各卡兜底基线：改按卡存储后原有设置不突然消失 */
+    var leg = all[pid];
+    if (leg) for (var lk in leg) o[lk] = leg[lk];
+    if (card) {
+      var pe = all[pid + '|' + card];
+      if (pe) for (var pk in pe) o[pk] = pe[pk];
+    }
+    pcfgDef(pid).forEach(function (s) { if (o[s.k] === undefined) o[s.k] = s.d; });
+    return o;
+  };
+  /* 插件查编辑态的权威入口：setEditMode 不重绘网格，DOM 类会滞后于状态 */
+  HC.isEditing = function () { return !!S.editing; };
+  HC.setCfg = function (pid, card, k, v) {
+    var all = pcfgAll();
+    var key = card ? pid + '|' + card : pid;
+    all[key] = all[key] || {};
+    all[key][k] = v;
+    localStorage.setItem('hc.pcfg', JSON.stringify(all));
+  };
+  function declSettings(d) { return (d && d.meta && d.meta.settings) || null; }
+
+  function sizeTxt(sizes) {
+    if (!sizes || !sizes.length) return '任意尺寸';
+    return sizes.map(function (sc) { return sc[0] + '×' + (sc[1] < 1 ? '½' : sc[1]); }).join('、');
   }
   /* 市场预览的假实体样本：让插件钩子有 attrs/st 可渲染（不碰真实状态） */
   var MKT_SAMPLE = {
@@ -253,6 +330,8 @@
       inner = pg.preview
         ? '<img class="mkt-pv-img" src="' + esc(pg.preview) + '" alt="">'
         : '<div class="mkt-pv-ph">' + svg(iconFor({ type: t })) + '<span>' + esc(t) + '</span></div>';
+      /* 兜底没有 .tile，补画钩子不会显形它：直接带显形样式出去 */
+      return '<div class="' + cls + '" style="visibility:visible">' + inner + '</div>';
     }
     return '<div class="' + cls + '">' + inner + '</div>';
   }
@@ -289,15 +368,27 @@
          读数会顶上去和图标重叠——预览按至少 128 的行高排版，保证观感正确 */
       var unitP = Math.max(unit, 128);
       var ch = half ? 64 : unitP * (rows > 1 ? rows : 1);
-      /* 等比缩进预览框：只缩不放，桌面多大预览就按桌面比例缩多少 */
-      var maxW = box.clientWidth || 220, maxH = 132;
-      var s = Math.min(maxW / cw, maxH / ch, 1);
+      /* 等比缩进预览框：只按宽度缩；1×1 预览基准 120px，span 按比例放大、不占满半列——
+         插件按声明尺寸的真实相对大小显示，瀑布流里留白自然错落 */
+      var maxW = box.clientWidth || 220;
+      var pv1 = 120;
+      var s = Math.min(maxW / cw, pv1 / (cellw || 1));
       node.style.width = cw + 'px';
       node.style.height = ch + 'px';
+      /* .mkt-pv 是 flex 容器：缩样默认 flex-shrink 会被压到框内容宽，再 scale 就成竖长方形 */
+      node.style.maxWidth = 'none';
+      node.style.flexShrink = '0';
+      box.style.padding = '0';   /* 框宽已含余量，去 padding 让布局宽 cw 放得下，四边留白自然均分 */
       node.style.transformOrigin = '50% 50%';
       node.style.transform = 'scale(' + s.toFixed(3) + ')';
+      box.style.width = Math.round(cw * s) + 18 + 'px';   /* 预览框贴住缩样：1×1 就是小方格，不占满半列 */
       box.style.height = Math.round(ch * s) + 18 + 'px';   /* +18 = 上下 padding 8×2 + 边框 1×2 */
+      box.style.visibility = 'visible';   /* 补画完成才显形：消除插入到补画之间那一帧的错误尺寸 */
       updateTile(node, item);
+      /* 预览样本标记：光晕插件认得它，支持单击开/关演示 */
+      var lv1n = node.querySelector ? node.querySelector('.lv1') : null;
+      if (lv1n) { lv1n.__pvSample = 1; lv1n.__pvOn = true; }
+      if (box) box.__pvSample = 1;   /* 整框可点：插件页点预览任意位置都切换 */
     }
   }
   function mktInstalled(id) {
@@ -1410,9 +1501,12 @@
         { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing })
       : '';
     if (bodyH) {
-      return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
+      /* 手机桌面式归一：卡面只放图形，名字由宿主统一渲染在卡片外下方（插件不再自排名字） */
+      return '<div class="' + cls + ' ext" data-entity="' + esc(tile.entity) + '"' +
         (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
-        bodyH + tools + grip + '</div>';
+        '<div class="t-surf">' + bodyH + '</div>' +
+        '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
+        tools + grip + '</div>';
     }
     /* 半高卡：图标 + 名称，读数卡再带一个值（够不着圆钮/大字的排版） */
     if (half) {
@@ -1587,6 +1681,8 @@
     /* 开关弹跳动画类：状态推送重写 className 时保留，否则动画会被抹掉 */
     if (node.classList.contains('just-toggled')) tcls += ' just-toggled';
     if (node.classList.contains('sensor-pop')) tcls += ' sensor-pop';
+    /* 整卡钩子的透明外框类同样要保留，否则第一次状态推送就把 ext 抹掉 */
+    if (node.classList.contains('ext')) tcls += ' ext';
     if (node.className !== tcls) {
       /* 开关状态翻转：弹一下图标，让人看见「我按的这个变了」 */
       var wasOn = node.className.indexOf(' on') >= 0;
@@ -1702,6 +1798,15 @@
     try { localStorage.setItem('hc.room', id); } catch (e) { }
   }
 
+  /* 记住最后看的页面：应用被杀掉/重启后回到同一页（主页面还是设置页、设置页里哪个标签）。
+     每次切换就立刻写盘，进程被临时杀掉也不丢最后一次状态 */
+  function lastPageRead() {
+    try { return JSON.parse(localStorage.getItem('hc.lastPage') || 'null') || null; } catch (e) { return null; }
+  }
+  function lastPageWrite(view, tab) {
+    try { localStorage.setItem('hc.lastPage', JSON.stringify({ view: view || 'main', tab: tab || '' })); } catch (e) { }
+  }
+
   /* 所有「用户配置」的读写都收口到 store.js（window.HCStore）：
      面板里改的东西要能一键存成文件、同步进 HA 账户，所以不再直接碰 localStorage */
   function storeRaw(key) { try { return (window.HCStore ? window.HCStore.get(key) : '') || ''; } catch (e) { return ''; } }
@@ -1732,7 +1837,7 @@
 
   /* ---------------- 面板设置（显示/交互/屏幕） ---------------- */
   var PREFS_KEY = 'hc.prefs';
-  var PREF_DEF = { cols: 4, allCards: false, size: 'md', sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, dimBri: 35, briSensor: false, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
+  var PREF_DEF = { cols: 4, allCards: false, size: 'md', labelFs: 0, pctFs: 13, sensors: true, offline: false, tap: 'toggle', undo: 5, autoDim: true, bright: 100, dimBri: 35, briSensor: false, night: true, burn: true, theme: 'dark', battGuard: false, battSoft: false, battSwitch: '', battLow: 40, battHigh: 80, awayScreen: true, awayOff: 5000, entRefresh: 15, lyricSize: 36, autoBriNight: false, nightBriStart: 1320, nightBriEnd: 420, nightBri: 20, autoBriAway: false, awayBri: 10, animOff: false, cpuPerf: false, battWhitelist: true,
       /* 界面设计：字号无级调节（100=默认，按 4% 步进）、圆角档位（10/16/22）、无障碍大按钮 */
       fontScale: 100, radius: 'md', a11y: false,
       /* 23 闹钟卡：每天重复的本地闹钟（到点弹提醒） */
@@ -1782,6 +1887,8 @@
     scheduleApplyPrefs();
     /* 字号/圆角是行内值，偏好一变就重放 */
     if (key === 'fontScale') applyFontScale();
+    if (key === 'labelFs') applyLabelFs();
+    if (key === 'pctFs') applyPctFs();
     if (key === 'radius') applyRadius();
     /* 自动亮度的几个键改了就立刻重算：开关一开、时间/亮度一改，屏幕马上照新规则走 */
     if (key === 'autoBriNight' || key === 'nightBriStart' || key === 'nightBriEnd' ||
@@ -1817,6 +1924,8 @@
     applyAnimOff();           /* 动画开关 */
     applyCpuPerf();           /* CPU 调度器 */
     applyFontScale();         /* 字号无级调节 */
+    applyLabelFs();           /* 卡片名字字号档位 */
+    applyPctFs();             /* 环百分比字号档位 */
     applyRadius();            /* 圆角档位 */
     applyA11y();              /* 无障碍大按钮 */
     applyBattWhitelist();     /* 电池优化白名单 */
@@ -1878,6 +1987,27 @@
         if (cur > 0) g.style.setProperty(v, Math.round(cur * k) + 'px');
       });
     }
+  }
+
+  /* 卡片名字字号档位：0 = 跟随 --fsz-s（CSS 默认），否则 html 级写行内变量，t-label 优先读它 */
+  function applyLabelFs() {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    var v = num(prefs().labelFs, 0);
+    if (v > 0) {
+      root.style.setProperty('--label-fs', v + 'px');
+      root.style.setProperty('--label-lh', (v + 2) + 'px');
+    } else {
+      root.style.removeProperty('--label-fs');
+      root.style.removeProperty('--label-lh');
+    }
+  }
+
+  /* 环百分比字号档位：html 级变量，.lv1-pct 优先读它（SVG viewBox 单位，随环缩放） */
+  function applyPctFs() {
+    var root = document.documentElement;
+    if (!root || !root.style) return;
+    root.style.setProperty('--pct-fs', num(prefs().pctFs, 13) + 'px');
   }
 
   /* 圆角档位：md=16（默认，CSS 写死值不动）、sm=10、lg=22 */
@@ -2480,26 +2610,34 @@
 
   /* 默认尺寸（照米家）：摄像头、温湿度计是 2×2 大件；能调光的灯是 2×1（读数 + 亮度条）；
      其余（开关、按钮、场景、普通传感器）都是 1×1 方格。用户在编辑里改过则以用户为准。 */
+  /* 尺寸声明消费口：顶层 sizes 优先，meta.sizes 兜底（插件只写 meta 也认） */
+  function declSizes(d) {
+    if (!d) return null;
+    if (d.sizes && d.sizes.length) return d.sizes;
+    if (d.meta && d.meta.sizes && d.meta.sizes.length) return d.meta.sizes;
+    return null;
+  }
   function defaultCellW(tile) {
     if (!tile) return 1;
     /* 插件声明的尺寸规格优先（小米式卡片规格） */
-    var dS = HC.find(tile);
-    if (dS && dS.sizes && dS.sizes.length) return num(dS.sizes[0][0], 1);
+    var ps = declSizes(HC.find(tile));
+    if (ps) return num(ps[0][0], 1);
     if (tile.type === 'camera' || tile.type === 'climate') return 2;
     if (tile.type === 'light') {
       /* 亮度条要靠实时属性判断：首屏渲染时 tile.attributes 可能还是空的 */
       var la = attrsOf(tile.entity);
+      /* 灯组先看成员：必须在「attrs 空就回退 tile.attributes」之前判，否则成员被覆盖丢光 */
+      if (la && (la.entity_members || []).length) return 2;
       if (la && la.supported_color_modes == null && la.brightness == null) la = tile.attributes || {};
       la = la || {};
-      if ((la.entity_members || []).length) return 2;   /* 灯组矩阵是 2×2 大件，别退成 1×1 光晕 */
       if (hasBrightness(la)) return 2;
     }
     return 1;
   }
   function defaultCellH(tile) {
     if (!tile) return 1;
-    var dS = HC.find(tile);
-    if (dS && dS.sizes && dS.sizes.length) return num(dS.sizes[0][1], 1);
+    var psH = declSizes(HC.find(tile));
+    if (psH) return num(psH[0][1], 1);
     if (tile.type === 'camera' || tile.type === 'climate') return 2;
     if (tile.type === 'light') {
       var laH = attrsOf(tile.entity);
@@ -2794,6 +2932,11 @@
     sparkNodes = null;              /* 旧的曲线节点全没了，按 id 的节点表要作废 */
     camNodes = null;                /* 缩略图节点缓存同理由 renderGrid 作废 */
     var items = itemsFor(S.room);
+    /* 入场动画只在「卡片集合变了」时播（加卡/删卡/换房间）：拖拽落位、拉大改尺寸
+       只是同集合换位，重建后全卡再淡入一遍 = 用户看到的「所有卡片闪一下」 */
+    var entKey = items.map(function (it) { return it.tile.entity; }).sort().join(',');
+    var freshGrid = entKey !== S.entKey;
+    S.entKey = entKey;
     var sig = S.room + '|' + (S.editing ? 'E' : 'N') + '|' + items.map(function (it) {
       return it.tile.entity + ':' + cardSpan(it.tile.entity, num(prefs().cols, 4), it.tile) + 'x' + cellRows(it.tile);
     }).join(',');
@@ -2839,13 +2982,11 @@
     var html = '';
     for (var k = 0; k < items.length; k++) html += tileHtml(items[k]);
     /* 编辑模式：末尾留一个「+」空格子，点它从列表里挑设备 */
-    if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>' +
-      '<button class="tile t-empty" data-act="layout-export">⤓ 导出布局</button>' +
-      '<button class="tile t-empty" data-act="layout-import">⤒ 导入布局</button>';
+    if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>';
     el.grid.innerHTML = html;
     /* 入场交错：给每张卡写序号，CSS 用 --i 算延迟；下一帧移除 enter 让动画只播一次 */
     for (var gi = 0; gi < el.grid.children.length; gi++) el.grid.children[gi].style.setProperty('--i', gi);
-    el.grid.className += ' enter';
+    if (freshGrid) el.grid.className += ' enter';   /* 同集合换位不播入场，防全卡闪 */
     S.tileEls = [];
     setColumns(el.grid, cols);
     /* 首帧网格可能还没量到真实宽度，下一拍按列宽再算一次正方形行高 */
@@ -3104,6 +3245,36 @@
     return h;
   }
 
+  function pcfgSheetHtml(pid, card) {
+    var d = null;
+    for (var i = 0; i < HC.defs.length; i++) if (HC.defs[i].id === pid) { d = HC.defs[i]; break; }
+    var cfg = HC.cfg(pid, card);
+    var h = '<div class="cfg-head">' + esc((d && d.name) || pid) + ' 设置</div><div class="ed-list">';
+    pcfgDef(pid).forEach(function (s) {
+      h += '<div class="ed-row"><span class="ed-name">' + esc(s.n) + '</span></div>' +
+        '<div class="cfg-row" style="margin-top:4px">';
+      (s.o || []).forEach(function (o) {
+        var on = String(cfg[s.k]) === String(o[0]);
+        h += '<button class="chip' + (on ? ' active' : '') + '" data-act="pcfg-set:' + esc(pid) + ':' + esc(card || '') + ':' + esc(s.k) + ':' + esc(o[0]) + '">' + esc(o[1] != null ? o[1] : o[0]) + '</button>';
+      });
+      h += '</div>';
+    });
+    h += '</div>';
+    return h;
+  }
+  function openCfgSheet(pid, card) {
+    if (!pid) return;
+    S.sheetShow = 'pcfg';
+    S.pcfgPid = pid;
+    S.pcfgCard = card || '';
+    el.sheetInner.innerHTML = pcfgSheetHtml(pid, card);
+    if (el.sheetInner) el.sheetInner.scrollTop = 0;
+    S.sheetOpenedAt = Date.now();
+    /* 插件设置要边改边看卡面效果：不冻网格、不压遮罩，背景卡面保持可见 */
+    el.sheet.className = 'sheet show';
+    actLog('cfg sheet open ' + pid);
+  }
+
   function openSpanSheet(item) {
     if (!item) return;
     S.sheetShow = 'span';
@@ -3127,9 +3298,9 @@
     var explicit = esp.span[item.tile.entity] !== undefined || esp.rows[item.tile.entity] !== undefined;
     var dw = Math.min(defaultCellW(item.tile), cols);
     var dh = defaultCellH(item.tile);
-    var pdef = HC.find(item.tile);
-    var defs = (pdef && pdef.sizes && pdef.sizes.length)
-      ? pdef.sizes.map(function (sc) {
+    var pdef = declSizes(HC.find(item.tile));
+    var defs = pdef
+      ? pdef.map(function (sc) {
         return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + (num(sc[1], 1) < 1 ? '½' : num(sc[1], 1)), d: '插件声明规格' };
       })
       : [
@@ -3240,26 +3411,6 @@
     el.sheet.className = 'sheet show';
     bindAddSearch();
     actLog('add sheet open');
-  }
-
-  /* 布局导出/导入弹层：复用 sheet，文本域里是 edit state 的 JSON */
-  function openLayoutSheet(mode) {
-    S.sheetShow = 'layout';
-    S.sheetItem = null;
-    S.sheetEntity = null;
-    S.sheetHtml = '';
-    var json = mode === 'export' ? JSON.stringify(editState()) : '';
-    el.sheetInner.innerHTML = '<div class="sheet-title">' + (mode === 'export' ? '导出布局' : '导入布局') + '</div>' +
-      '<div class="cfg-desc">' + (mode === 'export' ? '复制下面的 JSON 保存或分享；导入时粘贴回去即可还原卡片布局。' : '粘贴之前导出的布局 JSON，点「导入并应用」还原。') + '</div>' +
-      '<textarea class="rn-in txt-area" data-role="layout-json" rows="10" ' + (mode === 'export' ? 'readonly' : '') +
-      ' placeholder="粘贴导出的布局 JSON" style="margin-top:10px;font-family:monospace;font-size:12px">' + esc(json) + '</textarea>' +
-      '<div class="opts" style="margin-top:12px">' +
-      (mode === 'export' ? '<button class="btn primary" data-act="layout-copy">复制</button>' : '<button class="btn primary" data-act="layout-apply">导入并应用</button>') +
-      '<button class="btn" data-act="close">关闭</button></div>';
-    if (el.sheetInner) el.sheetInner.scrollTop = 0;
-    freezeGrid(true);
-    el.mask.className = 'mask show';
-    el.sheet.className = 'sheet show';
   }
 
   /* 1×1 卡模板选择弹层 */
@@ -3452,6 +3603,37 @@
     renderGrid(true);
   }
 
+  /** 缩放：等比放大、只能往上。基准 = 默认尺寸（插件声明第一档 / 设备类型默认）。
+   *  dir>0 升一档（顶到上限停：宽≤列数、高≤2 行）；dir=0 回到基准。 */
+  function zoomCard(entity, dir) {
+    var tile = tileByEntity(entity);
+    if (!tile) return;
+    var e = editState();
+    var cols = num(prefs().cols, 4);
+    var bw = defaultCellW(tile) || 1, bh = defaultCellH(tile) || 1;
+    if (bw < 1) bw = 1;
+    if (bh < 1) bh = 1;
+    var sp = e.span[entity], rw = e.rows[entity];
+    var k = 1;
+    if (sp !== undefined || rw !== undefined) k = Math.max(1, Math.round(num(sp, bw) / bw));
+    if (dir === 0) {
+      delete e.span[entity]; delete e.rows[entity];
+      writeEdit(e);
+      actLog('zoom reset ' + entity);
+      renderGrid(true);
+      return;
+    }
+    var maxK = Math.min(Math.floor(cols / bw), Math.floor(2 / bh));
+    if (maxK < 1) maxK = 1;
+    if (k >= maxK) return;            /* 已到最大：只能往上，不缩 */
+    k += 1;
+    e.span[entity] = bw * k;
+    e.rows[entity] = bh * k;
+    writeEdit(e);
+    actLog('zoom ' + entity + ' x' + k);
+    renderGrid(true);
+  }
+
   /** 编辑模式下左右停靠：占满整行 / 占两列 / 占一列 */
   function setSpan(entity, n) {
     var e = editState();
@@ -3486,8 +3668,7 @@
     return '<div class="cfg-head">编辑卡片</div>' +
       '' +
       '<div class="ed-help">' +
-      '<div class="ed-h"><b>◀ ▶</b><span>调顺序，和前一张 / 后一张交换</span></div>' +
-      '<div class="ed-h"><b>1× / 2× / 整行</b><span>点一下改宽度，三种宽度循环</span></div>' +
+      '<div class="ed-h"><b>拖拽</b><span>按住卡片拖动调顺序；拖右下角标等比放大</span></div>' +
       '<div class="ed-h"><b>✕</b><span>从这块屏上移除这张卡</span></div>' +
       '<div class="ed-h"><b>+ 添加卡片</b><span>网格末尾的虚线格子，打开列表挑新设备</span></div>' +
       '</div>' +
@@ -3583,19 +3764,21 @@
     if (item && cardSpan(item.tile.entity, num(prefs().cols, 4), item.tile) === 1 && cellRows(item.tile) === 1) {
       tplBtn0 = '<button class="t-tool" data-act="card-template">模板</button>';
     }
-    /* 换风格：同一实体命中多个卡片插件时才出现（小米式卡片：一实体多样式） */
+    /* 换风格：同一实体命中多个卡片插件时才出现（小米式卡片：一实体多样式）；
+       模板（宿主大字/圆钮）让位给插件：有插件命中就不出模板入口 */
     var styleBtn0 = '';
     if (item && HC.all(item.tile).length > 1) {
       styleBtn0 = '<button class="t-tool" data-act="card-style">风格</button>';
     }
+    if (item && HC.all(item.tile).length > 0) tplBtn0 = '';
+    /* 插件设置入口：选中卡的插件声明了 meta.settings 才出「设置」 */
+    var cfgBtn0 = '';
+    if (item && declSettings(HC.find(item.tile, { span: Math.min(num(cardSpan(item.tile.entity, 99), 1), num(prefs().cols, 4)), rows: cellRows(item.tile) }))) {
+      cfgBtn0 = '<button class="t-tool" data-act="card-cfg">设置</button>';
+    }
     bar.innerHTML = '<div class="tb-name">' + esc(displayName(item.tile)) + '</div>' +
       tplBtn0 + styleBtn0 +
-      '<button class="t-tool" data-act="card-move-left">◀</button>' +
-      '<button class="t-tool" data-act="card-move-right">▶</button>' +
-      '<button class="t-tool t-span" data-act="card-size">尺寸 <b>' +
-        Math.min(num(cardSpan(item.tile.entity, 99), 1), num(prefs().cols, 4)) + '×' +
-        (rowSpan(item.tile.entity) < 1 ? '½' : rowSpan(item.tile.entity)) +
-      '</b></button>' +
+      cfgBtn0 +
       '<button class="t-tool t-del" data-act="card-remove">✕ 移除</button>';
     bar.className = 'tile-bar show';
     setBarPad(true);
@@ -4092,37 +4275,12 @@
       closeSheet();
       return;
     }
-    if (act === 'layout-export') { openLayoutSheet('export'); return; }
-    if (act === 'layout-import') { openLayoutSheet('import'); return; }
-    if (act === 'layout-copy') {
-      var cta = el.sheetInner.querySelector('[data-role="layout-json"]');
-      if (cta) {
-        cta.focus(); cta.select();
-        try { document.execCommand('copy'); toast('已复制到剪贴板'); }
-        catch (e) { toast('请长按文本手动复制'); }
-      }
-      return;
-    }
-    if (act === 'layout-apply') {
-      var lta = el.sheetInner.querySelector('[data-role="layout-json"]');
-      var txt = lta ? lta.value : '';
-      var o = null;
-      try { o = JSON.parse(txt); } catch (e) { }
-      if (!o || typeof o !== 'object') { toast('JSON 格式不对，导入取消'); return; }
-      writeEdit({
-        added: (o.added && typeof o.added === 'object') ? o.added : {},
-        hidden: (o.hidden && typeof o.hidden === 'object') ? o.hidden : {},
-        order: Array.isArray(o.order) ? o.order : [],
-        span: (o.span && typeof o.span === 'object') ? o.span : {},
-        rows: (o.rows && typeof o.rows === 'object') ? o.rows : {},
-        extra: (o.extra && typeof o.extra === 'object') ? o.extra : {}
-      });
-      renderGrid(true);
-      toast('布局已导入并应用');
-      closeSheet();
-      return;
-    }
     if (act === 'edit-reset') { editReset(); return; }
+    if (act === 'card-cfg') {
+      var cd = HC.find(item.tile, { span: Math.min(num(cardSpan(item.tile.entity, 99), 1), num(prefs().cols, 4)), rows: cellRows(item.tile) });
+      if (cd) openCfgSheet(cd.id, item.tile.entity);
+      return;
+    }
     if (act === 'card-remove') {
       var gone = item.tile.entity, goneName = displayName(item.tile);
       addToggle(gone);
@@ -4131,8 +4289,6 @@
       toast('已移除 · ' + goneName);
       return;
     }
-    if (act === 'card-move-left') { moveCard(item.tile.entity, -1); return; }
-    if (act === 'card-move-right') { moveCard(item.tile.entity, 1); return; }
     if (act === 'card-size') { openSizeSheet(item); return; }
     if (act.indexOf('card-size-set:') === 0) {
       var parts = act.slice(14).split(':');
@@ -4330,6 +4486,8 @@
 
   function closeSheet() {
     camBigLoop(false);
+    /* 设置页以弹层形式关闭时（无整页视图）也要记下回到主页面 */
+    if (S.sheetShow === 'panel') lastPageWrite('main');
     S.sheetItem = null;
     S.sheetEntity = null;
     /* 关闭即作废 markup 缓存：内层稍后会被清空，若不清 S.sheetHtml，
@@ -4337,6 +4495,11 @@
     S.sheetHtml = '';
     el.mask.className = 'mask';
     el.sheet.className = 'sheet';
+    /* 弹层关了状态也要清：残留的 sheetShow 会让「点空白收起」的捕获监听
+       把下一次打开按钮的点击当空白吞掉 */
+    S.sheetShow = null;
+    S.pcfgPid = null;
+    S.pcfgCard = null;
     /* 关掉时就把内层清空：下次打开只做一次「写入 + 布局」，
        而不是「旧内容先排一遍、新内容再排一遍」 */
     if (el.sheetInner) {
@@ -6454,7 +6617,6 @@ function bindDim() {
     { id: 'music', t: '音乐', ico: 'music' },
     { id: 'batt', t: '电池', ico: 'battery' },
     { id: 'notify', t: '通知', ico: 'bell' },
-    { id: 'cards', t: '卡片', ico: 'list' },
     { id: 'plugins', t: '插件', ico: 'plug' },
     { id: 'conn', t: '连接', ico: 'wifi' },
     { id: 'upd', t: '升级', ico: 'refresh' },
@@ -6568,6 +6730,8 @@ function bindDim() {
         segRow('离线设备', 'offline', [{ v: true, t: '隐藏' }, { v: false, t: '保留' }]) +
         segRow('皮肤', 'theme', [{ v: 'dark', t: '深色' }, { v: 'light', t: '明亮' }]) +
         pickRowHtml('fontScale') +
+        segRow('卡片名字字号', 'labelFs', [{ v: 0, t: '跟随' }, { v: 10, t: '小' }, { v: 12, t: '中' }, { v: 14, t: '大' }]) +
+        segRow('环百分比字号', 'pctFs', [{ v: 15, t: '大' }, { v: 13, t: '中' }, { v: 11, t: '小' }]) +
         segRow('圆角', 'radius', [{ v: 'sm', t: '小' }, { v: 'md', t: '中' }, { v: 'lg', t: '大' }]) +
         segRow('无障碍大按钮', 'a11y', [{ v: true, t: '开' }, { v: false, t: '关' }]) +
         '<div class="set-sec">闹钟</div>' +
@@ -6623,11 +6787,6 @@ function bindDim() {
         '<div class="set-row"><div class="set-k">最近动作</div><div class="set-v">' + esc(battLastLabel()) + '</div></div>';
     }
     if (tab === 'notify') return window.HCNotify ? window.HCNotify.sectionHtml() : '<div class="set-sec">通知</div><div class="sheet-desc">这个版本没有通知模块。</div>';
-    if (tab === 'cards') {
-      return '<div class="set-sec">卡片</div>' +
-        '<div class="cfg-actions"><button class="btn primary" data-act="edit-open">编辑卡片</button>' +
-        '<button class="btn" data-act="edit-reset">清空所有卡片</button></div>';
-    }
     if (tab === 'conn') {
       var h = '<div class="set-sec">Home Assistant</div>' +
         '<div class="cfg-actions"><button class="btn primary" data-act="open-cfg">HA 地址与令牌</button>' +
@@ -6804,12 +6963,14 @@ function bindDim() {
     el.view.innerHTML = panelSheetHtml();
     el.view.className = 'view show panes';
     el.view.scrollTop = 0;
+    lastPageWrite('settings', settingsTab());
     actLog('settings view open');
   }
 
   function closeSettingsView() {
     if (!el.view) { closeSheet(); return; }
     S.sheetShow = null;
+    lastPageWrite('main');
     el.view.className = 'view';
     setTimeout(function () {
       if (el.view && el.view.className.indexOf('show') < 0) el.view.innerHTML = '';
@@ -6825,6 +6986,7 @@ function bindDim() {
     el.sheetInner.innerHTML = panelSheetHtml();
     if (el.sheetInner) el.sheetInner.scrollTop = 0;
     S.sheetOpenedAt = Date.now();
+    lastPageWrite('settings', settingsTab());
     el.mask.className = 'mask show';
     el.sheet.className = 'sheet show';
   }
@@ -6901,7 +7063,8 @@ function bindDim() {
       /* 二级菜单：换标签页只重建设置页（内容少，重建比逐行改省事），滚动回到顶 */
       if (act === 'settings-tab') {
         S.settingsTab = actEl.getAttribute('data-val');
-        if (S.settingsTab === 'plugins') mktFetch();
+        lastPageWrite('settings', S.settingsTab);
+        /* 市场隐藏期间不拉索引：mktFetch 回来会整页重渲，进页面时图标/预览闪一下 */
         var th = settingsHost();
         if (th) th.innerHTML = panelSheetHtml();
         if (el.view && S.sheetShow === 'panel') el.view.scrollTop = 0;
@@ -6911,10 +7074,27 @@ function bindDim() {
       }
       if (act === 'mkt') { mktInstall(actEl.getAttribute('data-val')); return; }
       if (act === 'mkt-del') { mktDelete(actEl.getAttribute('data-val')); return; }
+
+      /* pcfg 弹层没有 sheetItem，不能掉进下面的 !item 兜底 return：返回单独走 */
+      if (act === 'span-close' && S.sheetShow === 'pcfg') { closeSheet(); return; }
+      if (act.indexOf('pcfg-set:') === 0) {
+        var cp = act.slice(9).split(':');
+        HC.setCfg(cp[0], cp[1], cp[2], cp[3]);
+        if (S.sheetShow === 'pcfg' && S.pcfgPid) el.sheetInner.innerHTML = pcfgSheetHtml(S.pcfgPid, S.pcfgCard);
+        /* 卡面插件设置要立刻见效：重绘网格让 paint 拿到新 cfg */
+        renderGrid(true);
+        return;
+      }
       if (act.indexOf('mkt-type:') === 0) {
         S.mktType = act.slice(9);
         var thM = settingsHost();
         if (thM) thM.innerHTML = panelSheetHtml();
+        return;
+      }
+      if (act.indexOf('mkt-size:') === 0) {
+        S.mktSize = act.slice(9);
+        var thS = settingsHost();
+        if (thS) thS.innerHTML = panelSheetHtml();
         return;
       }
       if (act === 'ent-refresh') { refreshEntities(false); return; }
@@ -7017,7 +7197,6 @@ function bindDim() {
         return;
       }
       if (act === 'diag-panel') { if (el.view) closeSheet(); setTimeout(openSettingsView, 60); return; }
-      if (act === 'edit-open') { openEditSheet(); return; }
       if (act === 'edit-add') { openAddSheet(); return; }
       /* 添加卡片列表里点一行：这张卡加进去 / 拿掉（addToggle 自己重画并保住滚动，这里不再补一刀） */
       if (act.indexOf('add-toggle:') === 0) { addToggle(act.slice(11)); return; }
@@ -7033,7 +7212,6 @@ function bindDim() {
       /* 这四个动作各自内部会重画弹层（refreshSheet 保住滚动），这里别再补一次 innerHTML */
       if (act === 'edit-all-on') { editAddAll(true); return; }
       if (act === 'edit-all-off') { editAddAll(false); return; }
-      if (act === 'edit-reset') { editReset(); toast('编辑已恢复默认（一张卡都不显示）'); return; }
       if (act.indexOf('edit-toggle:') === 0) { editToggle(act.slice(12)); return; }
       if (act === 'edit-tab-on') { editTabOn(); return; }
       if (act === 'edit-tab-off') { editTabOff(); return; }
@@ -7380,6 +7558,28 @@ function bindDim() {
   function bindEvents() {
     document.addEventListener('click', onEditBarClick, false);
     document.addEventListener('click', onTileBarClick, false);
+    /* pcfg 弹层：点空白处收起，不再放返回按钮。
+       click 与 touchend 双通道：真机轻点若没合成 click（被 preventDefault），
+       touchend 位移小于阈值也当「点空白」处理 */
+    var ptDown = null;
+    document.addEventListener('touchstart', function (ev) { ptDown = gripPoint(ev); }, true);
+    document.addEventListener('touchend', function (ev) {
+      if (S.sheetShow !== 'pcfg' || !ptDown) return;
+      var pt = gripPoint(ev);
+      if (pt) {
+        var dx = pt.clientX - ptDown.clientX, dy = pt.clientY - ptDown.clientY;
+        if (dx * dx + dy * dy > 144) return;
+      }
+      if (el.sheet && el.sheet.contains(ev.target)) return;
+      ev.stopPropagation();
+      closeSheet();
+    }, true);
+    document.addEventListener('click', function (ev) {
+      if (S.sheetShow !== 'pcfg') return;
+      if (el.sheet && el.sheet.contains(ev.target)) return;
+      ev.stopPropagation();
+      closeSheet();
+    }, true);
     /* 窗口尺寸变了（旋转/分屏）重算方形行高：只改网格内联样式，不重建卡片 */
     var rzTimer = null;
     window.addEventListener('resize', function () {
@@ -7532,13 +7732,21 @@ function bindDim() {
       var gw = el.grid.clientWidth || 0;
       var colW = cols > 0 ? (gw - gap * (cols - 1)) / cols : 0;
       if (!(colW > 0)) colW = 120;
+      /* 记住 renderGrid 给的显式起点：gripMove 只写 span 不写起点的话，
+         自动放置会把这张卡和旁边的「＋添加卡片」格子换位置（松手才恢复） */
+      var gcS = (/^(\d+)/.exec(tileEl.style.gridColumn) || [])[1];
+      var grS = (/^(\d+)/.exec(tileEl.style.gridRow) || [])[1];
       S.grip = {
         entity: entity, el: tileEl,
         x0: pt.clientX, y0: pt.clientY,
         c0: cardSpan(entity, cols), r0: rowSpan(entity),
         /* 竖向一格 = 网格的一个半行单位（含行距），跨一格 = 0.5 行 */
         stepX: colW + gap, stepY: (rowHeight(cols) + gap) / 2,
-        cols: cols, c: cardSpan(entity, cols), r: rowSpan(entity)
+        cols: cols, c: cardSpan(entity, cols), r: rowSpan(entity),
+        cs0: gcS ? num(gcS, 1) : 0, rs0: grS ? num(grS, 1) : 0,
+        /* 等比缩放模型（和 zoomCard 同一套）：基准 bw×bh，k 档宽高同乘 */
+        bw: (function () { var v = defaultCellW(tileByEntity(entity)) || 1; return v < 1 ? 1 : v; })(),
+        bh: (function () { var v = defaultCellH(tileByEntity(entity)) || 1; return v < 1 ? 1 : v; })()
       };
       S.gripFired = true;
       clearTimeout(S.lpTimer); clearTimeout(S.holdTimer);
@@ -7553,16 +7761,24 @@ function bindDim() {
       if (!pt) return;
       var dc = Math.round((pt.clientX - st.x0) / st.stepX);
       var dr = Math.round((pt.clientY - st.y0) / st.stepY);
-      var c = st.c0 + dc; if (c < 1) c = 1; if (c > st.cols) c = st.cols;
-      /* 竖向按半行走，但只落三档：半高 / 一格 / 双高 */
-      var r = st.r0 + dr * 0.5;
-      if (r < 0.75) r = 0.5;
-      else if (r < 1.5) r = 1;
-      else r = 2;
+      /* 拖拽也走等比 k 档：横竖取大者当升档数，宽高同乘基准，出不了 1×2 / 半高这种非等比形状 */
+      var k = 1 + Math.max(dc, dr, 0);
+      var maxK = Math.min(Math.floor(st.cols / st.bw), Math.floor(2 / st.bh));
+      if (maxK < 1) maxK = 1;
+      if (k > maxK) k = maxK;
+      if (k < 1) k = 1;
+      var c = st.bw * k;
+      var r = st.bh * k;
       if (c === st.c && r === st.r) { if (ev.cancelable) ev.preventDefault(); return; }
       st.c = c; st.r = r;
-      st.el.style.gridColumn = 'span ' + c;
-      st.el.style.gridRow = 'span ' + Math.round(r * 2);
+      /* 实时让位（用户反馈：拉大时邻卡被盖住，应该随拉大往右移）：更新 span 类后
+         placeTiles 全量重排——邻卡跟着大卡长出去的方向让位，添加格也一并排好；
+         包 FLIP 让移动平滑滑动而不是瞬跳。gripUp 仍清 inline 交回 renderGrid */
+      var cls = st.el.className.replace(/\s*span-[1-6]/g, '').replace(/\s*rows-2/g, '');
+      if (c > 1) cls += ' span-' + c;
+      if (r >= 2) cls += ' rows-2';
+      st.el.className = cls;
+      flipMove(function () { placeTiles(); });
       /* 拖动时不在卡上回显尺寸标：卡片本身正在实时改大小，这就是反馈 */
       if (ev.cancelable) ev.preventDefault();
     }
@@ -7573,6 +7789,8 @@ function bindDim() {
       st.el.className = st.el.className.replace(/\s*resizing/g, '');
       st.el.style.gridColumn = '';
       st.el.style.gridRow = '';
+      var addEl = el.grid.querySelector('#addTile');
+      if (addEl) { addEl.style.gridColumn = ''; addEl.style.gridRow = ''; }
       setTimeout(function () { S.gripFired = false; }, 400);
       if (ev && ev.cancelable) ev.preventDefault();
       if (st.c !== st.c0 || st.r !== st.r0) {
@@ -7602,8 +7820,8 @@ function bindDim() {
 
     /* ---------- 编辑态：按住卡片拖到想放的位置 ----------
        和「拉伸」的分工：卡片右下角 88px 那块仍然归拉伸，卡片其它地方按住拖动 = 换位置。
-       拖动时原卡变淡留在网格里当占位（松手前不重排，眼睛有锚点），
-       一张克隆卡跟着手指走；手指底下那张卡亮一圈 = 松手就插到它前面/后面。 */
+       拖动时一张克隆卡跟着手指走，其余卡实时 FLIP 让位重排；源卡本体隐藏（opacity:0）
+       留在网格里只当落位占位；手指底下那张卡亮一圈 = 松手就插到它前面/后面。 */
     var DRAG_LIFT = 14;      /* 移动超过这么多像素才算拖动，否则还是「点选」 */
     var DRAG_CORNER = 88;    /* 右下角拉伸区最多占这么大，小卡片按比例缩 */
 
@@ -7624,7 +7842,10 @@ function bindDim() {
       var tileEl = closest(ev.target, 'tile');
       if (!tileEl || tileEl.className.indexOf('t-empty') >= 0) return;
       if (closest(ev.target, null, 'data-grip')) return;
-      if (closest(ev.target, null, 'data-act')) return;      /* 卡内按钮不参与拖动 */
+      /* 卡内按钮不参与拖动；整卡切换面（插件卡面 .lv1 / 宿主电源钮）例外：
+         否则插件卡面整个被 data-act 拒掉，编辑态拖卡换位置永远拖不动 */
+      var actD = closest(ev.target, null, 'data-act');
+      if (actD && actD.getAttribute('data-act') !== 'toggle') return;
       var pt = gripPoint(ev);
       if (!pt) return;
       var rc = tileEl.getBoundingClientRect();
@@ -7632,10 +7853,18 @@ function bindDim() {
       if (pt.clientX > rc.right - zone && pt.clientY > rc.bottom - zone) return;
       var entity = tileEl.getAttribute('data-entity');
       if (!entity) return;
+      /* 拖动起点快照：当时的 DOM 顺序（还原/预览都按它算，不随中途重排漂移） */
+      var baseOrder = [];
+      for (var bi = 0; bi < el.grid.children.length; bi++) {
+        var bn = el.grid.children[bi];
+        if (bn.id === 'addTile') continue;
+        var be = bn.getAttribute('data-entity');
+        if (be) baseOrder.push(be);
+      }
       S.drag = {
         el: tileEl, entity: entity, x0: pt.clientX, y0: pt.clientY,
         started: false, ghost: null, over: null, after: false,
-        w: rc.width, h: rc.height
+        w: rc.width, h: rc.height, baseOrder: baseOrder, pvKey: ''
       };
     }
 
@@ -7669,26 +7898,46 @@ function bindDim() {
       if (ev.cancelable) ev.preventDefault();
       st.ghost.style.left = (pt.clientX - st.w / 2) + 'px';
       st.ghost.style.top = (pt.clientY - st.h / 2) + 'px';
-      /* 手指底下是哪张卡：elementFromPoint 会跳过 ghost（它是 pointer-events:none） */
+      /* 手指底下是哪张卡：elementFromPoint 会跳过 ghost（它是 pointer-events:none）。
+         手指落在隐藏的源卡本体上时保持上一次落位判断、直接返回：插到目标卡前面时
+         源卡正好坐到手指底下，若判成「无目标」就会重排回原序 → 目标卡回到手指下 →
+         又被判「插前面」，两个状态随 touchmove 来回翻 = 目标卡来回闪。 */
       var under = document.elementFromPoint(pt.clientX, pt.clientY);
       var target = under ? closest(under, 'tile') : null;
-      if (target === st.el || (target && target.className.indexOf('drag-ghost') >= 0)) target = null;
+      if (target && target === st.el) return;
+      if (target && target.className.indexOf('drag-ghost') >= 0) target = null;
+      if (target && !target.getAttribute('data-entity')) target = null;   /* 添加格之类没有实体的不算 */
+      /* 手指没压在卡上（大卡拖过去很常见：ghost 中心=手指，常落在卡间空白）：
+         取离手指最近的卡当落位目标，「往左移」就不用刻意指到目标卡上面才生效 */
+            if (!target) target = nearestTile(st, pt.clientX, pt.clientY);
+      if (target) {
+        /* 用户定案（2026-12-28）：以目标卡中线为 1/2 界——手指越过中线才翻到另一侧
+           （上/左=插前面、下/右=插后面），不超过中线保持上次判断不动。
+           主导轴选上下还是左右比（偏得明显的那轴），过线判定留 8px 余量，
+           手指骑在中线上微抖不会来回翻。大卡往左放 = 横向主导 = 插前面。 */
+        var trc = target.getBoundingClientRect();
+        var ddx = pt.clientX - (trc.left + trc.width / 2);
+        var ddy = pt.clientY - (trc.top + trc.height / 2);
+        var M = 8;
+        if (Math.abs(ddy) >= Math.abs(ddx) + 6) {
+          if (ddy > M) st.after = true;
+          else if (ddy < -M) st.after = false;
+        } else if (Math.abs(ddx) >= Math.abs(ddy) + 6) {
+          if (ddx > M) st.after = true;
+          else if (ddx < -M) st.after = false;
+        }
+      }
       if (target !== st.over) {
         if (st.over) st.over.className = st.over.className.replace(/\s*drag-over/g, '');
         st.over = target;
         if (target) target.className += ' drag-over';
       }
-      if (target) {
-        var trc = target.getBoundingClientRect();
-        /* 竖着流的网格：先看上下（放下半截 = 插到它后面）；
-           落在卡片竖向中线附近时看左右，正好戳在正中心就按「插到它前面」算 ——
-           免得同样的拖法因为 1px 抖动一会儿前一会儿后。 */
-        var ry = (pt.clientY - trc.top) / (trc.height || 1);
-        var rx = (pt.clientX - trc.left) / (trc.width || 1);
-        if (ry > 0.62) st.after = true;
-        else if (ry < 0.38) st.after = false;
-        else st.after = rx > 0.55;   /* 正好戳中线时算「前面」，别被 1px 抖动左右结果 */
-      }
+      /* 实时让位（Launcher3/iOS 桌面同款）：落位变化（换了目标卡或前后翻转）就立刻重排，
+         其余卡 FLIP 滑向新位置，源卡（不可见）坐在将要落的那个格子里，不等松手才一次性重排 */
+      /* 没目标（手指离所有卡都远）：冻结上一次判断、不弹回——大卡重排会挪很多布局，
+         手指一会儿近卡一会儿远卡的话会在「重排/还原」之间来回摆；松手时才再查远近 */
+      var pvKey = target ? (target.getAttribute('data-entity') + (st.after ? ':1' : ':0')) : st.pvKey;
+      if (pvKey !== st.pvKey) { st.pvKey = pvKey; dragReflow(st, target); }
     }
 
     function dragEnd(ev) {
@@ -7701,9 +7950,93 @@ function bindDim() {
       if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
       if (st.over) st.over.className = st.over.className.replace(/\s*drag-over/g, '');
       setTimeout(function () { S.dragFired = false; }, 400);
+/* 取消语义：整段拖动从没判到过有效目标（st.over 一直是 null）才还原原序；
+         只要拖过某张卡，松手就提交预览落位——大卡重排后卡片自己挪走了，
+         手指离旧位置远不代表想取消（看到什么预览就提交什么） */
       var target = st.over ? st.over.getAttribute('data-entity') : null;
-      if (target && target !== st.entity) editDrop(st.entity, target, st.after);
+      var dropped = false;
+      if (target && target !== st.entity) dropped = editDrop(st.entity, target, st.after);
+      /* 没落在有效目标上（或顺序没变）：把网格 FLIP 滑回拖动开始时的顺序 */
+      if (!dropped) dragRestore(st);
       actLog('drag end ' + st.entity);
+    }
+    /* 手指最近的卡（排除源卡/添加格/克隆）；超过 240px 返回 null */
+    function nearestTile(st, x, y) {
+      var kids = el.grid.children, best = null, bestD = 1e18;
+      for (var ti = 0; ti < kids.length; ti++) {
+        var kn = kids[ti];
+        if (kn.id === 'addTile' || kn === st.el || !kn.getAttribute('data-entity')) continue;
+        if (kn.className.indexOf('drag-ghost') >= 0) continue;
+        var kr = kn.getBoundingClientRect();
+        var kcx = kr.left + kr.width / 2 - x, kcy = kr.top + kr.height / 2 - y;
+        var kd = kcx * kcx + kcy * kcy;
+        if (kd < bestD) { bestD = kd; best = kn; }
+      }
+      return bestD < 240 * 240 ? best : null;
+    }
+
+    /* ---------- 拖动实时让位（FLIP） ----------
+       真机启动器（Launcher3 的 performReorder、iOS 桌面）拖一张卡时其余卡实时滑开让位，
+       不是松手才一次性重排。Chromium 转不了 grid-column/grid-row 这种离散属性，
+       所以用 FLIP：先量旧位置 → 重排 DOM + placeTiles → 贴反向 translate →
+       提交布局后清掉，让 transform 滑回 0（只动 transform/opacity，老 WebView 不掉帧）。 */
+    function gridOrderNow() {
+      var cur = [], ch = el.grid.children, i, e2;
+      for (i = 0; i < ch.length; i++) {
+        if (ch[i].id === 'addTile') continue;
+        e2 = ch[i].getAttribute ? ch[i].getAttribute('data-entity') : null;
+        if (e2) cur.push(e2);
+      }
+      return cur;
+    }
+    function applyGridOrder(order) {
+      var byEnt = {}, addTile = null, ch = el.grid.children, i, e2;
+      for (i = 0; i < ch.length; i++) {
+        if (ch[i].id === 'addTile') { addTile = ch[i]; continue; }
+        e2 = ch[i].getAttribute ? ch[i].getAttribute('data-entity') : null;
+        if (e2) byEnt[e2] = ch[i];
+      }
+      for (i = 0; i < order.length; i++) {
+        var n = byEnt[order[i]];
+        if (n) el.grid.appendChild(n);          /* appendChild 已存在节点 = 移动，顺序即 order */
+      }
+      if (addTile) el.grid.appendChild(addTile);
+    }
+    function flipMove(mutate) {
+      var ch = el.grid.children, i, nodes = [], rects0 = [];
+      for (i = 0; i < ch.length; i++) { nodes.push(ch[i]); rects0.push(ch[i].getBoundingClientRect()); }
+      mutate();
+      for (i = 0; i < nodes.length; i++) {
+        var r1 = nodes[i].getBoundingClientRect();
+        var dx = rects0[i].left - r1.left, dy = rects0[i].top - r1.top;
+        if (dx * dx + dy * dy < 1) continue;
+        nodes[i].style.transition = 'none';
+        nodes[i].style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+      }
+      void el.grid.offsetWidth;                  /* 先提交反向位移（这一帧不动画） */
+      for (i = 0; i < nodes.length; i++) {
+        if (!nodes[i].style.transform) continue;
+        nodes[i].style.transition = 'transform .18s cubic-bezier(.22,1,.36,1)';
+        nodes[i].style.transform = '';           /* 滑回新位置 */
+      }
+    }
+    function dragReflow(st, target) {
+      var order = st.baseOrder.slice(), i, ent = st.entity;
+      if (target) {
+        var tEnt = target.getAttribute('data-entity');
+        if (tEnt && tEnt !== ent) {
+          i = order.indexOf(ent);
+          if (i >= 0) order.splice(i, 1);
+          var j = order.indexOf(tEnt);
+          if (j >= 0) order.splice(st.after ? j + 1 : j, 0, ent);
+        }
+      }
+      if (gridOrderNow().join('#') === order.join('#')) return;   /* 已是目标顺序：别动 */
+      flipMove(function () { applyGridOrder(order); placeTiles(); });
+    }
+    function dragRestore(st) {
+      if (gridOrderNow().join('#') === st.baseOrder.join('#')) return;
+      flipMove(function () { applyGridOrder(st.baseOrder); placeTiles(); });
     }
 
     el.grid.addEventListener('touchstart', dragStart, true);
@@ -8060,6 +8393,12 @@ function boot() {
     renderTabs();
     bindEvents();
     renderGrid(true);
+    /* 恢复最后页面：hc.lastPage 是实时写的，进程被临时杀掉后重启也回到退出前那一页 */
+    var lpR = lastPageRead();
+    if (lpR && lpR.view === 'settings') {
+      if (lpR.tab) S.settingsTab = String(lpR.tab);
+      openSettingsView();
+    }
     setStatus({
       connected: false,
       text: S.real ? '连接 HA…' : (S.unconfigured ? '未配置 · 长按右上角' : '连接中…')
@@ -8194,18 +8533,21 @@ function boot() {
     /* 设置页二级菜单：test-ui 逐标签验「这一节确实属于这个标签」 */
     SETTINGS_TABS: SETTINGS_TABS, settingsTab: settingsTab, settingsTabsHtml: settingsTabsHtml,
     settingsSectionHtml: settingsSectionHtml, setSettingsTab: function (t) { S.settingsTab = t; },
+    lastPageRead: lastPageRead, lastPageWrite: lastPageWrite,
     readEdit: readEdit, writeEdit: writeEdit, cardVisible: cardVisible, setCardVisible: setCardVisible, cardSpan: cardSpan,
     /* 重复卡回归：test-ui 验「先移除再加回来不会插出第二张」「历史重复 tile 只显示一张」 */
     tileAnywhere: tileAnywhere, itemsFor: itemsFor, injectTile: injectTile, applyExtraTiles: applyExtraTiles,
     setAllTiles: function (a) { S.allTiles = a || []; },
     refreshSheet: refreshSheet, refreshAddRows: refreshAddRows, els: el,
-    cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,
+    cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, zoomCard: zoomCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,
     tileHtml: tileHtml, styleSheetHtml: styleSheetHtml,
-    pluginsSectionHtml: pluginsSectionHtml, setMktRemote: function (a) { S.mktRemote = a; S.mktType = ''; },
+    pluginsSectionHtml: pluginsSectionHtml, setMktRemote: function (a) { S.mktRemote = a; S.mktType = ''; S.mktSize = ''; },
+    setMktSize: function (v) { S.mktSize = v; },
     mktPreviewHtml: mktPreviewHtml, pickType: pickType,
     bulkCount: bulkCount, toggleBulk: toggleBulk, doBulk: doBulk, bulk: function () { return { on: S.bulk, sel: S.bulkSel }; },
     /* 编辑态开关（test-ui 验「编辑态不显示尺寸标」用；真机上编辑态由弹层进出控制） */
     setEditMode: function (on) { S.editing = !!on; },
+    dragState: function () { return S.drag ? { started: S.drag.started, over: S.drag.over ? S.drag.over.getAttribute('data-entity') : null, pvKey: S.drag.pvKey, base: S.drag.baseOrder ? S.drag.baseOrder.length : 0 } : null; },
     sortCards: sortCards, editToggle: editToggle, editSpan: editSpan, editMove: editMove,
     orderForDrop: orderForDrop,
     editAddAll: editAddAll, editSheetHtml: editSheetHtml, addSheetHtml: addSheetHtml, addToggle: addToggle, addDeviceToggle: addDeviceToggle, deviceEntities: deviceEntities, allCards: allCards, visibleRooms: visibleRooms, hiddenRooms: hiddenRooms, hasColor: hasColor, rgbCss: rgbCss, hsvToRgb: hsvToRgb, rgbToHs: rgbToHs, colorPresets: COLOR_PRESETS,

@@ -213,24 +213,23 @@ api.setStates({
 var readHtml = api.tileHtml({ tile: { entity: 'sensor.bed', type: 'sensor', name: '卧室温度' }, room: '' });
 ok(readHtml.indexOf('t-big') > -1, '1×1 传感卡：大字读数模板（t-big）');
 ok(readHtml.indexOf('21.5') > -1, '1×1 传感卡：读数写进模板');
-/* 1×1 控制卡宿主圆钮模板：用无插件变体的控制实体验（开关/灯现在都有自动变体接管） */
-api.setStates({
-  'switch.sw1': { entity_id: 'switch.sw1', state: 'on', attributes: {} },
-  'button.btn1': { entity_id: 'button.btn1', state: 'pressed', attributes: {} }
-});
-var ctrlHtml = api.tileHtml({ tile: { entity: 'button.btn1', type: 'button', name: '按钮' }, room: '' });
+/* 1×1 控制卡圆钮模板用开关验：随包插件只剩灯，开关等类型回落宿主默认模板 */
+api.setStates({ 'switch.sw1': { entity_id: 'switch.sw1', state: 'on', attributes: {} } });
+var ctrlHtml = api.tileHtml({ tile: { entity: 'switch.sw1', type: 'switch', name: '主灯' }, room: '' });
 ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）');
-ok(ctrlHtml.indexOf('按钮') > -1, '1×1 控制卡：只写名称');
+ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
-/* 开关加了弹性变体后：1×1 自动选脸接管，不再落宿主圆钮 */
-var swHtml = api.tileHtml({ tile: { entity: 'switch.sw1', type: 'switch', name: '主灯' }, room: '' });
-ok(swHtml.indexOf('lv-st') > -1, '1×1 开关自动选脸：弹性变体接管');
-ok(swHtml.indexOf('t-round') === -1, '1×1 开关不再走宿主圆钮模板');
-ok(swHtml.indexOf('t-power') === -1, '1×1 开关：卡上不挂电源钮');
+/* 1×1 灯卡新插件「光晕亮度环」：环+灯泡字形+整卡 toggle；非 1×1 弃权落宿主 */
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litTiny.indexOf('lv-core') > -1, '1×1 灯自动选脸：光晕变体接管');
-ok(litTiny.indexOf('t-round') === -1, '1×1 灯不再走宿主圆钮模板');
+ok(litTiny.indexOf('lv1-svg') > -1, '1×1 灯新插件接管：光晕亮度环');
+ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯整卡可点切换');
+ok(litTiny.indexOf('t-surf') > -1 && litTiny.indexOf('t-label" data-role="cardname">主灯') > -1, '整卡钩子外标签：名字在卡片外下方由宿主渲染');
+ok(litTiny.indexOf('lv1-pct') >= 0, '环内保留亮度百分比读数');
+var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
+var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
+ok(litWide.indexOf('lv1-svg') === -1 && litWide.indexOf('t-val') > -1, '2×1 灯弃权：回落宿主模板');
+eLit = api.readEdit(); delete eLit.span['light.ok']; api.writeEdit(eLit);
 
 /* 8. scene 不应被当成自动化 */
 ok(!api.isAuto({ entity: 'scene.movie' }), 'scene 不被当作自动化');
@@ -431,7 +430,7 @@ eq(setHtml.indexOf('data-act="pref"') >= 0, true, '设置页按钮带 pref 动�
 /* ---------- 设置页重构：二级菜单（一级 10 个标签，内容按标签归位） ---------- */
 console.log('设置页二级菜单');
 var tabRow = api.settingsTabsHtml();
-eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 11, '二级菜单有 11 个一级标签');
+eq((tabRow.match(/data-act="settings-tab"/g) || []).length, 10, '二级菜单有 10 个一级标签');
 eq(tabRow.indexOf('data-val="ui"') >= 0, true, '标签里有「外观」');
 eq(tabRow.indexOf('class="set-nav-i on"') >= 0, true, '当前标签高亮（左栏）');
 eq(api.settingsTab(), 'ui', '默认标签是外观');
@@ -443,7 +442,7 @@ eq(api.settingsSectionHtml('screen').indexOf('每行卡片') < 0, true, '屏幕�
 eq(api.settingsSectionHtml('batt').indexOf('电池保养') >= 0 && api.settingsSectionHtml('batt').indexOf('充电开关') >= 0, true, '电池：保养开关与阈值在这里');
 eq(api.settingsSectionHtml('notify').indexOf('事件通知') >= 0, true, '通知：事件通知节在这里');
 eq(api.settingsSectionHtml('music').indexOf('data-act="music-cfg"') >= 0, true, '音乐：音源设置入口在这里');
-eq(api.settingsSectionHtml('cards').indexOf('data-act="edit-open"') >= 0, true, '卡片：编辑入口在这里');
+eq(tabRow.indexOf('data-val="cards"') < 0, true, '「卡片」标签已移除：编辑卡片/清空所有卡片入口删除');
 eq(api.settingsSectionHtml('conn').indexOf('data-act="open-cfg"') >= 0, true, '连接：HA 地址入口在这里');
 eq(api.settingsSectionHtml('conn').indexOf('mqtt-save') >= 0, true, '连接：MQTT 节归到连接标签下');
 /* 设备列表刷新（0.7.53）：手动按钮 + 定时刷新 */
@@ -465,6 +464,23 @@ eq(api.settingsSectionHtml('nope') === api.settingsSectionHtml('about'), true, '
 eq(api.settingsSectionHtml('').indexOf('Home Assistant') >= 0, false, '空标签不渲染连接内容');
 var tabSrc = fs.readFileSync(path.join(root, 'panel', 'js', 'app.js'), 'utf8');
 eq(tabSrc.indexOf("'settings-tab'") >= 0, true, 'app.js 处理 settings-tab 动作');
+
+/* ---------- 记住最后页面：切换即写盘，被杀后重启恢复 ---------- */
+console.log('记住最后页面');
+windowStub.localStorage.removeItem('hc.lastPage');
+eq(api.lastPageRead(), null, '没存过时读不到');
+api.lastPageWrite('settings', 'screen');
+eq(api.lastPageRead().view, 'settings', '存的是设置页');
+eq(api.lastPageRead().tab, 'screen', '设置页里的标签也存了');
+api.lastPageWrite('main');
+eq(api.lastPageRead().view, 'main', '回主页面后存的是主页面');
+eq(api.lastPageRead().tab, '', '主页面不带标签');
+windowStub.localStorage.setItem('hc.lastPage', '{broken');
+eq(api.lastPageRead(), null, '记录损坏时退回空');
+windowStub.localStorage.removeItem('hc.lastPage');
+eq(tabSrc.indexOf("lastPageWrite('settings', settingsTab())") >= 0, true, '打开设置页时写记录');
+eq(tabSrc.indexOf("lastPageWrite('main')") >= 0, true, '回主页面时写记录');
+eq(tabSrc.indexOf("lpR.view === 'settings'") >= 0, true, '启动时若退出前在设置页则恢复');
 eq(tabSrc.indexOf('settingsSectionHtml') >= 0, true, 'app.js 按标签渲染内容');
 eq(tabSrc.indexOf("'diag-open'") >= 0, true, '连接页能打开诊断页');
 eq(tabSrc.indexOf('SETTINGS_TABS') >= 0, true, '一级标签表存在');
@@ -882,14 +898,17 @@ api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: 
 var tallHtml = api.tileHtml({ tile: halfTile, item: {} });
 eq(tallHtml.indexOf(' half') < 0, true, '普通卡片没有 half 类');
 
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 2 } });
-var sizeHtml = api.sizeSheetHtml({ tile: halfTile });
+/* 尺寸弹层宿主档用无插件实体验；灯卡插件只声明 1×1，弹层只列声明规格（另断言） */
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 2 } });
+var sizeHtml = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
 eq(sizeHtml.indexOf('1×½ 半高') >= 0, true, '尺寸弹层有半高档');
 eq(sizeHtml.indexOf('card-size-set:1:0.5') >= 0, true, '半高档按钮写 1:0.5');
 eq(sizeHtml.indexOf('data-act="card-size-set:1:2"') >= 0, true, '双高档按钮在');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
+var plugSize = api.sizeSheetHtml({ tile: halfTile });
+eq(plugSize.indexOf('插件声明规格') >= 0 && plugSize.indexOf('1×½') === -1, true, '灯卡尺寸弹层只列插件声明规格');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 0.5 } });
 api.setStates({});
-var half2 = api.sizeSheetHtml({ tile: halfTile });
+var half2 = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
 eq(half2.indexOf('data-act="card-size-set:1:0.5"') >= 0, true, '半高档按钮在');
 
 /* 调光半高卡：开着且有亮度时右边显示百分比（和 1×1 的大数字共用 valHtml） */
@@ -1326,6 +1345,9 @@ ok(idxHtml.indexOf('id="mFav"') >= 0 && idxHtml.indexOf('data-mact="fav-cur"') >
 ok(musicSrc.indexOf("if (a === 'fav-cur')") >= 0, '派发处理 fav-cur（当前正在播的那首）');
 ok(musicSrc.indexOf("e.favBtn = $('mFav')") >= 0, '播放页心形按钮接上元素');
 ok(musicSrc.indexOf("favOn ? 'heartFill' : 'heart'") >= 0, '播放页心形按收藏状态换实心/描边');
+ok(musicSrc.indexOf('分页加载') < 0 && musicSrc.indexOf('收藏歌曲') < 0 && musicSrc.indexOf('全部歌单里的歌') < 0 && musicSrc.indexOf('存在 ') < 0, '「我喜欢」/「所有歌曲」副文案只留首数');
+ok(musicSrc.indexOf('function loadFav(cb, quiet)') >= 0 && musicSrc.indexOf('loadFav(null, true)') >= 0, 'loadFav 支持静默模式且 tick 用它');
+ok(musicSrc.indexOf('if (favSupported() && !favBusy) loadFav(null);') >= 0, '每次开音乐页都刷一次收藏');
 
 /* 行为：桩后端——第一次点=发到服务器，第二次点=从服务器移回；不支持的后端不画心形 */
 var muFav = windowStub.MusicUI;
@@ -1590,6 +1612,8 @@ ok(abUiHtml.indexOf('data-act="pick" data-key="cols"') >= 0, '每行卡片是可
 ok(abUiHtml.indexOf('data-act="pick" data-key="undo"') >= 0, '误触撤销是可点行');
 ok(abUiHtml.indexOf('data-act="pref" data-key="cols"') < 0, '每行卡片不再是分段按钮');
 ok(abUiHtml.indexOf('data-act="pref" data-key="size"') >= 0, '卡片大小是分类选择，保持分段按钮');
+ok(abUiHtml.indexOf('data-act="pref" data-key="labelFs"') >= 0, '卡片名字字号提供可设置选项');
+ok(abUiHtml.indexOf('data-act="pref" data-key="pctFs"') >= 0, '环百分比字号提供可设置选项');
 const abBattHtml = api.settingsSectionHtml('batt');
 ok(abBattHtml.indexOf('data-act="pick" data-key="battLow"') >= 0 && abBattHtml.indexOf('data-act="pick" data-key="battHigh"') >= 0, '开始/停止充电是可点行');
 ok(api.settingsSectionHtml('screen').indexOf('data-act="pick" data-key="lyricSize"') >= 0, '歌词大小是可点行');
@@ -1869,7 +1893,7 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-ok(HCHost && HCHost.defs.length >= 5, 'HC 宿主有随包插件注册');
+ok(HCHost && HCHost.defs.length === 1 && HCHost.defs[0].id === 'hc.card.light.halo', '随包插件只剩光晕环（独特 ID）');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',
@@ -1912,42 +1936,25 @@ ok(api.cellRows(probeTile) === 1, '默认高随插件 sizes');
 HCHost.define({ id: 'test.probe.b', name: '探针B', version: '0', match: function () { return false; } });
 HCHost.define({ id: 'test.probe.c', name: '探针C', version: '0', match: function () { return false; } });
 
-/* 市场元数据：类型筛选 chips + sizes/preview 渲染 */
+/* 插件页只列已安装（市场以后再显示）：索引条目不上页，类型/尺寸 chips 只从已安装收集 */
 api.setMktRemote([
   { id: 'hc.card.x', name: 'X卡', version: '1.0.0', types: ['light'], sizes: [[2, 1]], preview: 'https://example.com/x.png' },
   { id: 'hc.card.y', name: 'Y卡', version: '1.0.0', types: ['sensor'] }
 ]);
 var mk = api.pluginsSectionHtml();
-ok(mk.indexOf('mkt-type:light') >= 0 && mk.indexOf('mkt-type:sensor') >= 0, '市场出类型筛选 chips');
-ok(mk.indexOf('tile type-light') >= 0, '市场条目出真卡面缩样（预览不再只跑静态钩子）');
-ok(mk.indexOf('tile type-sensor') >= 0, '无代码条目也退真卡面');
-ok(mk.indexOf('__mkt_pv_hc.card.x') >= 0, '预览假实体按插件隔离');
-ok(mk.indexOf('2×1') >= 0, '市场条目出尺寸元数据');
-ok(mk.indexOf('mkt-card') >= 0, '市场出预览卡网格');
+ok(mk.indexOf('插件市场') < 0 && mk.indexOf('__mkt_pv_hc.card.x') < 0, '插件页不显示插件市场（索引条目不上页）');
+ok(mk.indexOf('mkt-type:light') >= 0, '类型 chips 从已安装收集');
+ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:1') < 0, '尺寸 chips 只从已安装声明收集');
+ok(mk.indexOf('mkt-pv') >= 0, '已安装条目带桌面同款真卡面缩样');
+ok(mk.indexOf('1×1 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸+名字+版本，不再显示 HC.api 说明');
+api.setMktSize('1:1');
+var mkS1 = api.pluginsSectionHtml();
+ok(mkS1.indexOf('光晕环') >= 0, '尺寸筛选 1×1：留光晕环');
+api.setMktSize('2:1');
+var mkS2 = api.pluginsSectionHtml();
+ok(mkS2.indexOf('光晕环') >= 0, '尺寸键不在候选集：回落全部尺寸不空页');
+api.setMktSize('');
 api.setMktRemote(null);
-
-/* ---------------- 灯卡自动选脸矩阵：能力 × 尺寸 → 期望变体 ----------------
-   硬过滤（capsFit + sizeFit）后按 meta.pref 降序、同分先注册者赢；不再靠魔法分数。
-   setStates 是整体替换，放最后跑，不影响前面的断言。 */
-function mxFind(attrs, span, rows) {
-  api.setStates({ 'light.mx': { entity_id: 'light.mx', state: 'on', attributes: attrs } });
-  var d = HCHost.find({ entity: 'light.mx', type: 'light', name: '矩阵灯' }, { span: span, rows: rows });
-  return d ? d.id : '(null)';
-}
-eq(mxFind({ brightness: 200 }, 1, 1), 'hc.card.light.halo', '矩阵：纯亮度 1×1 → 光晕');
-eq(mxFind({ brightness: 200 }, 2, 1), 'hc.card.light.band', '矩阵：纯亮度 2×1 → 光带');
-eq(mxFind({ brightness: 200 }, 2, 2), 'hc.card.light.cord', '矩阵：纯亮度 2×2 → 拉绳（pref 最高）');
-eq(mxFind({ brightness: 200, color_temp: 300 }, 2, 1), 'hc.card.light.ct', '矩阵：色温 2×1 → 色温条');
-eq(mxFind({ brightness: 200, effect_list: ['rainbow'] }, 2, 1), 'hc.card.light.flow', '矩阵：效果 2×1 → 流光');
-eq(mxFind({ brightness: 200, supported_color_modes: ['rgb'] }, 2, 1), 'hc.card.light.color', '矩阵：颜色 2×1 → 颜色杯');
-eq(mxFind({ entity_members: ['light.a', 'light.b'] }, 2, 2), 'hc.card.light.group', '矩阵：灯组 2×2 → 灯组矩阵');
-eq(mxFind({ brightness: 200 }, 1, 1), 'hc.card.light.halo', '矩阵：尺寸硬过滤，1×1 不被 2×2 变体抢走');
-/* 手选优先于自动：pid 命中就直接用，绕过硬过滤 */
-var mxE = api.readEdit(); mxE.pid = mxE.pid || {}; mxE.pid['light.mx'] = 'hc.card.light.ring';
-api.writeEdit(mxE);
-api.setStates({ 'light.mx': { entity_id: 'light.mx', state: 'on', attributes: { brightness: 200 } } });
-eq((HCHost.find({ entity: 'light.mx', type: 'light', name: 'x' }, { span: 1, rows: 1 }) || {}).id, 'hc.card.light.ring', '矩阵：手选 pid 优先于自动选脸');
-mxE = api.readEdit(); delete mxE.pid['light.mx']; api.writeEdit(mxE);
 
 console.log('');
 if (failed === 0) {
@@ -1957,6 +1964,4 @@ if (failed === 0) {
   console.log(failed + ' failed, ' + passed + ' passed');
   process.exit(1);
 }
-
-
 

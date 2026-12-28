@@ -225,16 +225,17 @@ body::before { content: none; }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
 .mkt-grid { -webkit-columns: 2; columns: 2; -webkit-column-gap: 12px; column-gap: 12px; margin-top: 8px; }
-.mkt-card { width: 100%; margin: 0 0 12px; background: var(--card); border-radius: 14px; padding: 10px; -webkit-break-inside: avoid; break-inside: avoid; }
-.mkt-pv { height: 96px; border-radius: 10px; background: var(--bg-deep); padding: 8px; overflow: hidden; border: 1px solid rgba(var(--line-rgb),.45); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+/* 用户拍板：条目不要再套外框，只留插件卡面自己那一层框（和桌面一样） */
+.mkt-card { width: 100%; margin: 0 0 12px; background: none; border-radius: 14px; padding: 10px; -webkit-break-inside: avoid; break-inside: avoid; }
+.mkt-pv { height: 96px; border-radius: 10px; background: none; padding: 8px; overflow: hidden; border: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; visibility: hidden; }
 .mkt-pv > * { width: 100%; }
 .mkt-pv.wide { height: 58px; }
 .mkt-pv.tall { height: 128px; }
 .mkt-pv-ph { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; height: 64px; opacity: .55; }
 .mkt-pv-ph svg { width: 22px; height: 22px; margin-right: 6px; }
 .mkt-pv-img { width: 100%; border-radius: 8px; }
-.mkt-foot { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 8px 2px 0; }
-.mkt-name { flex: 1; font-size: 13px; }
+.mkt-foot { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-justify-content: center; justify-content: center; padding: 8px 2px 0; }
+.mkt-name { flex: 0 1 auto; font-size: 13px; text-align: center; }
 .mkt-meta { display: block; font-size: 11px; opacity: .55; }
 .mkt-ver { font-size: 11px; opacity: .55; margin-right: 8px; }
 
@@ -967,7 +968,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 多行文本编辑（文本卡） */
 .txt-area { height: auto; min-height: 44px; padding: 10px 14px; resize: none; font-family: inherit; line-height: 1.5; }
 /* 摄像头全屏 */
-.cam-stage.full { position: fixed; inset: 0; z-index: 900; background: #000; display: flex; align-items: center; justify-content: center; }
+/* inset 简写要 Chrome 87，平板内核是 60：拆成四边 */
+.cam-stage.full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 900; background: #000; display: flex; align-items: center; justify-content: center; }
 .cam-stage.full .cam-big { max-width: 100vw; max-height: 100vh; width: auto; height: auto; }
 
 .sheet-rename { margin-right: 8px; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(var(--surf),.07); color: rgba(var(--surf),.66); display: flex; align-items: center; justify-content: center; }
@@ -1128,7 +1130,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   color: var(--text-3); background: rgba(var(--surf),.06); border: 1px solid rgba(var(--surf),.08); }
 .eb-btn.primary { color: var(--bg-2); background: var(--accent-soft); border-color: var(--accent-soft); font-weight: 600; }
 .eb-btn:active { transform: scale(.96); }
-.grid.editing .tile { outline: 1px dashed rgba(var(--accent-soft-rgb),.20); }
+
 .t-check { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
   font-size: 15px; color: rgb(var(--accent)); background: rgba(var(--surf),.05); border: 1px solid rgba(var(--surf),.12); }
 .t-check.on { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--glyph-on); font-weight: 700; }
@@ -1520,15 +1522,19 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .tile.resizing .t-grip::before { border-bottom-color: var(--accent-hex); }
 .tile.resizing .t-grip::after { border-color: var(--text-2); }
 
-/* 编辑态拖动换位置：原卡变淡留在网格里当占位，克隆卡跟手指走，目标卡亮一圈。
+/* 编辑态拖动换位置：源卡隐藏只留「洞」（用户反馈删掉影子卡），克隆卡跟手指走，目标卡亮一圈。opacity:0 不用 visibility:hidden：它仍要参与 elementFromPoint，防来回闪的源卡命中守卫靠它。
    克隆卡不放大（原来 scale(1.03) 会让人以为卡片/图标变大了），靠描边和投影区分。 */
-.tile.drag-src { opacity: .28; border-style: dashed; }
+.tile.drag-src { opacity: 0; }
 .tile.drag-ghost {
   position: fixed; z-index: 900; left: 0; top: 0; margin: 0;
   pointer-events: none;
   border-color: rgba(var(--accent-rgb),.85);
   box-shadow: 0 0 0 2px rgba(var(--accent-rgb),.55), 0 16px 32px rgba(0,0,0,.55);
 }
+/* 克隆卡整体不接收命中：pointer-events 可继承，但子元素显式 auto 会翻回来
+   （.t-grip / .t-tool 都是 auto；1×1 卡的 ghost 中心正好压在把手区上，
+   elementFromPoint 永远命中把手内的克隆 → 目标卡永远判空，松手不换位置） */
+.tile.drag-ghost, .tile.drag-ghost * { pointer-events: none !important; }
 .tile.drag-over {
   border-color: rgba(var(--accent-rgb),.9);
   box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb),.75), 0 0 0 3px rgba(var(--accent-rgb),.22);
@@ -1569,10 +1575,12 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 阈值告警：越界读数标红 */
 .t-val.warn { color: var(--err); }
 /* 24 天气预报卡：逐日行 */
-.wx-days { display: flex; flex-direction: column; gap: 6px; padding: 8px 2px 2px; }
-.wx-day { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
-.wx-day span { width: 34px; flex: 0 0 auto; }
-.wx-day svg { width: 18px; height: 18px; flex: 0 0 auto; }
+/* flex 容器的 gap 要 Chrome 84，平板内核是 60：行距/列距改 margin */
+.wx-days { display: flex; flex-direction: column; padding: 8px 2px 2px; }
+.wx-days .wx-day + .wx-day { margin-top: 6px; }
+.wx-day { display: flex; align-items: center; font-size: 13px; color: var(--text-2); }
+.wx-day span { width: 34px; flex: 0 0 auto; margin-right: 8px; }
+.wx-day svg { width: 18px; height: 18px; flex: 0 0 auto; margin-right: 8px; }
 .wx-day b { margin-left: auto; font-weight: 600; color: var(--text-1); }
 
 /* 数值变化：读数弹一下（传感器/亮度推送时） */
@@ -1626,116 +1634,46 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   45% { transform: scale(1.05); }
   100% { transform: scale(1); }
 }
+/* ---------------- 灯卡 · 1×1 光晕亮度环（lv1-*） ----------------
+   环 = 亮度计，中心灯泡字形 + 光晕（字形中心 = 环心，关时无读数也居中）；整卡可点切换；
+   环内只开灯写亮度百分比（名字归宿主外标签，手机桌面式）；右上角不放状态点。
+   Chrome 51 兼容：无 gap；透明度/环长由 paint 写。 */
+.lv1 { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.lv1-core { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+.lv1-svg { width: 84%; height: 84%; }
+.lv1-ring { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 5; transition: opacity .2s; }
+.lv1-prog {
+  fill: none; stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round;
+  transition: stroke-dasharray .18s ease, opacity .18s ease;
+}
+.lv1-glow { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+.lv1-bulb { fill: none; stroke: var(--text-4); }
+.lv1-bulb.on { stroke: rgb(var(--lv-warm)); }
+.lv1-pct { fill: var(--text-2); font-size: var(--pct-fs, 13px); font-weight: 500; }
 
-/* ---------------- 灯卡变体（lv-*） ----------------
-   七种卡面共用骨架：头部走 data-role 钩子，本体是 SVG/块级 div。
-   Chrome 51 兼容：无 gap、无内联边框盒；透明度/宽度由 paint 钩子写。 */
-.lv-head { align-items: center; }
-/* 自包一层做居中，不跟宿主 .tile.span-2/.rows-2 .tile-mid 的高优先级规则硬碰 */
-.lv-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
-.lv-core { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.lv-svg { width: 96px; height: 96px; }
-.lv-core .lv-svg { width: 56px; height: 56px; }
-.lv-bulb { fill: none; stroke: var(--text-4); }
-.lv-bulb.on { stroke: rgb(var(--lv-warm)); }
-.lv-val { margin-top: 8px; }
-.lv-ring-t { fill: var(--text-1); font-size: 15px; font-weight: 500; }
-.lv-band {
-  position: relative; width: 100%; height: 10px; border-radius: 999px;
-  background: rgba(var(--surf), .14); overflow: hidden;
+/* ---------------- 插件整卡外标签（手机桌面式归一） ----------------
+   整卡钩子的 .tile 是透明外框：唯一边框在卡面 t-surf（保持原 1×1 框不被压扁），
+   名字 t-label 绝对定位挂在框外下方，宿主统一渲染（updateTile 填 data-role=cardname）。 */
+.tile.ext { background: none; border-color: transparent; box-shadow: none; padding: 0; overflow: visible; display: block; }
+/* 卡面绝对定位铺满外框：老 WebView 的 flex 在小卡（.tiny）上不给卡面伸张，
+   卡面比格子矮一截，外标签按格子算的 6px 就会显得比卡底大一圈（1×1 实测 14px vs 2×2 6px） */
+.tile.ext .t-surf { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.grid .tile.ext { padding: 0; }   /* cols-7+ 的 8px 内边距也要压掉，框保持原尺寸 */
+.tile.ext.on { background: none; box-shadow: none; }
+.t-surf {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative;
+  background: rgba(var(--card-rgb), var(--card-a)); border: 1px solid rgba(var(--line-rgb), .55);
+  border-radius: 16px; box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf), .045);
 }
-.lv-band i {
-  display: block; height: 100%; width: 0; border-radius: 999px;
-  background: rgb(var(--lv-warm));
-  box-shadow: 0 0 12px rgba(var(--lv-warm), .55);
+.tile.ext.on .t-surf {
+  border-color: rgba(var(--accent-rgb), .30);
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .075), rgba(var(--accent-rgb), .02) 70%), rgba(var(--card-rgb), var(--card-a));
 }
-.lv-core .lv-band { width: 56px; margin-top: 8px; }
-.lv-ct {
-  position: relative; width: 100%; height: 10px; border-radius: 999px;
-  background: linear-gradient(90deg, rgb(var(--lv-warm)), rgba(var(--surf), .18) 50%, rgb(var(--lv-cool)));
+.t-label {
+  position: absolute; top: calc(100% + 10px); left: 0; right: 0;
+  line-height: var(--label-lh, 12px); text-align: center; font-size: var(--label-fs, var(--fsz-s, 10px)); color: var(--text-2);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.lv-ct i {
-  position: absolute; top: -3px; width: 16px; height: 16px; border-radius: 50%;
-  background: var(--knob); margin-left: -8px; display: none;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
-}
-.lv-core .lv-ct { width: 56px; margin-top: 8px; }
-.lv-flow .lv-dots { position: absolute; left: 0; top: 0; width: 100%; height: 10px; }
-.lv-flow line { stroke-dasharray: 3 8; opacity: 0; }
-.lv-flow line[data-run="1"] { opacity: .95; animation: lv-flow 1.1s linear infinite; }
-@keyframes lv-flow { to { stroke-dashoffset: -22; } }
-.lv-eff { font-size: 12px; color: var(--text-4); margin-top: 8px; }
-.lv-shade-b { fill: none; stroke: var(--text-4); stroke-width: 1.6; }
-.lv-shade-b.on { stroke: rgb(var(--lv-warm)); fill: rgba(var(--lv-warm), .16); }
-.lv-grid { display: flex; flex-wrap: wrap; justify-content: center; }
-.lv-mdot {
-  width: 36px; height: 36px; margin: 4px; border-radius: 10px;
-  background: rgba(var(--surf), .10); color: var(--text-4);
-  display: flex; align-items: center; justify-content: center;
-}
-.lv-mdot svg { width: 18px; height: 18px; }
-.lv-mdot.on { color: rgb(var(--lv-warm)); background: rgba(var(--lv-warm), .12); }
-.lv-mdot.na { opacity: .45; }
-
-/* ---------------- Lucian 移植三件套（拉绳吊灯 / 弹性开关 / 颜色杯） ---------------- */
-/* 拉绳吊灯：灯在 lv-wrap 顶部，木珠钮在灯下面，拉拽位移由 paint 绑定的 touch/mouse 写 transform */
-.lv-cord { width: 96px; height: 96px; }
-.lv-cord-bd {
-  position: relative; width: 24px; height: 34px; margin: -6px 0 0 0;
-  border: 0; padding: 0; background: none; transform-origin: 50% 0;
-}
-.lv-cord-bd svg { width: 18px; height: 28px; margin-left: 3px; }
-.lv-cord-bd.sw-a { animation: lv-sw-a .5s cubic-bezier(.34, 1.8, .5, 1); }
-.lv-cord-bd.sw-b { animation: lv-sw-b .5s cubic-bezier(.34, 1.8, .5, 1); }
-@keyframes lv-sw-a { 0% { transform: rotate(0); } 30% { transform: rotate(6deg); } 60% { transform: rotate(-4deg); } 100% { transform: rotate(0); } }
-@keyframes lv-sw-b { 0% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 60% { transform: rotate(4deg); } 100% { transform: rotate(0); } }
-
-/* 弹性开关：轨道 + 滑块；st 类临时拉宽滑块（回弹动画），叉/勾描边随状态过渡 */
-.lv-st {
-  position: relative; width: 84px; height: 44px; border-radius: 999px;
-  background: rgba(var(--surf), .16); box-shadow: inset 0 0 0 1px rgba(var(--line-rgb), .6);
-}
-.lv-st::before {
-  content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: inherit;
-  background: linear-gradient(135deg, #2FD8A8, #14B8A6 55%, #0EA5E9);
-  opacity: 0; transition: opacity .45s;
-}
-.lv-st.on::before { opacity: 1; }
-.lv-st-k {
-  position: absolute; top: 6px; left: 6px; width: 32px; height: 32px; border-radius: 999px;
-  background: #fff; display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, .3);
-  transition: left .5s cubic-bezier(.34, 1.56, .64, 1), width .18s;
-}
-.lv-st.on .lv-st-k { left: 46px; }
-.lv-st.st .lv-st-k { width: 44px; }
-.lv-st.on.st .lv-st-k { left: 34px; }
-.lv-st svg { width: 18px; height: 18px; fill: none; stroke-width: 3; stroke-linecap: round; }
-.lv-st-x { stroke: var(--text-4); stroke-dasharray: 14; stroke-dashoffset: 0; transition: stroke-dashoffset .3s; }
-.lv-st-v { stroke: #14B8A6; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .35s .1s; }
-.lv-st.on .lv-st-x { stroke-dashoffset: 14; }
-.lv-st.on .lv-st-v { stroke-dashoffset: 0; }
-.lv-st.mini { width: 44px; height: 24px; }
-.lv-st.mini .lv-st-k { top: 3px; left: 3px; width: 18px; height: 18px; box-shadow: none; }
-.lv-st.mini.on .lv-st-k { left: 23px; }
-.lv-st.mini svg { width: 12px; height: 12px; }
-.lv-st.mini.st .lv-st-k { width: 24px; }
-.lv-st.mini.on.st .lv-st-k { left: 17px; }
-
-/* 颜色杯：杯体 + 底部填色 + 色点行 + 滑动选中环（transform 位移，Chrome 60 可用） */
-.lv-color { display: flex; align-items: center; }
-.lv-color-cup {
-  position: relative; width: 40px; height: 72px; margin-right: 16px;
-  border-radius: 8px 8px 14px 14px; overflow: hidden; background: rgba(var(--surf), .14);
-}
-.lv-color-fill { position: absolute; left: 0; right: 0; bottom: 0; top: 0; transition: background-color .6s; }
-.lv-color-row { position: relative; display: flex; align-items: center; }
-.lv-color-ring {
-  position: absolute; left: -2px; top: 50%; width: 28px; height: 28px; margin-top: -14px;
-  border-radius: 999px; box-shadow: 0 0 0 2px var(--text-2);
-  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1);
-}
-.lv-color-d { width: 24px; height: 24px; margin-right: 10px; border: 0; padding: 0; border-radius: 999px; }
 
 /* 关闭系统动画：把所有动画/过渡压到 0（设置里「关闭系统动画」开着时） */
 html.no-anim *, html.no-anim *::before, html.no-anim *::after {

@@ -990,7 +990,7 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 ## 卡片插件开发（插件化架构）
 
-卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/*.js`（index.html 挂脚本）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。
+卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/*.js`（index.html 挂脚本）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。当前随包只有灯插件族（`light.js`）；climate/cover/sensor/camera/switch 插件已移出（0.7.178），这些类型回落宿主默认模板，旧文件在 git 历史里可找回。
 
 ### 写一个卡片插件
 
@@ -1010,12 +1010,32 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 - `mid(tile, attrs)`：卡面中段 HTML；带 `data-role="val"` 的节点由核心按状态刷新。
 - `val(tile, st, attrs)`：可选，返回数值位 HTML（核心 `updateTile` 优先用它，没注册才落回内置 `valHtml`）。
 - `html(tile, st, attrs, size)`：可选，**整卡钩子**——返回整个卡体，核心只包外框（尺寸 class、`data-entity`、编辑工具、拖把手）。小米式卡片：作者自由排样式；`size` 给 `{span, rows, tiny, half, editing}`。
-- `sizes: [[span,rows],...]`：可选，**尺寸规格声明**（小米式卡片几乘几）；声明后默认尺寸取第一个规格，尺寸弹层只列声明过的规格。
+- `sizes: [[span,rows],...]`：可选，**尺寸规格声明**（小米式卡片几乘几）；声明后默认尺寸取第一个规格，尺寸弹层只列声明过的规格。规范形式是数组；`sizeFit` 兼容老插件的字符串形式 `'2x1'`。
 - 随包插件要进 `tools/test-ui.js` 的桩环境（自动 glob `panel/js/plugins/*.js`）与 `tools/lint-es5.js` 清单。
+
+### 命名与 ID 规范
+
+每一种插件都要有**单独的名称和相应的 ID**，一插件一名一 ID，不复用：
+
+- **ID**：`hc.card.<域>`，变体加 `.<变体>` 后缀（如 `hc.card.light.halo` 光晕环）。ID 是注册、手选 `pid`、卸载与市场的唯一键，**发布后不可改**；改名只改 `name`。
+- **名称**：中文展示名（插件页第一行、市场条目、风格弹层都用它），如「灯卡」「光晕」。
+- 插件页按**瀑布流**展示已安装插件：预览按声明尺寸的相对大小缩放（只按宽度缩、无上限夹板），排不下的空白自然留白，不硬凑对齐。
+
+### 尺寸规格
+
+宿主网格：`span` = 1..cols 列（默认 4 列），`rows` ∈ {½, 1, 2}。½ 是列表行，变体用 `html` 弃权、不参与尺寸过滤；3 列宽需 cols ≥ 3。`meta.sizes` 不声明 = 任意尺寸都行（兜底脸就是这么用的）。
+
+随包插件当前只有灯卡一个（0.7.178 重新设计，其余类型已移出、回落宿主模板）：
+
+| 插件 | 尺寸 | 能力 | 卡面 |
+| --- | --- | --- | --- |
+| 光晕环 `hc.card.light.halo` | 1×1 | 无要求（开/关即画） | 环 = 亮度计，中心灯泡字形 + 柔光晕，右上状态点，整卡可点切换；非 1×1 与灯组弃权落宿主 |
+
+1×2 目前没有插件声明：用户手动调到 1×2 时插件尺寸硬过滤出局，回落宿主模板。要给插件加形态就在 `meta.sizes` 里加规格（如 `[1, 2]`），自动选脸、默认尺寸、尺寸弹层三处同时认（宿主 `declSizes` 顶层优先、meta 兜底）。
 
 ### 换风格（一实体多卡片）
 
-同一实体命中多个插件时（`HC.all(tile)` > 1），编辑态选中卡出现「风格」按钮：弹层列全部命中插件 + 「自动」（注册序第一个），手选存 `hc.edit` 的 `pid` 表（entity → plugin id），核心 `HC.find` 优先认 pid。市场索引条目可带 `types`（适用实体类型，市场页出筛选 chips）、`sizes`（规格元数据）、`preview`（预览图 URL）。
+同一实体命中多个插件时（`HC.all(tile)` > 1），编辑态选中卡出现「风格」按钮：弹层列全部命中插件 + 「自动」（并标出当前自动选中的那张），手选存 `hc.edit` 的 `pid` 表（entity → plugin id），核心 `HC.find` 优先认 pid。自动选脸不再靠打分竞争：先按 `meta.caps`（能力，bri 豁免）+ `meta.sizes`（尺寸）硬过滤，再按 `meta.pref` 降序、同分先注册者赢，`meta.fallback` 的默认卡面只在没变体适配时兜底。市场索引条目可带 `types`（适用实体类型，市场页出筛选 chips）、`sizes`（规格元数据）、`preview`（预览图 URL）。
 
 ### HC.api（HA 式接口）
 

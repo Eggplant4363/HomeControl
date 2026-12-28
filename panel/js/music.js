@@ -1035,6 +1035,9 @@
     S.tickTimer = setInterval(function () {
       if (!S.open && !S.playing) { clearInterval(S.tickTimer); S.tickTimer = null; return; }
       paintProgress();
+      /* 页面开着时每 30 秒静默拉一次收藏：手机/网页上改的收藏会跟上计数与心形 */
+      S.tickN = (S.tickN || 0) + 1;
+      if (S.open && favSupported() && favSet && !favBusy && S.tickN % 60 === 0) loadFav(null, true);
     }, 500);
   }
 
@@ -1415,8 +1418,9 @@
   }
 
   /* ---------------- 喜欢（收藏）：写服务器账号里的系统收藏歌单 ----------------
-     本机只缓存成员集合 favSet（打开音乐页时取一次），服务器才是真相：
-     加/移都直接打到道理鱼（见 DaoliyuBackend.favPlaylist/addFav/removeFav）。 */
+     本机只缓存成员集合 favSet；服务器才是真相：加/移都直接打到道理鱼
+     （见 DaoliyuBackend.favPlaylist/addFav/removeFav）。每次开音乐页刷一次，
+     页面开着时每 30 秒静默拉一次，手机/网页上改的收藏会自动跟上。 */
   var favSet = null;      /* { trackId: 1 }；null = 还没从服务器取回来 */
   var favList = [];       /* 「我喜欢」视图里的曲目（服务器给的顺序） */
   var favBusy = false;
@@ -1424,18 +1428,20 @@
 
   function favSupported() { return !!(S.backend && S.backend.favIds); }
 
-  function loadFav(cb) {
+  function loadFav(cb, quiet) {
     if (!favSupported()) { if (cb) cb('这个音乐服务没有收藏歌单'); return; }
     if (favBusy) { if (cb) cb('正在取收藏'); return; }
     favBusy = true;
     S.backend.favPlaylist(function (e0, id, name) {
-      if (e0) { favBusy = false; toast('找不到「喜欢」歌单：' + e0); if (cb) cb(e0); return; }
+      if (e0) { favBusy = false; if (!quiet) toast('找不到「喜欢」歌单：' + e0); if (cb) cb(e0); return; }
       favName = name || '我喜欢';
       S.backend.favIds(function (err, set, list) {
         favBusy = false;
-        if (err) { toast('取「喜欢」歌单失败：' + err); if (cb) cb(err); return; }
+        if (err) { if (!quiet) toast('取「喜欢」歌单失败：' + err); if (cb) cb(err); return; }
         favSet = set;
         favList = list || [];
+        /* 服务器那边改了收藏（手机/网页上点的）：正看着「我喜欢」或歌单页就跟着刷心形与计数 */
+        if (S.open && (S.view === 'fav' || S.view === 'pl')) paintList();
         paintTransport();   /* 收藏就绪后点亮当前正在播的那首的心 */
         if (cb) cb(null);
       });
@@ -1949,13 +1955,13 @@
       out += '<button class="m-pl" data-mact="fav-open">' +
         '<span class="m-pl-cover">' + svg(favCount() ? 'heartFill' : 'heart') + '</span>' +
         '<span class="m-pl-main"><span class="m-pl-n">我喜欢</span>' +
-        '<span class="m-pl-c">' + (favSet ? favCount() + ' 首 · 存在 ' + (favName || '账号') + ' 里' : '点歌名右边的 ♥ 收藏歌曲') + '</span></span>' +
+        '<span class="m-pl-c">' + (favSet ? favCount() + ' 首' : '') + '</span></span>' +
         '<span class="m-pl-go">' + svg('chev') + '</span></button>';
     }
     out += '<button class="m-pl" data-mact="all">' +
       '<span class="m-pl-cover">' + svg('music') + '</span>' +
       '<span class="m-pl-main"><span class="m-pl-n">所有歌曲</span>' +
-      '<span class="m-pl-c">' + (S.lib.total ? S.lib.total + ' 首 · 分页加载' : '全部歌单里的歌') + '</span></span>' +
+      '<span class="m-pl-c">' + (S.lib.total ? S.lib.total + ' 首' : '') + '</span></span>' +
       '<span class="m-pl-go">' + svg('chev') + '</span></button>';
     for (var j = 0; j < S.playlists.length; j++) {
       var p = S.playlists[j];
@@ -2001,7 +2007,7 @@
     paintNow();
     paintProgress();
     if (!S.ready && !S.loading) loadPlaylists();
-    if (favSupported() && !favSet && !favBusy) loadFav(null);   /* 心形要有实心态：开页时取一次账号收藏 */
+    if (favSupported() && !favBusy) loadFav(null);   /* 每次开页都刷一次（不只认第一次）：计数与心形跟服务器走 */
     startTick();
     act('open');
   }
