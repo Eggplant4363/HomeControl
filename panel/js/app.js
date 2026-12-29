@@ -390,6 +390,15 @@
       if (lv1n) { lv1n.__pvSample = 1; lv1n.__pvOn = true; }
       if (box) box.__pvSample = 1;   /* 整框可点：插件页点预览任意位置都切换 */
     }
+    /* 诊断：插件页补画后记框数与未显形框（老内核排查用，日志见 panel.log [jsb]） */
+    if (settingsTab && settingsTab() === 'plugins') {
+      var all = document.querySelectorAll('.mkt-pv'), hid = [];
+      for (var di = 0; di < all.length; di++) {
+        var tb = all[di].querySelector('.tile');
+        hid.push(di + (tb ? ':t' : ':nt') + ':' + all[di].style.width + '/' + all[di].style.height + ':' + (tb ? tb.style.width + '/' + tb.style.height + ':' + (tb.style.transform || 'nt') : '-'));
+      }
+      actLog('pv boxes=' + all.length + ' hidden=[' + hid.join(',') + ']');
+    }
   }
   function mktCodeFetch(pg) {
     S.mktCode = S.mktCode || {};

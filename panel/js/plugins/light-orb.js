@@ -1,5 +1,6 @@
-/* 灯插件「光球」（备选卡面 5/5）：1×1 柔和发光圆球——三层同心圆（核最亮、外晕最淡），
- * 整体强度=亮度；关=只留一圈淡轨；整卡可点切换；非 1×1 与灯组弃权，回落宿主模板。
+/* 灯插件「光球」（备选卡面 5/5）：1×1 一颗径向渐变柔光球 + 亮核，强度=亮度；
+ * 关=只留一圈细轨；整卡可点切换；非 1×1 与灯组弃权，回落宿主模板。
+ * 设计语言（SF Symbols 式）：单线圆头描边、单一暖色重音、光以渐变呈现。
  * 约束：Chrome 51/60 —— 不用 flex gap、不用内联元素边框/背景盒，装饰走 SVG；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
@@ -30,17 +31,6 @@
     }
     return '';
   }
-  /* 三层同心：核 1.0 / 中 0.55 / 外 0.25，基准随亮度 */
-  var LAYERS = [['orbcore', 1], ['orbmid', 0.55], ['orbour', 0.25]];
-  function orbSet(node, base) {
-    for (var i = 0; i < LAYERS.length; i++) {
-      var c = q(node, LAYERS[i][0]);
-      if (c) {
-        var v = (base * LAYERS[i][1]).toFixed(2);
-        if (c.getAttribute('fill-opacity') !== v) c.setAttribute('fill-opacity', v);
-      }
-    }
-  }
 
   HC.define({
     id: 'hc.card.light.orb', name: '光球', version: '1.0.0', kind: 'bundled',
@@ -51,12 +41,18 @@
       if (attrs && (attrs.entity_members || []).length) return '';
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
+      var lit = on && !api.isNa(st);
+      var base = lit ? 0.35 + 0.65 * p / 100 : 0;
       return '<div class="lorb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<circle class="lorb-ring" cx="50" cy="50" r="34"/>' +
-        '<circle class="lorb-outer" data-role="orbour" cx="50" cy="50" r="32" fill-opacity="0"/>' +
-        '<circle class="lorb-mid" data-role="orbmid" cx="50" cy="50" r="24" fill-opacity="0"/>' +
-        '<circle class="lorb-core" data-role="orbcore" cx="50" cy="50" r="16" fill-opacity="0"/>' +
+        '<defs><radialGradient id="gorb">' +
+        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.85"/>' +
+        '<stop offset="0.55" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.3"/>' +
+        '<stop offset="1" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<circle class="lorb-ring" cx="50" cy="50" r="30"/>' +
+        '<circle class="lorb-halo" data-role="orbhalo" fill="url(#gorb)" fill-opacity="' + base.toFixed(2) + '" cx="50" cy="50" r="30"/>' +
+        '<circle class="lorb-core" data-role="orbcore" fill-opacity="' + Math.min(1, base * 1.1).toFixed(2) + '" cx="50" cy="50" r="11"/>' +
         '</svg></div></div>';
     },
     paint: function (node, st, attrs) {
@@ -64,7 +60,17 @@
       var on = st === 'on';
       var na = api.isNa(st);
       var p = na ? 0 : pctOf(attrs, on, ent);
-      orbSet(node, on && !na ? (0.35 + 0.65 * p / 100) : 0);
+      var base = on && !na ? 0.35 + 0.65 * p / 100 : 0;
+      var halo = q(node, 'orbhalo');
+      if (halo) {
+        var v = base.toFixed(2);
+        if (halo.getAttribute('fill-opacity') !== v) halo.setAttribute('fill-opacity', v);
+      }
+      var core = q(node, 'orbcore');
+      if (core) {
+        var cv = Math.min(1, base * 1.1).toFixed(2);
+        if (core.getAttribute('fill-opacity') !== cv) core.setAttribute('fill-opacity', cv);
+      }
     }
   });
 

@@ -224,9 +224,9 @@ body::before { content: none; }
 .chip.active { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.34); color: var(--text-1); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
-.mkt-grid { -webkit-columns: 2; columns: 2; -webkit-column-gap: 12px; column-gap: 12px; margin-top: 8px; }
+.mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
 /* 用户拍板：条目不要再套外框，只留插件卡面自己那一层框（和桌面一样） */
-.mkt-card { width: 100%; margin: 0 0 12px; background: none; border-radius: 14px; padding: 10px; -webkit-break-inside: avoid; break-inside: avoid; }
+.mkt-card { width: 100%; margin: 0 12px 12px 0; background: none; border-radius: 14px; padding: 10px; }
 .mkt-pv { height: 96px; border-radius: 10px; background: none; padding: 8px; overflow: hidden; border: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; visibility: hidden; }
 .mkt-pv > * { width: 100%; }
 .mkt-pv.wide { height: 58px; }
@@ -1652,35 +1652,36 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lv1-pct { fill: var(--text-2); font-size: var(--pct-fs, 13px); font-weight: 500; }
 
 /* ---------------- 灯插件 · 5 个备选卡面（光柱/灯罩/流光/烛火/光球） ----------------
-   共用骨架 .lfx-core 居中 SVG；各面只画自己的形，暖色走 --lv-warm。 */
+   共用骨架 .lfx-core 居中 SVG；各面只画自己的形，暖色走 --lv-warm。
+   设计语言（SF Symbols 式）：单线圆头描边、单一暖色重音、光以渐变呈现、关态只留细轨。
+   渐变定义在各 SVG 的 defs 里，fill 走元素属性（外置 CSS 的 url(#…) 片段引用老内核不可靠）。 */
 .lbar, .lshade, .lrays, .lflame, .lorb { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .lfx-core { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .lfx-svg { width: 84%; height: 84%; }
-/* 光柱：轨道淡槽 + 暖色柱 */
-.lbar-track { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 4; }
-.lbar-fill { fill: rgb(var(--lv-warm)); transition: opacity .18s ease; }
-/* 灯罩：吊线 + 梯形罩 + 光锥 */
+/* 光柱：细轨淡槽 + 内嵌暖色渐变柱 */
+.lbar-track { fill: none; stroke: rgba(var(--line-rgb), .45); stroke-width: 3; }
+.lbar-fill { transition: opacity .18s ease; }
+/* 灯罩：吊线 + 单线圆顶罩 + 灯泡 + 向下光锥渐变 */
 .lshade-cord { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
-.lshade-shade { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linejoin: round; transition: stroke .2s; }
+.lshade-shade { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linecap: round; transition: stroke .2s; }
 .lshade-shade.on { stroke: rgb(var(--lv-warm)); }
-.lshade-cone { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+.lshade-cone { transition: fill-opacity .2s; }
 .lshade-bulb { fill: none; stroke: var(--text-4); stroke-width: 3; transition: stroke .2s; }
 .lshade-bulb.on { stroke: rgb(var(--lv-warm)); }
-/* 流光：八向光线整组透明度 + 灯泡 */
-.lrays-rays { transition: opacity .2s; }
-.lrays-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round; }
-.lrays-bulb { fill: none; stroke: var(--text-4); }
+/* 流光：中心圆 + 八向圆头光线，整组透明度 = 亮度 */
+.lrays-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 4; stroke-linecap: round; }
+.lrays-bulb { fill: none; stroke: var(--text-4); stroke-width: 3.5; transition: stroke .2s; }
 .lrays-bulb.on { stroke: rgb(var(--lv-warm)); }
-/* 烛火：烛身 + 火苗 + 光晕 */
-.lflame-body { fill: none; stroke: var(--text-4); stroke-width: 3.5; transition: stroke .2s; }
-.lflame-body.on { stroke: rgb(var(--lv-warm)); }
+/* 烛火：烛身单线 + 泪滴火苗 + 径向光晕 */
+.lflame-body { fill: none; stroke: var(--text-4); stroke-width: 3.5; stroke-linejoin: round; }
 .lflame-wick { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
-.lflame-flame { fill: rgb(var(--lv-warm)); transition: opacity .2s; }
-.lflame-flame.off { opacity: 0; }
-.lflame-glow { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
-/* 光球：淡轨圈 + 三层同心暖圆 */
-.lorb-ring { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 4; }
-.lorb-core, .lorb-mid, .lorb-outer { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+.lflame-flame { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+.lflame-glow { transition: fill-opacity .2s; }
+/* 光球：细轨圈 + 径向渐变柔光球 + 亮核 */
+.lorb-ring { fill: none; stroke: rgba(var(--line-rgb), .4); stroke-width: 2.5; }
+.lorb-halo { transition: fill-opacity .2s; }
+.lorb-core { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+
 
 /* ---------------- 插件整卡外标签（手机桌面式归一） ----------------
    整卡钩子的 .tile 是透明外框：唯一边框在卡面 t-surf（保持原 1×1 框不被压扁），

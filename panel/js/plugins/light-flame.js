@@ -1,5 +1,6 @@
-/* 灯插件「烛火」（备选卡面 4/5）：1×1 蜡烛 + 火苗——火苗高度与光晕随亮度缩放，
- * 关=火苗全隐、烛身变灰；整卡可点切换；非 1×1 与灯组弃权，回落宿主模板。
+/* 灯插件「烛火」（备选卡面 4/5）：1×1 蜡烛——单线烛身 + 泪滴火苗 + 径向光晕，火苗高度与光晕=亮度；
+ * 整卡可点切换；非 1×1 与灯组弃权，回落宿主模板。
+ * 设计语言（SF Symbols 式）：单线圆头描边、单一暖色重音、光以渐变呈现。
  * 约束：Chrome 51/60 —— 不用 flex gap、不用内联元素边框/背景盒，装饰走 SVG；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
@@ -30,10 +31,14 @@
     }
     return '';
   }
-  /* 火苗以烛芯顶 (50,47) 为锚缩放：s = 0.5..1 */
-  function flameGeom(g, p) {
-    var s = (0.5 + 0.5 * p / 100).toFixed(2);
-    g.setAttribute('transform', 'translate(50 47) scale(' + s + ') translate(-50 -47)');
+  /* 泪滴火苗：底=烛芯顶 y=49，高度随亮度 10..22 */
+  function flamePath(p) {
+    var fh = 10 + 12 * p / 100;
+    var tip = 49 - fh;
+    var mid = 49 - fh * 0.5;
+    var up = 49 - fh * 0.85;
+    return 'M50 49 C54.5 ' + mid.toFixed(1) + ' 53 ' + up.toFixed(1) + ' 50 ' + tip.toFixed(1) +
+      ' C47 ' + up.toFixed(1) + ' 45.5 ' + mid.toFixed(1) + ' 50 49 Z';
   }
 
   HC.define({
@@ -45,15 +50,17 @@
       if (attrs && (attrs.entity_members || []).length) return '';
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
-      var glow = on ? (0.08 + 0.22 * p / 100).toFixed(2) : '0';
+      var lit = on && !api.isNa(st);
       return '<div class="lflame" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<circle class="lflame-glow" data-role="flameglow" cx="50" cy="36" r="22" fill-opacity="' + glow + '"/>' +
-        '<g class="lflame-flame' + (on ? '' : ' off') + '" data-role="flameg">' +
-        '<path d="M50 20 C57 30 57 40 50 47 C43 40 43 30 50 20 Z"/>' +
-        '</g>' +
-        '<line class="lflame-wick" x1="50" y1="52" x2="50" y2="46"/>' +
-        '<rect class="lflame-body' + (on ? ' on' : '') + '" data-role="flamebody" x="42" y="52" width="16" height="30" rx="3"/>' +
+        '<defs><radialGradient id="gflame">' +
+        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.5"/>' +
+        '<stop offset="1" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<circle class="lflame-glow" data-role="flameglow" fill="url(#gflame)" fill-opacity="0" cx="50" cy="40" r="26"/>' +
+        '<rect class="lflame-body" x="42" y="54" width="16" height="28" rx="5"/>' +
+        '<line class="lflame-wick" x1="50" y1="54" x2="50" y2="49"/>' +
+        '<path class="lflame-flame" data-role="flame" fill-opacity="0" d="' + flamePath(p) + '"/>' +
         '</svg></div></div>';
     },
     paint: function (node, st, attrs) {
@@ -61,21 +68,17 @@
       var on = st === 'on';
       var na = api.isNa(st);
       var p = na ? 0 : pctOf(attrs, on, ent);
-      var glow = q(node, 'flameglow');
-      if (glow) {
-        var go = on && !na ? (0.08 + 0.22 * p / 100).toFixed(2) : '0';
-        if (glow.getAttribute('fill-opacity') !== go) glow.setAttribute('fill-opacity', go);
+      var lit = on && !na;
+      var fl = q(node, 'flame');
+      if (fl) {
+        fl.setAttribute('d', flamePath(p));
+        var fo = lit ? '0.95' : '0';
+        if (fl.getAttribute('fill-opacity') !== fo) fl.setAttribute('fill-opacity', fo);
       }
-      var g = q(node, 'flameg');
-      if (g) {
-        flameGeom(g, p);
-        var gc = on ? 'lflame-flame' : 'lflame-flame off';
-        if (g.getAttribute('class') !== gc) g.setAttribute('class', gc);
-      }
-      var body = q(node, 'flamebody');
-      if (body) {
-        var bc = on ? 'lflame-body on' : 'lflame-body';
-        if (body.getAttribute('class') !== bc) body.setAttribute('class', bc);
+      var gl = q(node, 'flameglow');
+      if (gl) {
+        var go = lit ? (0.3 + 0.6 * p / 100).toFixed(2) : '0';
+        if (gl.getAttribute('fill-opacity') !== go) gl.setAttribute('fill-opacity', go);
       }
     }
   });

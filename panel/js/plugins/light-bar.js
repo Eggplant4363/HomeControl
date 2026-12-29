@@ -1,6 +1,7 @@
-/* 灯插件「光柱」（备选卡面 1/5）：1×1 竖向亮度柱——轨道常显淡槽，暖色柱高=亮度，
+/* 灯插件「光柱」（备选卡面 1/5）：1×1 竖向亮度柱——细轨淡槽 + 内嵌暖色渐变柱，柱高=亮度，
  * 柱身可拖（按住竖拖即调亮度，本地先画、限流提交、松手补发，拖后短窗防回弹）；
  * 整卡可点切换；非 1×1 与灯组弃权，回落宿主模板。
+ * 设计语言（SF Symbols 式）：单线圆头描边、单一暖色重音、光以渐变呈现。
  * 约束：Chrome 51/60 —— 不用 flex gap、不用内联元素边框/背景盒，装饰走 SVG；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
@@ -61,7 +62,7 @@
     api.callService('light', 'turn_on', { entity_id: ent, brightness_pct: p }).then(null, function () { });
   }
   /* 触点 y → 柱上百分比：轨道矩形内按下才认，顶=100 底=0 */
-  var TOP = 12, H = 76;
+  var TOP = 16, H = 68;
   function pctAtPoint(pt, track) {
     var rc = track.getBoundingClientRect();
     if (!rc.height) return null;
@@ -151,8 +152,12 @@
       var p = pctOf(attrs, on, tile.entity);
       return '<div class="lbar" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<rect class="lbar-track" x="41" y="12" width="18" height="76" rx="9"/>' +
-        '<rect class="lbar-fill" data-role="lbarfill" x="41" width="18" rx="9" y="88" height="0"' +
+        '<defs><linearGradient id="gbar" x1="0" y1="1" x2="0" y2="0">' +
+        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.95"/>' +
+        '<stop offset="1" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.25"/>' +
+        '</linearGradient></defs>' +
+        '<rect class="lbar-track" x="42" y="14" width="16" height="72" rx="8"/>' +
+        '<rect class="lbar-fill" data-role="lbarfill" fill="url(#gbar)" x="45" width="10" rx="5" y="84" height="0"' +
         (p > 0 ? '' : ' style="opacity:0"') + '/>' +
         '</svg></div></div>';
     },
