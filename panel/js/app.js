@@ -3506,6 +3506,8 @@
       return;
     }
     var tile = item.tile, id = tile.entity;
+    /* 插件页预览缩样不是真实体：整卡 toggle 别给 HA 发服务（否则弹 invalid entity_id 失败提示） */
+    if (id.indexOf('__mkt_pv_') === 0) return;
     if (act === 'sheet') return openSheet(item);
     if (act.indexOf('color:') === 0) return setColor(id, act.slice(6));
     if (act === 'temp-') return adjustTemp(id, -tempStep(attrsOf(id)));
