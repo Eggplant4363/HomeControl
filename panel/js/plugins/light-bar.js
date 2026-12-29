@@ -172,4 +172,24 @@
       if (fill) fillGeom(fill, p);
     }
   });
+
+  /* 插件页预览：单击 = 开/关演示（tap-only 面没有拖拽，直接走 click；
+     演示态存节点上，首点切到「关」；真卡不在 .mkt-pv 里，不受影响） */
+  var me = HC.defs[HC.defs.length - 1];
+  document.addEventListener('click', function (ev) {
+    var nw = ev.target;
+    while (nw && nw !== document) {
+      var cw = nw.getAttribute ? nw.getAttribute('class') : null;
+      if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) {
+        var tile = nw.querySelector ? nw.querySelector('.tile') : null;
+        if (tile && tile.__pv) {
+          tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
+          var ent = entOf(tile);
+          me.paint(tile, tile.__demoOn ? 'on' : 'off', ent ? (api.attrsOf(ent) || {}) : {});
+        }
+        return;
+      }
+      nw = nw.parentNode;
+    }
+  }, false);
 })();
