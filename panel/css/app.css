@@ -226,8 +226,10 @@ body::before { content: none; }
 .chip:active { transform: scale(.97); }
 .chip.active { background: rgba(var(--accent-rgb),.16); border-color: transparent; color: var(--text-1); }
 /* 次级筛选行（插件页尺寸）：降视觉权重——更小更淡、无描边，主筛选（类型行）保持胶囊 */
-.cfg-row.sub .chip { height: 24px; padding: 0 8px; margin-right: 6px; font-size: 11px; background: transparent; border-color: transparent; box-shadow: none; }
-.cfg-row.sub .chip.active { background: rgba(var(--accent-rgb),.14); }
+/* cfg-row 里的过滤/选项 chip：行本身已是一层容器，chip 不再叠第二层刻痕盒——
+   未选纯文字、选中绿块；两行过滤与插件选项 chip 同一语言 */
+.cfg-row .chip { background: transparent; box-shadow: none; }
+.cfg-row .chip.active { background: rgba(var(--accent-rgb),.16); }
 /* 稀疏墙方向提示：墙下低对比一句，不是按钮 */
 .grid-hint { padding: 16px 6px 0; font-size: 13px; color: var(--text-4); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
