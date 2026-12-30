@@ -97,13 +97,15 @@
   }
   function onMove(ev) {
     if (!drag) return;
+    /* 拖拽有效期内每个 touchmove 都 preventDefault（不等 4px 阈值）：
+       否则 Chromium 先起 pan，之后事件 cancelable=false，页面偷走手势带着整页滑 */
+    if (ev.cancelable) ev.preventDefault();
     var pt = ev.touches ? ev.touches[0] : ev;
     if (!drag.moved) {
       var dx = pt.clientX - drag.x, dy = pt.clientY - drag.y;
       if (dx * dx + dy * dy < 16) return;
       drag.moved = true;
     }
-    if (ev.cancelable) ev.preventDefault();
     var p = pctAtPoint(pt, drag.track);
     if (p == null) return;
     drag.pct = p;
@@ -132,7 +134,8 @@
     if (!docBound) {
       docBound = 1;
       document.addEventListener('touchstart', onDown, false);
-      document.addEventListener('touchmove', onMove, false);
+      /* document 级 touchmove 在 Chromium 56+ 默认 passive：不显式非被动，preventDefault 无效 */
+      document.addEventListener('touchmove', onMove, { passive: false });
       document.addEventListener('touchend', onUp, false);
       document.addEventListener('touchcancel', onUp, false);
       document.addEventListener('mousedown', onDown, false);
