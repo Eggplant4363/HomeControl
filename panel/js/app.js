@@ -587,8 +587,14 @@
       var key = name || 'gear';
       var s = svgCache[key];
       if (!s) {
-        var d = ICONS[key] || ICONS.gear;
-        s = svgCache[key] = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+        /* MDI 替换表命中且库已装载 → 填充字形（HCicon）；未命中回落线性 ICONS 描边壳 */
+        var md = window.ICONS_MDI && window.ICONS_MDI[key];
+        s = (md && window.HCicon) ? window.HCicon(md) : '';
+        if (!s) {
+          var d = ICONS[key] || ICONS.gear;
+          s = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+        }
+        s = svgCache[key] = s;
       }
       return s;
     }

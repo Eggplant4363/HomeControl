@@ -1924,6 +1924,7 @@ var HCHost = windowStub.HC;
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
     ok(pvIds === 'hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.ringknob', '备选卡面 ID 齐全');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');
+    ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',

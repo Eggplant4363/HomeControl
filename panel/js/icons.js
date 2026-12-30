@@ -85,5 +85,23 @@ window.HCicon = function (name, cls) {
   var k = "mdi" + name.replace(/(^|-)([a-z0-9])/g, function (s0, p, c) { return c.toUpperCase(); });
   var d = m[k];
   if (!d) return "";
-  return "<svg" + (cls ? " class=" + String.fromCharCode(34) + cls + String.fromCharCode(34) : "") + " viewBox=" + String.fromCharCode(34) + "0 0 24 24" + String.fromCharCode(34) + " aria-hidden=" + String.fromCharCode(34) + "true" + String.fromCharCode(34) + "><path d=" + String.fromCharCode(34) + d + String.fromCharCode(34) + "/></svg>";
+  return "<svg" + (cls ? " class=" + String.fromCharCode(34) + cls + String.fromCharCode(34) : "") + " viewBox=" + String.fromCharCode(34) + "0 0 24 24" + String.fromCharCode(34) + " aria-hidden=" + String.fromCharCode(34) + "true" + String.fromCharCode(34) + "><path fill=" + String.fromCharCode(34) + "currentColor" + String.fromCharCode(34) + " d=" + String.fromCharCode(34) + d + String.fromCharCode(34) + "/></svg>";
+};
+
+/* ICONS 键 → MDI 名替换表：svg(name) 命中且库已装载时出 MDI 填充字形，否则回落线性 ICONS。
+ * 名字都经 @mdi/js 7.4.47 实存校验；灯类分类字形与灯具语义对齐（吸顶/吊灯/落地/台灯/壁灯/灯带/串灯/射灯）。 */
+window.ICONS_MDI = {
+  edit: 'pencil', check: 'check', cam: 'camera', bulb: 'lightbulb',
+  ceiling: 'ceiling-light', pendant: 'lamp', floorlamp: 'floor-lamp', desklamp: 'desk-lamp',
+  sconce: 'wall-sconce-round', strip: 'led-strip', string: 'string-lights', spot: 'light-flood-down',
+  plug: 'power-plug', snow: 'snowflake', curtain: 'curtains', thermo: 'thermometer', drop: 'water',
+  motion: 'motion-sensor', smoke: 'smoke-detector', bell: 'bell', play: 'play', home: 'home',
+  power: 'power', wifi: 'wifi', moon: 'weather-night', minus: 'minus', plus: 'plus', stop: 'stop',
+  close: 'close', gear: 'cog', dots: 'dots-horizontal', sofa: 'sofa', bed: 'bed', desk: 'desk',
+  pot: 'flower', shower: 'shower', hanger: 'hanger', fan: 'fan', sun: 'weather-sunny', cloud: 'cloud',
+  rain: 'weather-rainy', battery: 'battery', bolt: 'flash', gauge: 'gauge', door: 'door',
+  window: 'window-closed', pause: 'pause', prev: 'skip-previous', next: 'skip-next',
+  volume: 'volume-high', music: 'music', back: 'chevron-left', chev: 'chevron-right',
+  wave: 'equalizer', refresh: 'refresh', list: 'view-list', person: 'account',
+  heart: 'heart', heartFill: 'heart', shuffle: 'shuffle', repeat: 'repeat', repeatOne: 'repeat-once'
 };
