@@ -76,3 +76,14 @@ window.ICONS = {
   repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-4a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v4a4 4 0 0 1-4 4H3"/>',
   repeatOne: '<path d="M17 2l4 4-4 4"/><path d="M3 11v-4a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v4a4 4 0 0 1-4 4H3"/><path d="M11 10.5l2-1.5V15"/>'
 };
+
+/* MDI 适配：window.mdi（js/lib/mdi.js 包装的 @mdi/js，camelCase 键）→ HCicon(name, cls)
+ * 返回内联 svg（viewBox 24，与 svg(ICONS) 同形）；name 用 kebab-case（与 HA/MDI 官方名一致）。 */
+window.HCicon = function (name, cls) {
+  var m = window.mdi;
+  if (!m) return "";
+  var k = "mdi" + name.replace(/(^|-)([a-z0-9])/g, function (s0, p, c) { return c.toUpperCase(); });
+  var d = m[k];
+  if (!d) return "";
+  return "<svg" + (cls ? " class=" + String.fromCharCode(34) + cls + String.fromCharCode(34) : "") + " viewBox=" + String.fromCharCode(34) + "0 0 24 24" + String.fromCharCode(34) + " aria-hidden=" + String.fromCharCode(34) + "true" + String.fromCharCode(34) + "><path d=" + String.fromCharCode(34) + d + String.fromCharCode(34) + "/></svg>";
+};
