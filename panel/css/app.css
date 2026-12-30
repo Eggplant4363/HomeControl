@@ -13,6 +13,8 @@
   --surf: 255,255,255;
   --text-hi: #ffffff; --text-1: #ececf0; --text-2: #b4b6bd; --text-3: #8b8d95;
   --text-4: #7e8087; --text-5: #7e8087;
+  /* 灯卡关态描边专用：比 text-4 亮半档，壁挂远看仍认得出卡 */
+  --off-ink: #84868e;
   --accent-hex: #8fc7a8; --accent-rgb: 143,199,168;
   --pick: #8fc3ff; --pick-rgb: 143,195,255; --pick-ink: #071018;
   --accent-soft: #b3dec5; --accent-soft-rgb: 179,222,197;
@@ -46,6 +48,7 @@ html.hc-light {
   --surf: 24,28,24;
   --text-hi: #161a16; --text-1: #222722; --text-2: #3d443d; --text-3: #5c645c;
   --text-4: #616961; --text-5: #616961;
+  --off-ink: #5e665e;
   --accent-hex: #2e9e6b; --accent-rgb: 46,158,107;
   --pick: #8fc3ff; --pick-rgb: 143,195,255; --pick-ink: #071018;
   --accent-soft: #1f7a51; --accent-soft-rgb: 31,122,81;
@@ -225,6 +228,8 @@ body::before { content: none; }
 /* 次级筛选行（插件页尺寸）：降视觉权重——更小更淡、无描边，主筛选（类型行）保持胶囊 */
 .cfg-row.sub .chip { height: 26px; padding: 0 9px; margin-right: 6px; font-size: 12px; background: transparent; border-color: transparent; }
 .cfg-row.sub .chip.active { background: rgba(var(--accent-rgb),.14); }
+/* 稀疏墙方向提示：墙下低对比一句，不是按钮 */
+.grid-hint { padding: 16px 6px 0; font-size: 13px; color: var(--text-4); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
 .mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
@@ -1650,7 +1655,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   transition: stroke-dasharray .18s ease, opacity .18s ease;
 }
 .lv1-glow { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
-.lv1-bulb { fill: none; stroke: var(--text-4); }
+.lv1-bulb { fill: none; stroke: var(--off-ink); }
 .lv1-bulb.on { stroke: rgb(var(--lv-warm)); }
 .lv1-pct { fill: var(--text-2); font-size: var(--pct-fs, 13px); font-weight: 500; }
 
@@ -1665,19 +1670,19 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lbar-track { fill: none; stroke: rgba(var(--line-rgb), .45); stroke-width: 3; }
 .lbar-fill { transition: opacity .18s ease; }
 /* 灯罩：吊线 + 单线圆顶罩 + 灯泡 + 向下光锥渐变 */
-.lshade-cord { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
-.lshade-shade { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linecap: round; transition: stroke .2s; }
+.lshade-cord { stroke: var(--off-ink); stroke-width: 3; stroke-linecap: round; }
+.lshade-shade { fill: none; stroke: var(--off-ink); stroke-width: 4; stroke-linecap: round; transition: stroke .2s; }
 .lshade-shade.on { stroke: rgb(var(--lv-warm)); }
 .lshade-cone { transition: fill-opacity .2s; }
-.lshade-bulb { fill: none; stroke: var(--text-4); stroke-width: 3; transition: stroke .2s; }
+.lshade-bulb { fill: none; stroke: var(--off-ink); stroke-width: 3; transition: stroke .2s; }
 .lshade-bulb.on { stroke: rgb(var(--lv-warm)); }
 /* 流光：中心圆 + 八向圆头光线，整组透明度 = 亮度 */
 .lrays-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 4; stroke-linecap: round; }
-.lrays-bulb { fill: none; stroke: var(--text-4); stroke-width: 3.5; transition: stroke .2s; }
+.lrays-bulb { fill: none; stroke: var(--off-ink); stroke-width: 3.5; transition: stroke .2s; }
 .lrays-bulb.on { stroke: rgb(var(--lv-warm)); }
 /* 烛火：烛身单线 + 泪滴火苗 + 径向光晕 */
-.lflame-body { fill: none; stroke: var(--text-4); stroke-width: 3.5; stroke-linejoin: round; }
-.lflame-wick { stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
+.lflame-body { fill: none; stroke: var(--off-ink); stroke-width: 3.5; stroke-linejoin: round; }
+.lflame-wick { stroke: var(--off-ink); stroke-width: 3; stroke-linecap: round; }
 .lflame-flame { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
 .lflame-glow { transition: fill-opacity .2s; }
 /* 光球：细轨圈 + 径向渐变柔光球 + 亮核 */
@@ -1688,16 +1693,16 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lsoft, .ldisc, .lring { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .lsoft-on, .lsoft-off, .ldisc-on, .ldisc-off, .lring-rays { transition: opacity .2s; }
 /* 柔光/灯盘关态：灰填充 + 灰描边（不是黑图标） */
-.lsoft-off path, .lsoft-off rect { fill: rgba(var(--line-rgb), .55); stroke: var(--text-4); stroke-width: 3; stroke-linejoin: round; }
-.lsoft-off .lsoft-fil { fill: none; stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
-.ldisc-off circle { fill: rgba(var(--line-rgb), .55); stroke: var(--text-4); stroke-width: 3; }
-.ldisc-off path { stroke: var(--text-4); }
+.lsoft-off path, .lsoft-off rect { fill: rgba(var(--line-rgb), .55); stroke: var(--off-ink); stroke-width: 3; stroke-linejoin: round; }
+.lsoft-off .lsoft-fil { fill: none; stroke: var(--off-ink); stroke-width: 3; stroke-linecap: round; }
+.ldisc-off circle { fill: rgba(var(--line-rgb), .55); stroke: var(--off-ink); stroke-width: 3; }
+.ldisc-off path { stroke: var(--off-ink); }
 /* 亮度条：底槽 rgba(line) + 暖色填充（柔光/灯盘共用） */
 .lsoft-barf, .ldisc-barf { fill: rgb(var(--lv-warm)); }
 /* 环泡：状态环底轨 + 暖色弧（弧长=亮度）+ 线性灯泡 + 光线短线 */
 .lring-track { fill: none; stroke: rgba(var(--line-rgb), .7); stroke-width: 5; }
 .lring-arc { fill: none; stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round; }
-.lring-bulb { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linejoin: round; transition: stroke .2s; }
+.lring-bulb { fill: none; stroke: var(--off-ink); stroke-width: 4; stroke-linejoin: round; transition: stroke .2s; }
 .lring-bulb.on { stroke: rgb(var(--lv-warm)); }
 .lring-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 3; stroke-linecap: round; }
 

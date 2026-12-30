@@ -905,7 +905,8 @@
     var dc = attrsOf(tile.entity).device_class;
     if (tile.type === 'camera') return 'cam';
     if (tile.type === 'light') return 'bulb';
-    if (tile.type === 'switch') return 'plug';
+    /* switch 名字带「灯」复用灯泡字形：名字是灯、图标是插头会读成两个东西 */
+    if (tile.type === 'switch') return /灯/.test(tile.name || '') ? 'bulb' : 'plug';
     if (tile.type === 'climate') return 'snow';
     if (tile.type === 'cover') return 'curtain';
     if (tile.type === 'media') return 'music';
@@ -2204,6 +2205,7 @@
       el.grid.className = 'grid cols-' + eCols + (S.editing ? ' editing' : '');
       setColumns(el.grid, eCols);
       el.grid.innerHTML = '<div class="empty">' + hint + '</div>';
+      if (el.gridHint) el.gridHint.hidden = true;
       S.tileEls = [];
       renderEditBar();
       return;
@@ -2218,6 +2220,12 @@
     /* 编辑模式：末尾留一个「+」空格子，点它从列表里挑设备 */
     if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>';
     el.grid.innerHTML = html;
+    /* 稀疏墙（≤3 张、非编辑态、真实数据）：墙下加一句低对比方向提示；空墙/编辑态不显示 */
+    if (el.gridHint) {
+      var sparse = S.real && !S.editing && items.length > 0 && items.length <= 3;
+      el.gridHint.hidden = !sparse;
+      el.gridHint.textContent = sparse ? '卡片还少——点右上角「编辑」把常用设备加上墙。' : '';
+    }
     /* 入场交错：给每张卡写序号，CSS 用 --i 算延迟；下一帧移除 enter 让动画只播一次 */
     for (var gi = 0; gi < el.grid.children.length; gi++) el.grid.children[gi].style.setProperty('--i', gi);
     if (freshGrid) el.grid.className += ' enter';   /* 同集合换位不播入场，防全卡闪 */
@@ -4573,7 +4581,7 @@ function boot() {
     el.gear = $('gear');
     el.editBtn = $('editBtn');
     el.editBar = $('editBar'); S.editBarEl = el.editBar;
-    el.scenes = $('scenes'); el.tabs = $('tabs'); el.grid = $('grid');
+    el.scenes = $('scenes'); el.tabs = $('tabs'); el.grid = $('grid'); el.gridHint = $('gridHint');
     el.mask = $('mask'); el.sheet = $('sheet'); el.sheetInner = $('sheetInner');
     el.toast = $('toast');
     el.dim = $('dim'); el.dimTime = $('dimTime');
