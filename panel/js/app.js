@@ -76,6 +76,8 @@
     var pid = (HC.__pvPid && tile && HC.__pvPid[tile.entity]) || (e.pid && tile && e.pid[tile.entity]);
     if (pid) {
       for (var j = 0; j < HC.defs.length; j++) if (HC.defs[j].id === pid) return HC.defs[j];
+      /* 手选的插件已被删除/卸载：清掉失效 pid，回落默认插件包（autoPick 首注册=「默认」脸） */
+      if (e && e.pid && e.pid[tile.entity] === pid) { delete e.pid[tile.entity]; writeEdit(e); }
     }
     return HC.autoPick(tile, size) || HC.all(tile)[0] || null;
   };
@@ -471,6 +473,11 @@
     if (!st || !st[id]) return;
     delete st[id];
     storeWrite('pluginStore', JSON.stringify(st));
+    /* 卸载后清掉卡级手选 pid：重载后卡面回落默认插件包，不落在失效 id 上 */
+    var ed = editState();
+    var pidCh = false;
+    for (var k in ed.pid) if (ed.pid[k] === id) { delete ed.pid[k]; pidCh = true; }
+    if (pidCh) writeEdit(ed);
     toast('已卸载 ' + id + '，重载面板生效');
     if (window.HCStore && window.HCStore.reloadPanel) setTimeout(function () { window.HCStore.reloadPanel(); }, 600);
     else setTimeout(function () { location.reload(); }, 600);

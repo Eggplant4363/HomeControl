@@ -157,11 +157,11 @@ load('panel/js/hc-notifyhost.js');
 load('panel/js/hc-events.js');
 load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
-/* 与 index.html 同序：light.js（默认脸）先注册，备选卡面随后（autoPick 同分先注册者赢） */
+/* 与 index.html 同序：light-default.js（「默认」脸）先注册，光晕环随后，其余候选最后（autoPick 同分先注册者赢） */
 var pvFiles = fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).filter(function (f) { return /\.js$/.test(f); });
 pvFiles.sort(function (a, b) {
-    var pa = a === 'hc-gesture.js' ? 0 : a === 'light.js' ? 1 : 2;
-    var pb = b === 'hc-gesture.js' ? 0 : b === 'light.js' ? 1 : 2;
+    var pa = a === 'hc-gesture.js' ? 0 : a === 'light-default.js' ? 1 : a === 'light.js' ? 2 : 3;
+    var pb = b === 'hc-gesture.js' ? 0 : b === 'light-default.js' ? 1 : b === 'light.js' ? 2 : 3;
     return pa - pb || (a < b ? -1 : 1);
   });
 pvFiles.forEach(function (f) { load('panel/js/plugins/' + f); });
@@ -247,12 +247,12 @@ ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）
 ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
-/* 1×1 灯卡新插件「光晕亮度环」：环+灯泡字形+整卡 toggle；非 1×1 弃权落宿主 */
+/* 1×1 灯卡默认插件「默认」脸：开/关两态灯泡+整卡 toggle；非 1×1/2×2 弃权落宿主 */
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litTiny.indexOf('lv1-svg') > -1, '1×1 灯新插件接管：光晕亮度环');
+ok(litTiny.indexOf('lfx-svg') > -1, '1×1 灯默认插件接管：「默认」脸');
 ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯整卡可点切换');
 ok(litTiny.indexOf('t-surf') > -1 && litTiny.indexOf('t-label" data-role="cardname">主灯') > -1, '整卡钩子外标签：名字在卡片外下方由宿主渲染');
-ok(litTiny.indexOf('lv1-pct') >= 0, '环内保留亮度百分比读数');
+ok(litTiny.indexOf('lv1-pct') === -1 && litTiny.indexOf('data-role="w"') > -1, '「默认」脸只开/关两态（无亮度百分比）');
 var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
 var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
 ok(litWide.indexOf('lv1-svg') === -1 && litWide.indexOf('t-val') > -1, '2×1 灯弃权：回落宿主模板');
@@ -1920,9 +1920,13 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-    ok(HCHost && HCHost.defs.length === 8 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 8 个（光晕环默认 + 七候选）');
+    ok(HCHost && HCHost.defs.length === 9 && HCHost.defs[0].id === 'hc.card.light.default', '随包灯插件 9 个（「默认」脸 + 八候选）');
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
+    ok(pvIds === 'hc.card.light.default,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
+    var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
+    ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 默认脸=「默认」（先注册赢，光晕环退候选）');
+    var ldef = HCHost.defs[0];
+    ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 1 }).indexOf('data-act="toggle"') > 0, '「默认」脸整卡可点切换');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');
     ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
     var fbDef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.fillbulb'; })[0];
