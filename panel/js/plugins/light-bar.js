@@ -89,18 +89,20 @@
     var pt = ev.touches ? ev.touches[0] : ev;
     var lb = closestLBar(ev.target);
     if (!lb) return;
-    /* 预览样本不拖：tap 留给点击演示，滑动留给页面滚动（否则微动起拖吞 click） */
+    /* 预览样本也起拖（本地演示调亮度、不发命令），但拖拽阈值放宽到 12px：
+       手指点按的抖动到不了阈值 = 点按，留给点击演示；过阈值 = 拖拽，页面不跟滑 */
+    var pv = false;
     var nw = ev.target;
     while (nw && nw !== document) {
       var cw = nw.getAttribute ? nw.getAttribute('class') : null;
-      if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) return;
+      if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) { pv = true; break; }
       nw = nw.parentNode;
     }
     if (HC.isEditing && HC.isEditing()) return;
     var track = lb.querySelector('.lbar-track');
     if (!track) return;
-    drag = { node: lb, tile: closestTile(lb), track: track, ent: entOf(lb),
-      x: pt.clientX, y: pt.clientY, moved: false, pct: null, sentAt: 0, sentPct: -1 };
+    drag = { node: lb, tile: closestTile(lb), track: track, ent: pv ? '' : entOf(lb),
+      x: pt.clientX, y: pt.clientY, moved: false, pv: pv, pct: null, sentAt: 0, sentPct: -1 };
   }
   function onMove(ev) {
     if (!drag) return;
@@ -110,7 +112,7 @@
     var pt = ev.touches ? ev.touches[0] : ev;
     if (!drag.moved) {
       var dx = pt.clientX - drag.x, dy = pt.clientY - drag.y;
-      if (dx * dx + dy * dy < 16) return;
+      if (dx * dx + dy * dy < (drag.pv ? 144 : 16)) return;   /* 预览缩样 12px 阈值，真卡 4px */
       drag.moved = true;
     }
     var p = pctAtPoint(pt, drag.track);
