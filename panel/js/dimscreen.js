@@ -35,11 +35,9 @@
     var e = $('dimCoverPh');
     if (!e) return;
     phDone = true;
-    var I = window.ICONS || {};
-    var d = I.music;
-    if (!d) { e.textContent = '♪'; return; }
-    e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ' +
-      'stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+    var g = window.HCsvg ? window.HCsvg('music') : '';
+    if (!g) { e.textContent = '♪'; return; }
+    e.innerHTML = g;
   }
 
   /* 封面：src 变了才重新赋值，避免每秒一次 setAttribute 触发重新解码 */

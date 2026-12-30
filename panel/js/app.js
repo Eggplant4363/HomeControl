@@ -586,16 +586,8 @@
     function svg(name) {
       var key = name || 'gear';
       var s = svgCache[key];
-      if (!s) {
-        /* MDI 替换表命中且库已装载 → 填充字形（HCicon）；未命中回落线性 ICONS 描边壳 */
-        var md = window.ICONS_MDI && window.ICONS_MDI[key];
-        s = (md && window.HCicon) ? window.HCicon(md) : '';
-        if (!s) {
-          var d = ICONS[key] || ICONS.gear;
-          s = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
-        }
-        s = svgCache[key] = s;
-      }
+      /* 统一出口 HCsvg：MDI 优先、线性回落 */
+      if (!s) s = svgCache[key] = (window.HCsvg ? window.HCsvg(key) : '');
       return s;
     }
     function num(v, d) { var n = parseFloat(v); return isNaN(n) ? d : n; }

@@ -288,10 +288,8 @@
       on = !p || p.wxOn !== false;
     } catch (e) { }
     if (!on || !cache) { box.className = 'dim-wx off'; box.innerHTML = ''; return; }
-    var icons = w.ICONS || {};
-    var ico = icons[cache.icon] || icons.cloud || '';
-    box.innerHTML = '<span class="dim-wx-ico">' +
-      '<svg viewBox="0 0 24 24" aria-hidden="true">' + ico + '</svg></span>' +
+    var ico = (w.HCsvg && w.HCsvg(cache.icon || 'cloud')) || '';
+    box.innerHTML = '<span class="dim-wx-ico">' + ico + '</span>' +
       '<span>' + esc(text()) + '</span>';
     box.className = 'dim-wx';
   }

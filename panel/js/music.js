@@ -2379,6 +2379,7 @@
   }
 
   function svg(name) {
+    if (window.HCsvg) return window.HCsvg(name);
     var I = window.ICONS || {};
     var d = I[name];
     if (!d) return '';

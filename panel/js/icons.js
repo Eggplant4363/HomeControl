@@ -105,3 +105,14 @@ window.ICONS_MDI = {
   wave: 'equalizer', refresh: 'refresh', list: 'view-list', person: 'account',
   heart: 'heart', heartFill: 'heart', shuffle: 'shuffle', repeat: 'repeat', repeatOne: 'repeat-once'
 };
+
+/* 统一图标出口：MDI 替换表命中且库装载 → HCicon 填充字形；否则线性 ICONS + 默认描边壳。
+ * 各面（music/notify/息屏/天气）不再自拼 wrapper，避免新旧字形混排。 */
+window.HCsvg = function (name) {
+  var md = window.ICONS_MDI && window.ICONS_MDI[name];
+  var s = (md && window.HCicon) ? window.HCicon(md) : '';
+  if (s) return s;
+  var d = window.ICONS && (window.ICONS[name] || window.ICONS.gear);
+  if (!d) return '';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+};

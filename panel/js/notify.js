@@ -316,10 +316,7 @@
     var n = unread();
     var hasWatch = readWatch().length > 0;
     if (!hasWatch && n === 0) { b.className = 'notify-bell'; b.innerHTML = ''; return; }
-    var ico = window.ICONS && window.ICONS.bell;
-    var glyph = ico
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' + ico + '</svg>'
-      : '<span class="notify-bell-fb">!</span>';
+    var glyph = (window.HCsvg && window.HCsvg('bell')) || '<span class="notify-bell-fb">!</span>';
     b.innerHTML = glyph + (n > 0 ? '<span class="notify-badge">' + (n > 99 ? '99+' : n) + '</span>' : '');
     b.className = 'notify-bell show' + (n > 0 ? ' has' : '');
   }

@@ -1927,6 +1927,7 @@ var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
     ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
     var fbDef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.fillbulb'; })[0];
     ok(fbDef && fbDef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 1 }).indexOf('stroke-opacity="0.35"') > 0, '灌光灯泡关态灰描边压暗 .35（关灯不外圈发亮）');
+    ok(windowStub.HCsvg && windowStub.HCsvg('bell').indexOf('fill="currentColor"') > 0, 'HCsvg 统一出口 MDI 优先（铃铛走填充字形）');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',
