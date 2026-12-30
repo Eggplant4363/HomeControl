@@ -29,7 +29,8 @@
   /* 尺寸键：与插件 meta.sizes 声明同一套（'1x1' / '2x1' / '2x2'）；'half' 是列表行，不按尺寸过滤 */
   function sizeKey(size) {
     if (!size) return '';
-    if (size.half) return 'half';
+    /* 半高行：size.half 标志或 rows<1 都算（find 调用只传 span/rows） */
+    if (size.half || (size.rows && size.rows < 1)) return 'half';
     return (size.span || 1) + 'x' + (size.rows || 1);
   }
   /* 能力硬过滤：meta.caps 是这张脸要用的能力，缺任一非 bri 能力就画不了，直接出局。
@@ -64,6 +65,9 @@
       var d = HC.defs[i];
       if (!d.match || !d.match(tile)) continue;
       if (d.meta && d.meta.fallback) { fallback = d; continue; }
+      /* 半高行只认声明 meta.half 的脸；非半高不认——两档各赢各的，不靠 html 弃权碰运气 */
+      var halfD = d.meta && d.meta.half;
+      if (sKey === 'half' ? !halfD : !!halfD) continue;
       if (!capsFit(d, caps) || !sizeFit(d, sKey)) continue;
       var pf = (d.meta && d.meta.pref) || 0;
       if (pf > bestPref) { bestPref = pf; best = d; }   /* 严格大于：同 pref 先注册者赢 */
@@ -213,7 +217,8 @@
     h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     entries.forEach(function (d) {
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
-      var dsz = declSizes(d) || [[1, 1]];
+      /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×½ 给 */
+      var dsz = declSizes(d) || (d.meta && d.meta.half ? [[1, 0.5]] : [[1, 1]]);
       var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
       /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
          paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
@@ -325,7 +330,12 @@
         });
       }
       var wasEd = S.editing; S.editing = false;
+      /* 半高脸：预览默认按 1×1 跑钩子会弃权——临时把预览实体的 rows 设成 0.5，跑完还原 */
+      var edH = cap0 && cap0.meta && cap0.meta.half ? editState() : null;
+      var saveH;
+      if (edH) { saveH = edH.rows[ent]; edH.rows[ent] = 0.5; }
       inner = tileHtml(item);
+      if (edH) { if (saveH === undefined) delete edH.rows[ent]; else edH.rows[ent] = saveH; }
       S.editing = wasEd;
     } catch (e) { inner = ''; }
     if (!inner) {

@@ -355,7 +355,9 @@
         (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') +
         (tint ? ' style="--lv-warm:' + tint + '"' : '') + '>' +
         '<div class="t-surf">' + bodyH + '</div>' +
-        '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
+        /* 名字槽在卡内（半高脸自排 t-hname 赢首匹配）：宿主不再挂外标签，避免双名 */
+        (bodyH.indexOf('data-role="cardname"') > -1 ? '' :
+          '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>') +
         tools + grip + '</div>';
     }
     /* 半高卡：图标 + 名称，读数卡再带一个值（够不着圆钮/大字的排版） */

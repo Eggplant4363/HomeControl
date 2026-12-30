@@ -893,10 +893,20 @@ eq(api.cellRows(halfTile), 2, '9 收回成 2 行');
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 var halfHtml = api.tileHtml({ tile: halfTile, item: {} });
 eq(halfHtml.indexOf(' half') >= 0, true, '半高卡带 half 类');
-eq(halfHtml.indexOf('t-mini') >= 0, true, '半高卡有迷你图标');
-eq(halfHtml.indexOf('t-hname') >= 0, true, '半高卡有名称');
-eq(halfHtml.indexOf('t-hval') >= 0, true, '半高卡读数位始终在（后面能补数值）');
-eq(halfHtml.indexOf('t-hval muted') >= 0, true, '没有状态时读数是压暗的破折号');
+/* 灯半高：「默认半高」插件脸接管（横排 chip + 卡内名字）；宿主半高模板只留给非灯类型 */
+eq(halfHtml.indexOf('ldfh') >= 0, true, '灯半高由「默认半高」插件脸接管');
+eq(halfHtml.indexOf('t-mini') === -1 && halfHtml.indexOf('t-hname') >= 0, true, '插件脸自排名字（t-hname 横排），不挂宿主迷你图标');
+eq(halfHtml.indexOf('t-label') === -1, true, '名字槽在卡内：宿主不挂外标签（防双名）');
+eq(halfHtml.indexOf('data-act="toggle"') > 0, true, '「默认半高」整卡可点切换');
+var halfSensor = { entity: 'sensor.half_t', type: 'sensor', name: '半高温度' };
+api.setStates({ 'sensor.half_t': { entity_id: 'sensor.half_t', state: '21.5', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } } });
+api.writeEdit({ added: { 'sensor.half_t': 1 }, hidden: {}, order: [], span: { 'sensor.half_t': 1 }, rows: { 'sensor.half_t': 0.5 } });
+var halfSHtml = api.tileHtml({ tile: halfSensor, item: {} });
+eq(halfSHtml.indexOf('t-mini') >= 0, true, '非灯半高卡有迷你图标（宿主模板）');
+eq(halfSHtml.indexOf('t-hname') >= 0, true, '非灯半高卡有名称');
+eq(halfSHtml.indexOf('t-hval') >= 0, true, '非灯半高卡读数位始终在（后面能补数值）');
+/* 还原编辑态到灯半高（后续编辑态测试依赖这份状态） */
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 
 /* 编辑态不再显示尺寸标（用户：「编辑模式下不用显示它的大小是一叉还是半高」）：
    卡上不再出现 t-size；已加入的卡连工具条都不挂，没加入的卡仍保留「+ 添加」 */
@@ -938,12 +948,15 @@ api.setStates({});
 var half2 = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
 eq(half2.indexOf('data-act="card-size-set:1:0.5"') >= 0, true, '半高档按钮在');
 
-/* 调光半高卡：开着且有亮度时右边显示百分比（和 1×1 的大数字共用 valHtml） */
+/* 调光半高卡：宿主半高模板开着且有亮度时右边显示百分比（和 1×1 的大数字共用 valHtml）。
+   灯半高默认走「默认半高」插件脸（两态无读数）；手选一张会弃权的卡面才落回宿主模板 */
 api.setStates({ 'light.living_main': { entity_id: 'light.living_main', state: 'on', attributes: { brightness: 204, supported_color_modes: ['brightness'] } } });
-api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 }, pid: { 'light.living_main': 'hc.card.light.halo' } });
 var halfLit = api.tileHtml({ tile: halfTile, item: {} });
-eq(halfLit.indexOf(' half') >= 0, true, '调光卡半高时仍是半高模板');
-eq(halfLit.indexOf('80') >= 0 && halfLit.indexOf('%') >= 0, true, '调光半高卡右边显示 80%');
+eq(halfLit.indexOf(' half') >= 0, true, '调光卡半高时仍是半高');
+eq(halfLit.indexOf('80') >= 0 && halfLit.indexOf('%') >= 0, true, '半高宿主模板右边显示 80%');
+eq(halfLit.indexOf('ldfh') === -1, true, '手选弃权脸时不落默认半高插件脸');
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 api.setStates({});
 
 /* ---------------- 电池保养：开关挑选与噪音过滤 ---------------- */
@@ -1920,11 +1933,15 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-    ok(HCHost && HCHost.defs.length === 9 && HCHost.defs[0].id === 'hc.card.light.default', '随包灯插件 9 个（「默认」脸 + 八候选）');
+    ok(HCHost && HCHost.defs.length === 10 && HCHost.defs[0].id === 'hc.card.light.default', '随包灯插件 10 个（「默认」+「默认半高」+ 八候选）');
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.light.default,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
+    ok(pvIds === 'hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
     var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 默认脸=「默认」（先注册赢，光晕环退候选）');
+    var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 0.5 });
+    ok(ltHalf && ltHalf.id === 'hc.card.light.defaulthalf', 'autoPick 半高行=「默认半高」（meta.half 门槛独占）');
+    var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 2 });
+    ok(lt22 && lt22.id === 'hc.card.light.default', 'autoPick 2×2 仍「默认」（半高脸不掺和）');
     var ldef = HCHost.defs[0];
     ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 1 }).indexOf('data-act="toggle"') > 0, '「默认」脸整卡可点切换');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');

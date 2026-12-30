@@ -47,7 +47,7 @@
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
       var cid = 'fbclip-' + String(tile.entity).replace(/[^A-Za-z0-9_-]/g, '_');
-      return '<div class="lfb" data-act="toggle">' +
+      return '<div class="lfb lfbulb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<clipPath id="' + cid + '"><rect data-role="fclip" x="20" y="' + fillY(p) + '" width="60" height="' + fillH(p) + '"/></clipPath>' +
         '<g transform="translate(0 3.5)">' +
@@ -64,7 +64,8 @@
 
   /* 统一手势登记：竖拖面（液位=亮度，无环可转） */
   HC.gesture.register({
-    face: 'lfb', drag: 'col', paint: paintCard,
+    /* 身份类 lfbulb 独立于共享骨架类 .lfb：默认脸/默认半高脸（无手势语义）不再被误认成灌光灯泡 */
+    face: 'lfbulb', drag: 'col', paint: paintCard,
     local: function (node, p) { paintCard(node, 'on', { brightness: Math.round(p * 2.55) }); }
   });
 })();
