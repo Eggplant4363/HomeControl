@@ -1,5 +1,6 @@
 /* 灯插件「灌光灯泡」（第三候选 · 与光晕环/环钮族内分工）：单主体灯泡字形 d48，
- * 亮度 = 灯泡自底向上被暖光灌入的液位（clipPath 矩形高度随 p），关态=灰描边空泡；
+ * 亮度 = 灯泡自底向上被暖光灌入的液位（clipPath 矩形高度随 p），关态=灰描边空泡（stroke-opacity .35 压暗，
+ * 全不透明灰描边在深卡底上像关灯后外圈还在发亮——族内关态灰一律压暗）；
  * 族内几何基线：viewBox 100、光学中心 (50,50)（path 自身中心 46.5 → translate 3.5）、
  * 根节点 flex:1 伸张满卡面（同 .lv1/.lrkn）、svg 84%；无环无钮无百分比，信息只表一件事。
  * 约束：Chrome 51/60 —— clipPath/ES5 兼容；灰层 var(--text-4) 裸值；增量更新走 paint 钩子。 */
@@ -50,7 +51,7 @@
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<clipPath id="' + cid + '"><rect data-role="fclip" x="20" y="' + fillY(p) + '" width="60" height="' + fillH(p) + '"/></clipPath>' +
         '<g transform="translate(0 3.5)">' +
-        '<path d="' + BULB + '" fill="none" style="stroke:var(--text-4)" stroke-width="3.5" stroke-linejoin="round"/>' +
+        '<path d="' + BULB + '" fill="none" style="stroke:var(--text-4)" stroke-width="3.5" stroke-linejoin="round" stroke-opacity="0.35"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '">' +
         '<path d="' + BULB + '" clip-path="url(#' + cid + ')" style="fill:rgb(var(--lv-warm))"/>' +
         '<path d="' + BULB + '" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="3.5" stroke-linejoin="round"/>' +
