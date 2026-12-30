@@ -208,18 +208,6 @@
       if (!sizePass(declSizes(d))) return;
       entries.push(d);
     });
-    /* 在用集：墙上灯卡实际绑定的插件（手选 pid 优先，缺省光晕环）。
-       在用条目缩样加环、名字提亮——插件页给焦点，不做均齐货架 */
-    var eUse = editState();
-    var useSet = {};
-    for (var ri = 0; ri < cfg.rooms.length; ri++) {
-      var rts = cfg.rooms[ri].tiles || [];
-      for (var ti = 0; ti < rts.length; ti++) {
-        var tt = rts[ti];
-        if (tt.type !== 'light' || !cardVisible(tt.entity)) continue;
-        useSet[eUse.pid[tt.entity] || 'hc.card.light.halo'] = 1;
-      }
-    }
     h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     entries.forEach(function (d) {
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
@@ -227,9 +215,9 @@
       var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
       /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
          paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
-      h += '<div class="mkt-card' + (useSet[d.id] ? ' use' : '') + '" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
+      h += '<div class="mkt-card" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
         mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: declSizes(d) || [[1, 1]], preview: null }, d) +
-        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + (useSet[d.id] ? ' · 在用' : '') + '</span>' +
+        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + '</span>' +
         (d.kind === 'bundled' ? '' : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
         '</div></div>';
     });

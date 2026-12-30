@@ -1736,7 +1736,3 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after {
   transition-duration: .001s !important;
 }
 .seg.seg-pop { animation: seg-pop .2s var(--ease-spring); }
-
-/* 插件页焦点：在用的脸（墙上灯卡实际绑定的插件）缩样加一圈环、名字提亮，其余退成候选 */
-.mkt-card.use .mkt-pv { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),.40); }
-.mkt-card.use .mkt-name { color: var(--text-1); }
