@@ -252,7 +252,7 @@ var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '�
 ok(litTiny.indexOf('lfx-svg') > -1, '1×1 灯默认插件接管：「默认」脸');
 ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯整卡可点切换');
 ok(litTiny.indexOf('t-surf') > -1 && litTiny.indexOf('t-label" data-role="cardname">主灯') > -1, '整卡钩子外标签：名字在卡片外下方由宿主渲染');
-ok(litTiny.indexOf('lv1-pct') === -1 && litTiny.indexOf('data-role="w"') > -1, '「默认」脸只开/关两态（无亮度百分比）');
+ok(litTiny.indexOf('lv1-pct') === -1 && litTiny.indexOf('data-role="w"') > -1 && litTiny.indexOf('<circle') > -1, '「默认」脸只开/关两态（无亮度百分比）');
 var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
 var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
 ok(litWide.indexOf('lv1-svg') === -1 && litWide.indexOf('t-val') > -1, '2×1 灯弃权：回落宿主模板');

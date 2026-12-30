@@ -1,6 +1,7 @@
 /* 灯插件「默认」（随包默认卡面 · 兜底脸）：只表达开/关两个状态，无亮度环无百分比；
- * 字形 = MDI lightbulb（HA 灯域默认图标 mdi:lightbulb 同款 path），开=暖色填充，
- * 关=暗灰填充（fill-opacity .35 压暗，族内关态灰同基线）；
+ * 版式镜像半高卡 .t-mini（用户验收过的客厅灯设计）：中性圆底 chip + 居中灯泡字形；
+ * 字形 = MDI lightbulb（HA 灯域默认图标 mdi:lightbulb 同款 path），开=暖色填充，关=灰；
+ * 嵌套 <svg> 元素缩字形（不用 transform，避 Chrome 51 组变换不显坑）；
  * 整卡可点切换走宿主 data-act=toggle，不登记手势总线（无拖拽调亮度语义）；
  * 无环几何 → svg 直接走 MDI 原生 viewBox 24（居中自带，不需 translate 补偿）；
  * 根节点 .lfb flex:1 伸张满卡面；MDI 字形几乎填满 viewBox，svg 走 .ldf 单独
@@ -36,8 +37,11 @@
       var lit = st === 'on' && !api.isNa(st);
       return '<div class="lfb ldf" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 24 24">' +
-        '<path d="' + BULB + '" style="fill:var(--text-4)" fill-opacity="0.35"/>' +
+        '<circle cx="12" cy="12" r="10" style="fill:rgba(var(--surf),.07)"/>' +
+        '<svg x="5.5" y="5.5" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path d="' + BULB + '" style="fill:var(--text-4)"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
+        '</svg>' +
         '</svg></div></div>';
     },
     paint: paintCard
