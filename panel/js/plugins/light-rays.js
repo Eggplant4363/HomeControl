@@ -88,7 +88,7 @@
       var cw = nw.getAttribute ? nw.getAttribute('class') : null;
       if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) {
         var tile = nw.querySelector ? nw.querySelector('.tile') : null;
-        if (tile && tile.__pv) {
+        if (tile && tile.__pv && tile.querySelector('.lrays')) {
           tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
           var ent = entOf(tile);
           me.paint(tile, tile.__demoOn ? 'on' : 'off', ent ? (api.attrsOf(ent) || {}) : {});

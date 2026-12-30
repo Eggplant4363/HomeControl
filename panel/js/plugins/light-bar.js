@@ -89,6 +89,13 @@
     var pt = ev.touches ? ev.touches[0] : ev;
     var lb = closestLBar(ev.target);
     if (!lb) return;
+    /* 预览样本不拖：tap 留给点击演示，滑动留给页面滚动（否则微动起拖吞 click） */
+    var nw = ev.target;
+    while (nw && nw !== document) {
+      var cw = nw.getAttribute ? nw.getAttribute('class') : null;
+      if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) return;
+      nw = nw.parentNode;
+    }
     if (HC.isEditing && HC.isEditing()) return;
     var track = lb.querySelector('.lbar-track');
     if (!track) return;
@@ -190,7 +197,7 @@
       var cw = nw.getAttribute ? nw.getAttribute('class') : null;
       if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) {
         var tile = nw.querySelector ? nw.querySelector('.tile') : null;
-        if (tile && tile.__pv) {
+        if (tile && tile.__pv && tile.querySelector('.lbar')) {
           tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
           var ent = entOf(tile);
           me.paint(tile, tile.__demoOn ? 'on' : 'off', ent ? (api.attrsOf(ent) || {}) : {});
