@@ -3,7 +3,9 @@
  * 关=暗灰填充（fill-opacity .35 压暗，族内关态灰同基线）；
  * 整卡可点切换走宿主 data-act=toggle，不登记手势总线（无拖拽调亮度语义）；
  * 无环几何 → svg 直接走 MDI 原生 viewBox 24（居中自带，不需 translate 补偿）；
- * 根节点 .lfb flex:1 伸张满卡面、svg 84% 族内骨架不变；1×1 与 2×2 都接。
+ * 根节点 .lfb flex:1 伸张满卡面；MDI 字形几乎填满 viewBox，svg 走 .ldf 单独
+ * 60% 档（84% 族内骨架对满框字形太满），视觉体积对齐族内灯泡约五成卡面；
+ * 1×1 与 2×2 都接。
  * autoPick 同 pref 先注册者赢：本脸在 index.html 里排在光晕环之前 → 灯卡默认脸。
  * 约束：Chrome 51/60 —— ES5；灰层 var(--text-4) 裸值；增量更新走 paint 钩子。 */
 (function () {
@@ -32,7 +34,7 @@
       if (attrs && (attrs.entity_members || []).length) return '';
       if (size && !((size.span === 1 && size.rows === 1) || (size.span === 2 && size.rows === 2))) return '';
       var lit = st === 'on' && !api.isNa(st);
-      return '<div class="lfb" data-act="toggle">' +
+      return '<div class="lfb ldf" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 24 24">' +
         '<path d="' + BULB + '" style="fill:var(--text-4)" fill-opacity="0.35"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
