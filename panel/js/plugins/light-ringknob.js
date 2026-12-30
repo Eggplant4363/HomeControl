@@ -65,10 +65,10 @@
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<circle cx="50" cy="50" r="' + R + '" fill="none" style="stroke:var(--text-4)" stroke-width="5" stroke-opacity="0.35"/>' +
         '<circle data-role="rkarc" cx="50" cy="50" r="' + R + '" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="5" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="' + (C * p / 100).toFixed(1) + ' ' + C.toFixed(2) + '"/>' +
-        '<g data-role="g" opacity="' + (lit ? 0 : 1) + '" transform="translate(50 50) scale(0.8) translate(-50 -50)">' +
+        '<g data-role="g" opacity="' + (lit ? 0 : 1) + '" transform="translate(50 50) scale(0.8) translate(-50 -46.5)">' +
         '<path d="' + BULB + '" fill="rgb(var(--text-4))" fill-opacity="0.35"/>' +
         '</g>' +
-        '<g data-role="w" opacity="' + (lit ? 1 : 0) + '" transform="translate(50 50) scale(0.8) translate(-50 -50)">' +
+        '<g data-role="w" opacity="' + (lit ? 1 : 0) + '" transform="translate(50 50) scale(0.8) translate(-50 -46.5)">' +
         '<path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/>' +
         '</g>' +
         '<circle data-role="rknob" cx="' + xy[0] + '" cy="' + xy[1] + '" r="6" opacity="' + (lit ? 1 : 0) + '" style="fill:var(--bg-deep);stroke:rgb(var(--lv-warm))" stroke-width="3"/>' +

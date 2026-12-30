@@ -1665,6 +1665,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lbar, .lshade, .lrays, .lflame, .lorb { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .lfx-core { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .lfx-svg { width: 84%; height: 84%; }
+/* 环钮根节点：与光晕环 .lv1 同伸张（t-surf 是 flex 列，不声明 flex:1 就只有 svg 自身高度、顶在卡面上沿，环整体偏上） */
+.lrkn { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 /* 光柱：细轨淡槽 + 内嵌暖色渐变柱 */
 .lbar-track { fill: none; stroke: rgba(var(--line-rgb), .45); stroke-width: 3; }
 .lbar-fill { transition: opacity .18s ease; }
