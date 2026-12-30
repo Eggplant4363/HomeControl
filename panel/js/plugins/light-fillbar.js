@@ -7,6 +7,7 @@
   var pctOf = HC.gesture.pctOf;
   var entOf = HC.gesture.entOf;
   var TOP = 22, BOT = 78, H = BOT - TOP; /* 柱 y 22..78，中心 50 */
+  var W = 20, X = 50 - W / 2, RX = W / 2; /* 柱宽（用户反馈 12 太细加宽），圆角=半径全圆头 */
 
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
 
@@ -41,9 +42,9 @@
       var lit = on && !api.isNa(st);
       return '<div class="lfb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<rect x="44" y="' + TOP + '" width="12" height="' + H + '" rx="6" fill="none" style="stroke:var(--text-4)" stroke-width="3.5" stroke-opacity="0.35"/>' +
+        '<rect x="' + X + '" y="' + TOP + '" width="' + W + '" height="' + H + '" rx="' + RX + '" fill="none" style="stroke:var(--text-4)" stroke-width="3.5" stroke-opacity="0.35"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '">' +
-        '<rect data-role="fbar" x="44" y="' + (BOT - H * p / 100).toFixed(1) + '" width="12" height="' + (H * p / 100).toFixed(1) + '" rx="6" style="fill:rgb(var(--lv-warm))"/>' +
+        '<rect data-role="fbar" x="' + X + '" y="' + (BOT - H * p / 100).toFixed(1) + '" width="' + W + '" height="' + (H * p / 100).toFixed(1) + '" rx="' + RX + '" style="fill:rgb(var(--lv-warm))"/>' +
         '</g>' +
         '</svg></div></div>';
     },
