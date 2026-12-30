@@ -153,7 +153,7 @@ body::before { content: none; }
 
 .status {
   display: flex; align-items: center; height: 30px; padding: 0 12px;
-  border-radius: 999px; background: rgba(var(--surf),.05);
+  border-radius: 8px; background: rgba(var(--surf),.05);
   border: 1px solid rgba(var(--surf),.06);
   font-size: 12px; color: var(--text-4);
 }
@@ -217,16 +217,16 @@ body::before { content: none; }
 .scenes { display: flex; flex: 0 0 auto; max-width: 46%; }
 .chip {
   display: flex; align-items: center; height: 34px; padding: 0 12px; margin-right: 8px;
-  border-radius: 999px; background: rgba(var(--surf),.05);
-  border: 1px solid rgba(var(--surf),.07);
+  border-radius: 8px; background: rgba(0,0,0,.26);
+  border: 0; box-shadow: inset 0 1px 0 rgba(var(--surf),.04), inset 0 -1px 0 rgba(0,0,0,.28);
   font-size: 13px; color: var(--text-3); white-space: nowrap;
   transition: background .14s, border-color .14s, transform .08s;
 }
 .chip svg { width: 16px; height: 16px; margin-right: 8px; opacity: .85; }
 .chip:active { transform: scale(.97); }
-.chip.active { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.34); color: var(--text-1); }
+.chip.active { background: rgba(var(--accent-rgb),.16); border-color: transparent; color: var(--text-1); }
 /* 次级筛选行（插件页尺寸）：降视觉权重——更小更淡、无描边，主筛选（类型行）保持胶囊 */
-.cfg-row.sub .chip { height: 26px; padding: 0 9px; margin-right: 6px; font-size: 12px; background: transparent; border-color: transparent; }
+.cfg-row.sub .chip { height: 24px; padding: 0 8px; margin-right: 6px; font-size: 11px; background: transparent; border-color: transparent; box-shadow: none; }
 .cfg-row.sub .chip.active { background: rgba(var(--accent-rgb),.14); }
 /* 稀疏墙方向提示：墙下低对比一句，不是按钮 */
 .grid-hint { padding: 16px 6px 0; font-size: 13px; color: var(--text-4); }
@@ -235,7 +235,7 @@ body::before { content: none; }
 .mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
 /* 用户拍板：条目不要再套外框，只留插件卡面自己那一层框（和桌面一样） */
 .mkt-card { width: 100%; margin: 0 6px 12px 6px; background: none; border-radius: 14px; padding: 10px; }
-.mkt-pv { height: 96px; border-radius: 10px; background: none; padding: 8px; overflow: hidden; border: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; visibility: hidden; }
+.mkt-pv { height: 96px; border-radius: 8px; background: none; padding: 8px; overflow: hidden; border: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; visibility: hidden; }
 .mkt-pv > * { width: 100%; }
 .mkt-pv.wide { height: 58px; }
 .mkt-pv.tall { height: 128px; }
@@ -296,23 +296,22 @@ body::before { content: none; }
 
 .tile {
   position: relative; display: flex; flex-direction: column;
-  padding: 16px; border-radius: 16px; overflow: hidden;
+  padding: 16px; border-radius: var(--rad, 10px); overflow: hidden;
   background: rgba(var(--card-rgb), var(--card-a));
-  border: 1px solid rgba(var(--line-rgb),.55);
-  /* v0.7.116 质感：卡片靠「发丝线 + 顶部内高光」立住材质（深色模式投影不可见），
-     外投影只留极淡一档，不当主要深度线索 */
-  box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf),.045);
+  border: 0;
+  /* 实体面板隐喻：卡是面板上的按键，深度来自内斜面（顶一线亮、底一线影），不浮投影 */
+  box-shadow: inset 0 1px 0 rgba(var(--surf),.05), inset 0 -1px 0 rgba(0,0,0,.4);
   transition: background .18s, border-color .18s, transform .1s, box-shadow .18s;
   /* 网格的行单位是「半行」：1×1 卡跨两个单位，半高卡（.half）跨一个 */
   grid-row: span 2;
 }
 /* 开着的卡片：边框染一点强调色 + 阴影微微抬起，和 wash 染色一起构成「活着」的状态 */
-.tile.on { border-color: rgba(var(--accent-rgb),.30); box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf),.045), 0 2px 8px rgba(var(--accent-rgb),.08); }
+.tile.on { box-shadow: inset 0 1px 0 rgba(var(--surf),.06), inset 0 -1px 0 rgba(0,0,0,.4), inset 0 0 0 1px rgba(var(--accent-rgb),.22); }
 .tile.half { grid-row: span 1; }
 .tile:active { transform: scale(.985); }
 .tile.on {
-  /* 开着的卡片：图标变强调色 + 一层极淡的强调色 wash（~4%），比纯色背景克制 */
-  background: linear-gradient(135deg, rgba(var(--accent-rgb), .075), rgba(var(--accent-rgb), .02) 70%), rgba(var(--card-rgb), var(--card-a));
+  /* 开着的卡片：图标变强调色，卡底保持平色（开态由内描边圈表达，不再叠 wash） */
+  background: rgba(var(--card-rgb), var(--card-a));
 }
 .tile.on::after { display: none; }
 /* 空调模式语义色：制冷蓝 / 制热橙 / 除湿青 / 送风灰（卡片数值与副标题着色） */
@@ -328,14 +327,14 @@ body::before { content: none; }
   width: calc(var(--fsz) * .206); height: calc(var(--fsz) * .206);
   border-radius: calc(var(--fsz) * .06); position: relative;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(180deg, rgba(var(--surf),.09), rgba(var(--surf),.045));
+  background: rgba(var(--surf),.07);
   color: var(--text-4);
-  box-shadow: inset 0 1px 0 rgba(var(--surf),.05);
+  box-shadow: inset 0 1px 0 rgba(var(--surf),.04), inset 0 -1px 0 rgba(0,0,0,.25);
   transition: background .14s, color .14s, box-shadow .14s;
 }
 .t-icon svg { width: calc(var(--fsz) * .116); height: calc(var(--fsz) * .116); }
 /* 开着的卡片：只有图标块变强调色（照米家），卡片底保持平面 */
-.tile.on .t-icon { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%), rgb(var(--ctl-on)); color: var(--glyph-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 0 1px rgba(var(--ctl-on),.25); }
+.tile.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
 
 /* 名字是这张卡的主语，房间/状态是它下面那行小字。 */
 .t-name {
@@ -574,7 +573,7 @@ body::before { content: none; }
   position: fixed; left: 50%; top: 50%; z-index: 121; display: none;
   -webkit-transform: translate(-50%, -50%); transform: translate(-50%, -50%);
   min-width: 300px; max-width: 88vw; padding: 14px 18px;
-  background: var(--bg-2); border-radius: 18px; border: 1px solid rgba(var(--surf),.08);
+  background: var(--bg-2); border-radius: 14px; border: 1px solid rgba(var(--surf),.08);
   box-shadow: 0 14px 44px rgba(0,0,0,.42);
 }
 .pick-box.on { display: block; }
@@ -804,16 +803,16 @@ body.a11y .t-dots .ringMini { width: 74px; height: 74px; }
 .tile.mode-power .t-ico-wrap { cursor: pointer; }
 .tile.mode-power .t-icon { width: calc(var(--fsz) * .229); height: calc(var(--fsz) * .229); border-radius: calc(var(--fsz) * .07); }
 .tile.mode-power .t-icon svg { width: calc(var(--fsz) * .115); height: calc(var(--fsz) * .115); }
-.tile.mode-power.on .t-icon { background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 55%), rgb(var(--ctl-on)); color: var(--glyph-on); }
+.tile.mode-power.on .t-icon { background: rgb(var(--ctl-on)); color: var(--glyph-on); }
 .tile.mode-power.na .t-icon { background: rgba(var(--surf),.04); color: var(--text-5); }
 .tile.mode-power .t-power { display: none; }
 /* 宽卡上另有电源钮，图标块退成轻 tint：一张卡上不会出现两个实心色块 */
 .tile.mode-power.span-2 .t-icon, .tile.mode-power.rows-2 .t-icon {
   width: calc(var(--fsz) * .183); height: calc(var(--fsz) * .183); border-radius: calc(var(--fsz) * .06);
-  background: linear-gradient(180deg, rgba(var(--surf),.10), rgba(var(--surf),.05));
+  background: rgba(var(--surf),.08);
 }
 .tile.mode-power.span-2.on .t-icon, .tile.mode-power.rows-2.on .t-icon {
-  background: linear-gradient(180deg, rgba(var(--surf),.07), rgba(var(--surf),0) 60%), rgba(var(--ctl-on),.14); color: rgb(var(--ctl-on));
+  background: rgba(var(--ctl-on),.14); color: rgb(var(--ctl-on));
 }
 .tile.mode-power.span-2 .t-icon svg, .tile.mode-power.rows-2 .t-icon svg { width: calc(var(--fsz) * .114); height: calc(var(--fsz) * .114); }
 .tile.mode-power.span-2 .t-power, .tile.mode-power.rows-2 .t-power { display: flex; }
@@ -1050,16 +1049,16 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .set-shell { display: flex; align-items: flex-start; contain: layout style; }
 .set-side { margin-right: 20px; }
 .set-side { flex: 0 0 208px; width: 208px; contain: layout style; }
-.set-nav-i { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 12px; margin-bottom: 4px; border: 0; border-radius: 12px; background: transparent; color: var(--text-3); font-size: 14px; text-align: left; contain: layout style; }
+.set-nav-i { display: flex; align-items: center; width: 100%; height: 44px; padding: 0 12px; margin-bottom: 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); font-size: 14px; text-align: left; contain: layout style; }
 .set-nav-i svg { width: 18px; height: 18px; margin-right: 8px; opacity: .8; }
 .set-nav-i.on { background: rgba(var(--accent-rgb),.16); color: var(--text-1); }
 .set-nav-i.on svg { opacity: 1; color: rgb(var(--accent)); }
 .set-nav-i:active { background: rgba(var(--surf),.07); }
 .set-main { flex: 1 1 auto; min-width: 0; }
 .set-title { margin: 0 0 12px; font-size: 20px; font-weight: 600; color: var(--text-1); contain: layout style; }
-.set-sec { margin: 16px 0 8px; font-size: 12px; letter-spacing: .6px; color: var(--text-4); contain: layout style; }
+.set-sec { margin: 16px 0 8px; font-size: 12px; color: var(--text-4); contain: layout style; }
 .set-sec:first-child { margin-top: 0; }
-.set-row, .p-row { display: flex; align-items: center; justify-content: space-between; min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 16px; background: rgba(var(--surf),.05); box-shadow: inset 0 0 0 1px rgba(var(--surf),.045); contain: layout style; }
+.set-row, .p-row { display: flex; align-items: center; justify-content: space-between; min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 10px; background: rgba(var(--surf),.035); box-shadow: inset 0 1px 0 rgba(var(--surf),.04), inset 0 -1px 0 rgba(0,0,0,.3); contain: layout style; }
 .set-k { font-size: 15px; color: var(--text-2); margin-right: 16px; }
 .set-v { display: flex; flex-wrap: wrap; justify-content: flex-end; padding: 4px; border-radius: 12px; background: rgba(var(--surf),.07); contain: layout style; }
 .seg { height: 30px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--text-4); font-size: 13px; contain: layout style; }
@@ -1068,7 +1067,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .set-row, .p-row, .set-sec, .cfg-actions { contain: layout style; }
 /* 设置页头部：返回胶囊 + 小标题（和音乐页的 .m-back 同一套幽灵胶囊样式） */
 .set-head { display: flex; align-items: center; flex: 0 0 auto; margin-bottom: 8px; }
-.set-back { display: inline-flex; align-items: center; height: 30px; padding: 0 12px 0 10px; margin-right: 12px; border-radius: 999px; font-size: 13px; background: rgba(var(--surf),.06); border: 1px solid rgba(var(--surf),.14); color: var(--text-2); contain: layout style; }
+.set-back { display: inline-flex; align-items: center; height: 30px; padding: 0 12px 0 10px; margin-right: 12px; border-radius: 8px; font-size: 13px; background: rgba(var(--surf),.06); border: 1px solid rgba(var(--surf),.14); color: var(--text-2); contain: layout style; }
 .set-back svg { width: 18px; height: 18px; margin-right: 8px; flex: 0 0 auto; }
 .set-back:active { transform: scale(.95); background: rgba(var(--surf),.13); }
 .set-head .sheet-title { margin-bottom: 0; }
@@ -1083,7 +1082,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .view.panes .set-side::-webkit-scrollbar, .view.panes .set-main::-webkit-scrollbar { display: none; }
 .set-v-text { padding: 0; background: transparent; color: var(--text-4); font-size: 14px; }
 /* 连接页的输入行也走卡片风格，和上面那些设置行对齐 */
-#view .set-main .cfg-row { min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 16px; background: rgba(var(--surf),.05); box-shadow: inset 0 0 0 1px rgba(var(--surf),.045); contain: layout style; }
+#view .set-main .cfg-row { min-height: 54px; margin: 0 0 8px; padding: 0 16px; border-radius: 10px; background: rgba(var(--surf),.035); box-shadow: inset 0 1px 0 rgba(var(--surf),.04), inset 0 -1px 0 rgba(0,0,0,.3); contain: layout style; }
 #view .set-main .cfg-k { flex: 0 0 auto; min-width: 72px; margin-right: 16px; font-size: 15px; color: var(--text-2); white-space: nowrap; }
 #view .set-main .cfg-in { flex: 1 1 auto; height: 40px; padding: 0 4px; border: 0; border-radius: 12px; background: transparent; font-size: 15px; }
 #view .set-main .cfg-in:focus { background: rgba(var(--accent-rgb),.08); }
@@ -1134,7 +1133,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .edit-bar { display: none; flex: 0 0 auto; align-items: center; padding: 8px 2px 0; }
 .edit-bar.show { display: flex; }
 .eb-info { flex: 1; font-size: 13px; color: var(--text-4); letter-spacing: .4px; }
-.eb-btn { margin-left: 8px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13px;
+.eb-btn { margin-left: 8px; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px;
   color: var(--text-3); background: rgba(var(--surf),.06); border: 1px solid rgba(var(--surf),.08); }
 .eb-btn.primary { color: var(--bg-2); background: var(--accent-soft); border-color: var(--accent-soft); font-weight: 600; }
 .eb-btn:active { transform: scale(.96); }
@@ -1221,7 +1220,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .m-title { font-size: 20px; font-weight: 600; color: var(--text-1); margin-left: 12px; }
 .m-status {
   margin-left: auto; display: flex; align-items: center; height: 30px; padding: 0 12px;
-  border-radius: 999px; background: rgba(var(--surf),.045);
+  border-radius: 8px; background: rgba(var(--surf),.045);
   border: 1px solid rgba(var(--surf),.06); font-size: 12px; color: var(--text-4);
 }
 .m-status .dot {
@@ -1719,11 +1718,11 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .t-surf {
   flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative;
   background: rgba(var(--card-rgb), var(--card-a)); border: 1px solid rgba(var(--line-rgb), .55);
-  border-radius: 16px; box-shadow: var(--shadow), inset 0 1px 0 rgba(var(--surf), .045);
+  border-radius: 10px; box-shadow: inset 0 1px 0 rgba(var(--surf),.05), inset 0 -1px 0 rgba(0,0,0,.4);
 }
 .tile.ext.on .t-surf {
   border-color: rgba(var(--accent-rgb), .30);
-  background: linear-gradient(135deg, rgba(var(--accent-rgb), .075), rgba(var(--accent-rgb), .02) 70%), rgba(var(--card-rgb), var(--card-a));
+  background: rgba(var(--card-rgb), var(--card-a));
 }
 .t-label {
   position: absolute; top: calc(100% + 10px); left: 0; right: 0;
@@ -1737,3 +1736,7 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after {
   transition-duration: .001s !important;
 }
 .seg.seg-pop { animation: seg-pop .2s var(--ease-spring); }
+
+/* 插件页焦点：在用的脸（墙上灯卡实际绑定的插件）缩样加一圈环、名字提亮，其余退成候选 */
+.mkt-card.use .mkt-pv { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),.40); }
+.mkt-card.use .mkt-name { color: var(--text-1); }

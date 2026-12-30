@@ -208,6 +208,18 @@
       if (!sizePass(declSizes(d))) return;
       entries.push(d);
     });
+    /* 在用集：墙上灯卡实际绑定的插件（手选 pid 优先，缺省光晕环）。
+       在用条目缩样加环、名字提亮——插件页给焦点，不做均齐货架 */
+    var eUse = editState();
+    var useSet = {};
+    for (var ri = 0; ri < cfg.rooms.length; ri++) {
+      var rts = cfg.rooms[ri].tiles || [];
+      for (var ti = 0; ti < rts.length; ti++) {
+        var tt = rts[ti];
+        if (tt.type !== 'light' || !cardVisible(tt.entity)) continue;
+        useSet[eUse.pid[tt.entity] || 'hc.card.light.halo'] = 1;
+      }
+    }
     h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     entries.forEach(function (d) {
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
@@ -215,9 +227,9 @@
       var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
       /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
          paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
-      h += '<div class="mkt-card" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
+      h += '<div class="mkt-card' + (useSet[d.id] ? ' use' : '') + '" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
         mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: declSizes(d) || [[1, 1]], preview: null }, d) +
-        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + '</span>' +
+        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + (useSet[d.id] ? ' · 在用' : '') + '</span>' +
         (d.kind === 'bundled' ? '' : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
         '</div></div>';
     });
@@ -1364,13 +1376,14 @@
     root.style.setProperty('--pct-fs', num(prefs().pctFs, 13) + 'px');
   }
 
-  /* 圆角档位：md=16（默认，CSS 写死值不动）、sm=10、lg=22 */
-  var RADIUS_PX = { sm: 10, md: 16, lg: 22 };
+  /* 圆角档位：md=10（默认，与 CSS var 兜底同值）、sm=6、lg=16；
+     消费方是 .tile 的 border-radius: var(--rad,10px) */
+  var RADIUS_PX = { sm: 6, md: 10, lg: 16 };
   function applyRadius() {
     var root = document.documentElement;
     if (!root || !root.style) return;
-    var px = RADIUS_PX[prefs().radius] || 16;
-    if (px === 16) root.style.removeProperty('--rad');
+    var px = RADIUS_PX[prefs().radius] || 10;
+    if (px === 10) root.style.removeProperty('--rad');
     else root.style.setProperty('--rad', px + 'px');
   }
 
@@ -3229,10 +3242,11 @@
     if (S.real && !S.layoutReady) { el.scenes.innerHTML = ''; return; }
     var split = sceneChips(cfg.scenes);
     split.visible.forEach(function (s) {
-      html += '<div class="chip" data-scene="' + esc(s.entity) + '">' + svg(s.icon) + esc(s.name) + '</div>';
+      /* 场景 chip 纯文字：图标+文字双保险是 AI 味，场景名本身就是主语 */
+      html += '<div class="chip" data-scene="' + esc(s.entity) + '">' + esc(s.name) + '</div>';
     });
     if (split.more.length) {
-      html += '<div class="chip" data-scene-more="1">' + svg('dots') + '更多 ' + split.more.length + '</div>';
+      html += '<div class="chip" data-scene-more="1">更多 ' + split.more.length + '</div>';
     }
     /* 场景多了就允许横向滑动，别把房间 tab 挤没 */
     el.scenes.className = cfg.scenes.length > 4 ? 'scenes scrollable' : 'scenes';
