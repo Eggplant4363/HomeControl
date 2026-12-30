@@ -1,35 +1,43 @@
 /* 灯插件「灯盘」（备选卡面 · 豆包设计建议方案二，Google Home 式）：外圈柔光 + 圆形灯盘 + 中心线性灯泡图标 + 底部亮度条；
  * 灯盘半径不变，亮度只改灯盘填充透明度与光晕透明度；<20% 亮度隐去光晕留微弱填充；关态=灰盘+灰描边。
+ * 整卡可点切换；拖拽走 hc-gesture 总线（环形面=转圈拖拽，缩样只本地演示）。
  * 约束：Chrome 51/60 —— 不用 filter/blur/mix-blend，光晕靠径向渐变；动画只 opacity；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
   if (!HC) return;
   var api = HC.api;
-  var PKEY = 'hc.lvpct';
-  var lastPct = loadPct();
+  var pctOf = HC.gesture.pctOf;
+  var entOf = HC.gesture.entOf;
   var BULB = 'M38 63 C29.5 57 26.5 46.5 30.5 38 C34.5 29.5 43 25 50 25 C57 25 65.5 29.5 69.5 38 C73.5 46.5 70.5 57 62 63 L62 68 L38 68 Z';
 
-  function loadPct() {
-    try {
-      var o = JSON.parse(localStorage.getItem(PKEY) || '{}');
-      return o && typeof o === 'object' ? o : {};
-    } catch (e) { return {}; }
-  }
-  function pctOf(attrs, on, ent) {
-    if (!on) return 0;
-    if (attrs.brightness != null) { lastPct[ent] = api.lightPct(attrs); return lastPct[ent]; }
-    return lastPct[ent] || 100;
-  }
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
-  function entOf(node) {
-    while (node && node !== document) {
-      if (node.getAttribute) {
-        var e = node.getAttribute('data-entity');
-        if (e) return e;
-      }
-      node = node.parentNode;
+
+  function paintCard(node, st, attrs) {
+    var ent = entOf(node);
+    var on = st === 'on';
+    var na = api.isNa(st);
+    var p = na ? 0 : pctOf(attrs, on, ent);
+    var lit = on && !na;
+    var onG = q(node, 'dison');
+    if (onG) {
+      var ov = (lit ? 0.55 + 0.45 * p / 100 : 0).toFixed(2);
+      if (onG.getAttribute('opacity') !== ov) onG.setAttribute('opacity', ov);
     }
-    return '';
+    var offG = q(node, 'discoff');
+    if (offG) {
+      var fv = lit ? '0' : '1';
+      if (offG.getAttribute('opacity') !== fv) offG.setAttribute('opacity', fv);
+    }
+    var glow = q(node, 'discglow');
+    if (glow) {
+      var gv = lit && p >= 20 ? (0.3 + 0.4 * p / 100).toFixed(2) : (lit ? '0.08' : '0');
+      if (glow.getAttribute('fill-opacity') !== gv) glow.setAttribute('fill-opacity', gv);
+    }
+    var bar = q(node, 'discbar');
+    if (bar) {
+      var bv = (56 * p / 100).toFixed(1);
+      if (bar.getAttribute('width') !== bv) bar.setAttribute('width', bv);
+    }
   }
 
   HC.define({
@@ -71,52 +79,12 @@
         '<rect class="ldisc-barf" data-role="discbar" x="22" y="91" height="4" rx="2" width="' + (56 * p / 100).toFixed(1) + '"/>' +
         '</svg></div></div>';
     },
-    paint: function (node, st, attrs) {
-      var ent = entOf(node);
-      var on = st === 'on';
-      var na = api.isNa(st);
-      var p = na ? 0 : pctOf(attrs, on, ent);
-      var lit = on && !na;
-      var onG = q(node, 'dison');
-      if (onG) {
-        var ov = (lit ? 0.55 + 0.45 * p / 100 : 0).toFixed(2);
-        if (onG.getAttribute('opacity') !== ov) onG.setAttribute('opacity', ov);
-      }
-      var offG = q(node, 'discoff');
-      if (offG) {
-        var fv = lit ? '0' : '1';
-        if (offG.getAttribute('opacity') !== fv) offG.setAttribute('opacity', fv);
-      }
-      var glow = q(node, 'discglow');
-      if (glow) {
-        var gv = lit && p >= 20 ? (0.3 + 0.4 * p / 100).toFixed(2) : (lit ? '0.08' : '0');
-        if (glow.getAttribute('fill-opacity') !== gv) glow.setAttribute('fill-opacity', gv);
-      }
-      var bar = q(node, 'discbar');
-      if (bar) {
-        var bv = (56 * p / 100).toFixed(1);
-        if (bar.getAttribute('width') !== bv) bar.setAttribute('width', bv);
-      }
-    }
+    paint: paintCard
   });
 
-  /* 插件页预览：单击 = 开/关演示（tap-only 面没有拖拽，直接走 click；
-     演示态存节点上，首点切到「关」；真卡不在 .mkt-pv 里，不受影响） */
-  var me = HC.defs[HC.defs.length - 1];
-  document.addEventListener('click', function (ev) {
-    var nw = ev.target;
-    while (nw && nw !== document) {
-      var cw = nw.getAttribute ? nw.getAttribute('class') : null;
-      if (cw && ((' ' + cw + ' ').indexOf(' mkt-pv ') > -1 || (' ' + cw + ' ').indexOf(' mkt-card ') > -1)) {
-        var tile = nw.querySelector ? nw.querySelector('.tile') : null;
-        if (tile && tile.__pv && tile.querySelector('.ldisc')) {
-          tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
-          var ent = entOf(tile);
-          me.paint(tile, tile.__demoOn ? 'on' : 'off', ent ? (api.attrsOf(ent) || {}) : {});
-        }
-        return;
-      }
-      nw = nw.parentNode;
-    }
-  }, false);
+  /* 统一手势登记：环形面（灯盘心 cy=48、半径 30）= 转圈拖拽 */
+  HC.gesture.register({
+    face: 'ldisc', drag: 'ring', ringR: 30, ringCY: 48, paint: paintCard,
+    local: function (node, p) { paintCard(node, 'on', { brightness: Math.round(p * 2.55) }); }
+  });
 })();

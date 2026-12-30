@@ -158,7 +158,11 @@ load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
 /* 与 index.html 同序：light.js（默认脸）先注册，备选卡面随后（autoPick 同分先注册者赢） */
 var pvFiles = fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).filter(function (f) { return /\.js$/.test(f); });
-pvFiles.sort(function (a, b) { return (a === 'light.js' ? -1 : b === 'light.js' ? 1 : a < b ? -1 : 1); });
+pvFiles.sort(function (a, b) {
+    var pa = a === 'hc-gesture.js' ? 0 : a === 'light.js' ? 1 : 2;
+    var pb = b === 'hc-gesture.js' ? 0 : b === 'light.js' ? 1 : 2;
+    return pa - pb || (a < b ? -1 : 1);
+  });
 pvFiles.forEach(function (f) { load('panel/js/plugins/' + f); });
 load('panel/js/music.js');   /* 「我喜欢」的行为断言要用 MusicUI 的收藏接口 */
 
