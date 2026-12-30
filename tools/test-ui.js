@@ -1919,9 +1919,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-ok(HCHost && HCHost.defs.length === 9 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 9 个（光晕环默认 + 8 备选，独特 ID）');
+    ok(HCHost && HCHost.defs.length === 15 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 15 个（光晕环默认 + 14 备选，独特 ID）');
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
-ok(pvIds === 'hc.card.light.bar,hc.card.light.disc,hc.card.light.flame,hc.card.light.halo,hc.card.light.orb,hc.card.light.rays,hc.card.light.ring,hc.card.light.shade,hc.card.light.soft', '备选卡面 ID 齐全');
+    ok(pvIds === 'hc.card.light.bar,hc.card.light.ceiling,hc.card.light.disc,hc.card.light.down,hc.card.light.flame,hc.card.light.frame,hc.card.light.halo,hc.card.light.linear,hc.card.light.orb,hc.card.light.rays,hc.card.light.ring,hc.card.light.sconce,hc.card.light.shade,hc.card.light.socket,hc.card.light.soft', '备选卡面 ID 齐全');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',
