@@ -1736,3 +1736,15 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after {
   transition-duration: .001s !important;
 }
 .seg.seg-pop { animation: seg-pop .2s var(--ease-spring); }
+
+/* 触摸命中区外扩（视觉尺寸不变，HIG 44pt）：竖负外扩 ::after，不占布局
+.chip { position: relative; }
+.chip::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
+.seg { position: relative; }
+.seg::after { content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+.set-back { position: relative; }
+.set-back::after { content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+.eb-btn { position: relative; }
+.eb-btn::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
+.notify-rm { position: relative; }
+.notify-rm::after { content: ''; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
