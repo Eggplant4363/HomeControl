@@ -130,6 +130,9 @@
   }
   function onMove(ev) {
     if (!active) return;
+    /* 缩样（插件页缩样卡）不接手势：preventDefault 会抢走整页滚动（用户反馈插件页滑不动）；
+       缩样交互只保留 click 通道演示开关，拖拽让位给页面滚动 */
+    if (active.pv) return;
     /* 拖拽有效期内每个 touchmove 都 preventDefault（不等阈值）：
        否则 Chromium 先起 pan，之后事件 cancelable=false，页面偷走手势带着整页滑 */
     if (ev.cancelable) ev.preventDefault();
