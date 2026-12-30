@@ -1681,6 +1681,22 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lorb-ring { fill: none; stroke: rgba(var(--line-rgb), .4); stroke-width: 2.5; }
 .lorb-halo { transition: fill-opacity .2s; }
 .lorb-core { fill: rgb(var(--lv-warm)); transition: fill-opacity .2s; }
+/* ---- 豆包设计建议新三面（柔光/灯盘/环泡）：克制柔光，填充+光晕透明度表亮度；关态中性灰低对比 ---- */
+.lsoft, .ldisc, .lring { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
+.lsoft-on, .lsoft-off, .ldisc-on, .ldisc-off, .lring-rays { transition: opacity .2s; }
+/* 柔光/灯盘关态：灰填充 + 灰描边（不是黑图标） */
+.lsoft-off path, .lsoft-off rect { fill: rgba(var(--line-rgb), .55); stroke: var(--text-4); stroke-width: 3; stroke-linejoin: round; }
+.lsoft-off .lsoft-fil { fill: none; stroke: var(--text-4); stroke-width: 3; stroke-linecap: round; }
+.ldisc-off circle { fill: rgba(var(--line-rgb), .55); stroke: var(--text-4); stroke-width: 3; }
+.ldisc-off path { stroke: var(--text-4); }
+/* 亮度条：底槽 rgba(line) + 暖色填充（柔光/灯盘共用） */
+.lsoft-barf, .ldisc-barf { fill: rgb(var(--lv-warm)); }
+/* 环泡：状态环底轨 + 暖色弧（弧长=亮度）+ 线性灯泡 + 光线短线 */
+.lring-track { fill: none; stroke: rgba(var(--line-rgb), .7); stroke-width: 5; }
+.lring-arc { fill: none; stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round; }
+.lring-bulb { fill: none; stroke: var(--text-4); stroke-width: 4; stroke-linejoin: round; transition: stroke .2s; }
+.lring-bulb.on { stroke: rgb(var(--lv-warm)); }
+.lring-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 3; stroke-linecap: round; }
 
 
 /* ---------------- 插件整卡外标签（手机桌面式归一） ----------------
