@@ -675,10 +675,12 @@
   }
 
   function panelSheetHtml() {
-    var tab = settingsTab(), meta = settingsTabMeta(tab);
+    var tab = settingsTab();
     var html = '<div class="set-head"><button class="set-back" data-act="close">' + svg('back') + '<span>返回</span></button></div>';
+    /* 右侧重复的页标题删掉：左导航的选中项已经指明当前分区，sticky 标题还顶到
+       滚动容器上沿被裁半截，冗余又难看 */
     html += '<div class="set-shell">' + settingsTabsHtml() +
-      '<div class="set-main"><div class="set-title">' + esc(meta.t) + '</div>' +
+      '<div class="set-main">' +
       settingsSectionHtml(tab) + '</div></div>';
     /* 插件预览的真卡面要等插入 DOM 后才能量尺寸补画（所有 panelSheetHtml 调用点都覆盖） */
     setTimeout(mktPreviewPaint, 0);
