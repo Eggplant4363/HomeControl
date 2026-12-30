@@ -1919,9 +1919,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-    ok(HCHost && HCHost.defs.length === 1 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 1 个（光晕环，用户定案收拢）');
+    ok(HCHost && HCHost.defs.length === 2 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 2 个（光晕环默认 + 环钮候选）');
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.light.halo', '备选卡面 ID 齐全（单脸）');
+    ok(pvIds === 'hc.card.light.halo,hc.card.light.ringknob', '备选卡面 ID 齐全');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
   id: 'test.probe', name: '探针', version: '0',
