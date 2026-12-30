@@ -183,7 +183,7 @@
     });
     var mktSz = S.mktSize && sizeSet.indexOf(S.mktSize) >= 0 ? S.mktSize : '';
     if (sizeSet.length) {
-      h += '<div class="cfg-row" style="margin-top:8px">';
+      h += '<div class="cfg-row sub" style="margin-top:6px">';
       h += '<button class="chip' + (!mktSz ? ' active' : '') + '" data-act="mkt-size:">全部尺寸</button>';
       sizeSet.forEach(function (k) {
         var p = k.split(':');

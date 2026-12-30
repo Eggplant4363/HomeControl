@@ -222,6 +222,9 @@ body::before { content: none; }
 .chip svg { width: 16px; height: 16px; margin-right: 8px; opacity: .85; }
 .chip:active { transform: scale(.97); }
 .chip.active { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.34); color: var(--text-1); }
+/* 次级筛选行（插件页尺寸）：降视觉权重——更小更淡、无描边，主筛选（类型行）保持胶囊 */
+.cfg-row.sub .chip { height: 26px; padding: 0 9px; margin-right: 6px; font-size: 12px; background: transparent; border-color: transparent; }
+.cfg-row.sub .chip.active { background: rgba(var(--accent-rgb),.14); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
 .mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
