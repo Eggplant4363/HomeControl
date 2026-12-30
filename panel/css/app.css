@@ -226,7 +226,7 @@ body::before { content: none; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
 .mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
 /* 用户拍板：条目不要再套外框，只留插件卡面自己那一层框（和桌面一样） */
-.mkt-card { width: 100%; margin: 0 12px 12px 0; background: none; border-radius: 14px; padding: 10px; }
+.mkt-card { width: 100%; margin: 0 6px 12px 6px; background: none; border-radius: 14px; padding: 10px; }
 .mkt-pv { height: 96px; border-radius: 10px; background: none; padding: 8px; overflow: hidden; border: none; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; visibility: hidden; }
 .mkt-pv > * { width: 100%; }
 .mkt-pv.wide { height: 58px; }

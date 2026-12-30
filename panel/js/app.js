@@ -215,7 +215,7 @@
       var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
       /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
          paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
-      h += '<div class="mkt-card" style="width:' + cwpx + 'px;max-width:100%">' +
+      h += '<div class="mkt-card" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
         mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: declSizes(d) || [[1, 1]], preview: null }, d) +
         '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + '</span>' +
         (d.kind === 'bundled' ? '' : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
@@ -338,7 +338,29 @@
   /* 预览卡面插入后补画：几何变量直接搬 #grid 的那份（拖拽 ghost 同款做法），
      卡片按桌面网格的自然尺寸渲染，再整体等比缩到预览框里——观感和桌面卡片完全一致，
      只是缩小版。最后 updateTile 补数值/亮度条/弧环。每个节点只画一次。 */
+  /* 插件页条目按容器宽排得下的最多列数、再均匀铺满：列数由容器宽与最小条目宽算出，
+     反推每列宽（两侧各半 gap 的 margin 计入），宽条目按倍数加宽 */
+  function mktGridFit(grid) {
+    var cards = grid.children, gap = 12, minB = 0, i, bw;
+    for (i = 0; i < cards.length; i++) {
+      bw = parseFloat(cards[i].getAttribute('data-bw')) || 0;
+      if (bw > 0 && (!minB || bw < minB)) minB = bw;
+    }
+    var W = grid.clientWidth;
+    if (!(W > 0) || !(minB > 0)) return;
+    var n = Math.floor(W / (minB + gap));
+    if (n < 1) n = 1;
+    var even = Math.floor(W / n) - gap;
+    if (settingsTab && settingsTab() === 'plugins') actLog('gridfit W=' + W + ' n=' + n + ' even=' + even + ' minB=' + minB);
+    for (i = 0; i < cards.length; i++) {
+      bw = parseFloat(cards[i].getAttribute('data-bw')) || minB;
+      var k = Math.max(1, Math.round(bw / minB));
+      cards[i].style.width = Math.max(40, Math.floor(even * k)) + 'px';
+    }
+  }
   function mktPreviewPaint() {
+    var grid0 = document.querySelector('.mkt-grid');
+    if (grid0) mktGridFit(grid0);
     var items = S.mktPv || {};
     var boxes = document.querySelectorAll('.mkt-pv .tile');
     for (var i = 0; i < boxes.length; i++) {
