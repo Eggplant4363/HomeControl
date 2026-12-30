@@ -341,9 +341,19 @@
         { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing })
       : '';
     if (bodyH) {
+      /* 灯卡染色：实体有色（rgb_color）优先跟实体色；否则用插件声明的设计色相 tint；
+         都没有就落回全局 --lv-warm 琥珀。色相以三元组写进卡根，族内 CSS 的
+         rgb(var(--lv-warm)) 全部跟着染，插件自身保持无色 */
+      var tint = '';
+      if (tile.type === 'light') {
+        var ta = attrsOf(tile.entity);
+        if (ta && ta.rgb_color && ta.rgb_color.length >= 3) tint = ta.rgb_color.join(',');
+        else if (defH && defH.tint) tint = defH.tint;
+      }
       /* 手机桌面式归一：卡面只放图形，名字由宿主统一渲染在卡片外下方（插件不再自排名字） */
       return '<div class="' + cls + ' ext" data-entity="' + esc(tile.entity) + '"' +
-        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
+        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') +
+        (tint ? ' style="--lv-warm:' + tint + '"' : '') + '>' +
         '<div class="t-surf">' + bodyH + '</div>' +
         '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
         tools + grip + '</div>';

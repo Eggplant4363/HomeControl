@@ -1,5 +1,6 @@
-/* 灯插件「线性吊灯」（豆包提案 · 100×100 网格、笔画 3.5）：吊线长 10 + 灯体宽 34 + 发光线长 22；
- * 开=灯体点亮+发光线暖色，关=整体灰描边深灰填充；整卡可点切换；竖拖调亮度。 */
+/* 灯插件「淡蓝吸顶灯」（豆包新一轮 · tint=淡蓝）：d48 外圆灰环 + d26 内圆灯面 + 中心短横；
+ * 开=淡蓝内圆+光晕，关=深灰内圆；单一灯面表达，避免外圈/灯泡/进度条重复。
+ * 约束：Chrome 51/60 —— 灰层 var(--text-4) 裸值；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
   if (!HC) return;
@@ -20,7 +21,8 @@
   }
 
   HC.define({
-    id: 'hc.card.light.linear', name: '线性吊灯', version: '1.0.0', kind: 'bundled',
+    id: 'hc.card.light.blueceiling', name: '淡蓝吸顶灯', version: '1.0.0', kind: 'bundled',
+    tint: '147,197,253',
     meta: { caps: [], sizes: [[1, 1]] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
@@ -30,21 +32,26 @@
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
       var v = (lit ? 0.35 + 0.65 * p / 100 : 0).toFixed(2);
-      return '<div class="llinear" data-act="toggle">' +
+      return '<div class="lbcei" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<line x1="50" y1="30" x2="50" y2="40" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
-        '<rect x="33" y="40" width="34" height="10" rx="5" fill="var(--text-4)" fill-opacity="0.35" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
-        '<line x1="39" y1="58" x2="61" y2="58" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
+        '<defs><radialGradient id="gbc">' +
+        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.45"/>' +
+        '<stop offset="1" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0"/>' +
+        '</radialGradient></defs>' +
+        '<circle cx="50" cy="50" r="24" fill="none" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
+        '<circle cx="50" cy="50" r="13" fill="rgb(var(--text-4))" fill-opacity="0.35"/>' +
         '<g data-role="w" style="opacity:' + v + '">' +
-        '<rect x="33" y="40" width="34" height="10" rx="5" style="fill:rgb(var(--lv-warm))"/>' +
-        '<line x1="39" y1="58" x2="61" y2="58" style="stroke:rgb(var(--lv-warm))" stroke-width="3.5"/>' +
-        '</g></svg></div></div>';
+        '<circle cx="50" cy="50" r="30" fill="url(#gbc)"/>' +
+        '<circle cx="50" cy="50" r="13" style="fill:rgb(var(--lv-warm))"/>' +
+        '</g>' +
+        '<line x1="45" y1="50" x2="55" y2="50" style="stroke:var(--bg-deep)" stroke-width="3.5"/>' +
+        '</svg></div></div>';
     },
     paint: paintCard
   });
 
   HC.gesture.register({
-    face: 'llinear', drag: 'col', paint: paintCard,
+    face: 'lbcei', drag: 'col', paint: paintCard,
     local: function (node, p) { paintCard(node, 'on', { brightness: Math.round(p * 2.55) }); }
   });
 })();

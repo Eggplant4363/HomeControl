@@ -1,7 +1,6 @@
-/* 灯插件「圆框灯泡」（豆包提案 · 100×100 网格、笔画 3.5、外廓 d48）：灰描边外圆 + 内灯泡；
- * 开=暖色填充+一圈功能性光晕，关=灰描边深灰填充无光晕；整卡可点切换；
- * 拖拽走 hc-gesture 总线（竖拖=调亮度，缩样只本地演示）；非 1×1 与灯组弃权。
- * 约束：Chrome 51/60 —— 不用 flex gap、不用内联元素边框/背景盒，装饰走 SVG。 */
+/* 灯插件「淡青壁灯」（豆包新一轮 · tint=淡青）：高 28 安装板 + d30 半圆右凸；
+ * 开=淡青半圆+光晕，关=深灰轮廓；左右视觉重量平衡、取消向下光束。
+ * 约束：Chrome 51/60 —— 灰层 var(--text-4) 裸值；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
   if (!HC) return;
@@ -22,7 +21,8 @@
   }
 
   HC.define({
-    id: 'hc.card.light.frame', name: '圆框灯泡', version: '1.0.0', kind: 'bundled',
+    id: 'hc.card.light.cyansconce', name: '淡青壁灯', version: '1.0.0', kind: 'bundled',
+    tint: '122,209,209',
     meta: { caps: [], sizes: [[1, 1]] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
@@ -32,26 +32,25 @@
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
       var v = (lit ? 0.35 + 0.65 * p / 100 : 0).toFixed(2);
-      return '<div class="lframe" data-act="toggle">' +
+      return '<div class="lcscon" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
-        '<defs><radialGradient id="gframe">' +
-        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.7"/>' +
+        '<defs><radialGradient id="gcs">' +
+        '<stop offset="0" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0.4"/>' +
         '<stop offset="1" style="stop-color:rgb(var(--lv-warm))" stop-opacity="0"/>' +
         '</radialGradient></defs>' +
-        '<circle cx="50" cy="50" r="24" fill="none" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
-        '<circle cx="50" cy="50" r="13" fill="var(--text-4)" fill-opacity="0.35"/>' +
+        '<rect x="38" y="36" width="8" height="28" rx="3" fill="none" style="stroke:var(--text-4)" stroke-width="3.5"/>' +
+        '<path d="M46 35 A15 15 0 0 1 46 65 Z" fill="rgb(var(--text-4))" fill-opacity="0.35"/>' +
         '<g data-role="w" style="opacity:' + v + '">' +
-        '<circle cx="50" cy="50" r="30" fill="url(#gframe)"/>' +
-        '<circle cx="50" cy="50" r="24" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="3.5"/>' +
-        '<circle cx="50" cy="46" r="8" style="fill:rgb(var(--lv-warm))"/>' +
-        '<rect x="46" y="52" width="8" height="10" rx="2" style="fill:rgb(var(--lv-warm))"/>' +
-        '</g></svg></div></div>';
+        '<circle cx="50" cy="50" r="26" fill="url(#gcs)"/>' +
+        '<path d="M46 35 A15 15 0 0 1 46 65 Z" style="fill:rgb(var(--lv-warm));stroke:rgb(var(--lv-warm))" stroke-width="3.5"/>' +
+        '</g>' +
+        '</svg></div></div>';
     },
     paint: paintCard
   });
 
   HC.gesture.register({
-    face: 'lframe', drag: 'col', paint: paintCard,
+    face: 'lcscon', drag: 'col', paint: paintCard,
     local: function (node, p) { paintCard(node, 'on', { brightness: Math.round(p * 2.55) }); }
   });
 })();

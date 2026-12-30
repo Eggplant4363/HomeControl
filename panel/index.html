@@ -144,21 +144,13 @@
   <!-- 卡片插件（随包）：卡面渲染注册进 HC 宿主；市场插件启动时从 hc.pluginStore 装载 -->
   <script src="js/plugins/hc-gesture.js"></script>
   <script src="js/plugins/light.js"></script>
-  <!-- 灯卡备选卡面（1×1，手动选风格用；autoPick 同分先注册者赢，默认仍是光晕环） -->
-  <script src="js/plugins/light-bar.js"></script>
-  <script src="js/plugins/light-shade.js"></script>
-  <script src="js/plugins/light-rays.js"></script>
-  <script src="js/plugins/light-flame.js"></script>
-  <script src="js/plugins/light-orb.js"></script>
-  <!-- 豆包设计建议新三面（柔光/灯盘/环泡）：克制柔光、填充+光晕表达亮度 -->
-  <script src="js/plugins/light-soft.js"></script>
-  <script src="js/plugins/light-disc.js"></script>
-  <script src="js/plugins/light-ring.js"></script>
-  <script src="js/plugins/light-frame.js"></script>
-  <script src="js/plugins/light-ceiling.js"></script>
-  <script src="js/plugins/light-down.js"></script>
-  <script src="js/plugins/light-sconce.js"></script>
-  <script src="js/plugins/light-linear.js"></script>
-  <script src="js/plugins/light-socket.js"></script>
+  <!-- 灯卡备选卡面（1×1，手动选风格用；autoPick 同分先注册者赢，默认仍是光晕环）
+       豆包新一轮六脸：设计级色相差异（插件 tint 字段）+ 宿主实体色覆盖（hc-grid 染色） -->
+  <script src="js/plugins/light-warmdisc.js"></script>
+  <script src="js/plugins/light-cooldown.js"></script>
+  <script src="js/plugins/light-cyansconce.js"></script>
+  <script src="js/plugins/light-greenlinear.js"></script>
+  <script src="js/plugins/light-amberpendant.js"></script>
+  <script src="js/plugins/light-blueceiling.js"></script>
 </body>
 </html>
