@@ -1920,9 +1920,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-    ok(HCHost && HCHost.defs.length === 3 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 3 个（光晕环默认 + 环钮/灌光灯泡候选）');
+    ok(HCHost && HCHost.defs.length === 8 && HCHost.defs[0].id === 'hc.card.light.halo', '随包灯插件 8 个（光晕环默认 + 七候选）');
 var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.ringknob', '备选卡面 ID 齐全');
+    ok(pvIds === 'hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');
     ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
     var fbDef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.fillbulb'; })[0];
