@@ -1,6 +1,7 @@
 /* 灯插件「环钮」（HA Light card 语言 · 深色面板 adaptation）：灰轨圆弧 + 亮度弧 + 环末拖拽圆钮 + 扁平灯泡字形；
  * 信息分层各表一物：弧长=亮度、钮=可拖暗示、灯泡=开关状态色、名字由宿主渲染在卡下；无光晕无脸内百分比。
- * 开=暖填充灯泡+亮度弧+钮，关=灰轨灰泡无钮；整卡可点切换；拖拽走 hc-gesture 总线（环形面 r36）。
+ * 开=暖填充灯泡+亮度弧+钮，关=灰轨灰泡无钮；整卡可点切换；拖拽走 hc-gesture 总线（环形面 r45）。
+ * 族内几何基线=光晕环：viewBox 100、环心 (50,50)、环半径 45、笔画 5、svg 84%（.lfx-svg 同 .lv1-svg）。
  * 约束：Chrome 51/60 —— 灰层 var(--text-4) 裸值；增量更新走 paint 钩子（弧 dasharray + 钮坐标）。 */
 (function () {
   var HC = window.HC;
@@ -8,8 +9,8 @@
   var api = HC.api;
   var pctOf = HC.gesture.pctOf;
   var entOf = HC.gesture.entOf;
-  var R = 36;
-  var C = 2 * Math.PI * R; /* 226.19 */
+  var R = 45;   /* 与光晕环同半径（light.js r45），族内圆环基线 */
+  var C = 2 * Math.PI * R; /* 282.74 */
   var BULB = 'M38 63 C29.5 57 26.5 46.5 30.5 38 C34.5 29.5 43 25 50 25 C57 25 65.5 29.5 69.5 38 C73.5 46.5 70.5 57 62 63 L62 68 L38 68 Z';
 
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
@@ -76,7 +77,7 @@
     paint: paintCard
   });
 
-  /* 统一手势登记：环形面（外圈 r36）= 转圈拖拽 */
+  /* 统一手势登记：环形面（外圈 r45）= 转圈拖拽 */
   HC.gesture.register({
     face: 'lrkn', drag: 'ring', ringR: R, paint: paintCard,
     local: function (node, p) { paintCard(node, 'on', { brightness: Math.round(p * 2.55) }); }
