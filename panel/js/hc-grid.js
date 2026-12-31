@@ -309,21 +309,6 @@
     return cls;
   }
 
-  /* HA tile 卡副行：数值类先走 valHtml 读数（subText 对温度只回「温度传感器」这种废话），
-     其余走 subText（状态词 + 多久之前），灯/开关补「开/关」，窗帘走 COVER_STATE，兜底 on/off 词 */
-  function stripState(tile, st, attrs) {
-    if (isNa(st)) return '离线';
-    if (isNumberSensor(tile, attrs) && !binarySensor(tile)) return valHtml(tile, st, attrs) || '';
-    var s = subText(tile, st, attrs);
-    if (s) return s;
-    if (binarySensor(tile) || tile.type === 'select' || tile.type === 'number') {
-      return valHtml(tile, st, attrs) || '';
-    }
-    if (tile.type === 'light' || tile.type === 'switch') return st === 'on' ? '开' : '关';
-    if (tile.type === 'cover') return COVER_STATE[st] || st;
-    return st === 'on' ? '开' : st === 'off' ? '关' : st;
-  }
-
   function tileHtml(item) {
     var tile = item.tile;
     var span = cardSpan(tile.entity, num(prefs().cols, 4), tile);
@@ -393,7 +378,7 @@
         '<span class="t-strip-ico" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
         '<div class="t-strip-info">' +
           '<span class="t-strip-name" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
-          '<span class="t-strip-state' + (isNa(stH) ? ' muted' : '') + '" data-role="hstate">' + stripState(tile, stH, attrsH) + '</span>' +
+          '<span class="t-strip-state' + (isNa(stH) ? ' muted' : '') + '" data-role="hstate">' + HC.api.stripState(tile, stH, attrsH) + '</span>' +
         '</div>' + tools + grip + '</div>';
     }
     /* 1×1 只有两种读法（照用户手绘）：
@@ -571,7 +556,7 @@
     /* 半高条副行（HA tile 卡两行文字的第二行） */
     var hstate = tileChild(node, '[data-role="hstate"]');
     if (hstate) {
-      paintReadout(hstate, 't-strip-state' + (isNa(st) ? ' muted' : ''), stripState(tile, st, attrs));
+      paintReadout(hstate, 't-strip-state' + (isNa(st) ? ' muted' : ''), HC.api.stripState(tile, st, attrs));
     }
 
     var pbar = tileChild(node, '[data-role="pbar"]');

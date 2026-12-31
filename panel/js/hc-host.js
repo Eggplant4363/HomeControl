@@ -111,6 +111,27 @@
     hasPos: function (a) { return hasPosition(a); },
     num: function (v, d) { return num(v, d); },
     CAM: CAM_STATE, HVAC: HVAC,
+    /* HA tile 卡副行（半高条两行文字的第二行）：宿主半高模板与灯半高插件共用一份，
+       不各写一套。数值类先走 valHtml 读数（subText 对温度只回「温度传感器」这种废话），
+       灯走「开 · 亮度%」（有 effect 模式名优先），其余走 subText（状态词 + 多久之前），
+       开关补「开/关」，窗帘走 COVER_STATE，兜底 on/off 词 */
+    stripState: function (tile, st, attrs) {
+      if (isNa(st)) return '离线';
+      if (isNumberSensor(tile, attrs) && !binarySensor(tile)) return valHtml(tile, st, attrs) || '';
+      if (tile.type === 'light') {
+        if (st !== 'on') return '关';
+        if (attrs.effect) return String(attrs.effect);
+        return '开' + (attrs.brightness != null ? ' · ' + lightPct(attrs) + '%' : '');
+      }
+      var s = subText(tile, st, attrs);
+      if (s) return s;
+      if (binarySensor(tile) || tile.type === 'select' || tile.type === 'number') {
+        return valHtml(tile, st, attrs) || '';
+      }
+      if (tile.type === 'switch') return st === 'on' ? '开' : '关';
+      if (tile.type === 'cover') return COVER_STATE[st] || st;
+      return st === 'on' ? '开' : st === 'off' ? '关' : st;
+    },
     stateOf: function (id) { return stateOf(id); },
     attrsOf: function (id) { return attrsOf(id); },
     callService: function (dm, sv, dt) { return callService(dm, sv, dt); },

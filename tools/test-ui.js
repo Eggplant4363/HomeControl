@@ -968,6 +968,14 @@ api.setStates({ 'switch.half_sw': { entity_id: 'switch.half_sw', state: 'on', at
 api.writeEdit({ added: { 'switch.half_sw': 1 }, hidden: {}, order: [], span: { 'switch.half_sw': 1 }, rows: { 'switch.half_sw': 0.5 } });
 var halfSw = api.tileHtml({ tile: { entity: 'switch.half_sw', type: 'switch', name: '插线板' }, item: {} });
 eq(halfSw.indexOf('data-role="hstate"') >= 0, true, '宿主半高模板带副行（开关半高）');
+/* HC.api.stripState 统一副行（宿主半高模板与灯半高插件共用一份） */
+var ss = windowStub.HC.api.stripState;
+eq(ss({ type: 'sensor', entity: 'sensor.t' }, '21.6', { unit_of_measurement: '°C', device_class: 'temperature' }).indexOf('21.6') >= 0, true, 'stripState：温度走读数（不回「温度传感器」）');
+eq(ss({ type: 'light', entity: 'light.a' }, 'on', { brightness: 204 }), '开 · 80%', 'stripState：灯开着带亮度百分比');
+eq(ss({ type: 'light', entity: 'light.a' }, 'on', { brightness: 204, effect: '夜灯' }), '夜灯', 'stripState：灯 effect 模式名优先于亮度');
+eq(ss({ type: 'light', entity: 'light.a' }, 'off', {}), '关', 'stripState：灯关');
+eq(ss({ type: 'switch', entity: 'switch.a' }, 'on', {}), '开', 'stripState：开关开');
+eq(ss({ type: 'sensor', entity: 'sensor.t' }, 'unavailable', {}), '离线', 'stripState：离线');
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 api.setStates({});
 

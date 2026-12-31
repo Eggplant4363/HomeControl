@@ -15,12 +15,6 @@
 
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
 
-  function stripTxt(st, attrs) {
-    var lit = st === 'on' && !api.isNa(st);
-    if (!lit) return '关';
-    return '开' + (attrs && attrs.brightness != null ? ' · ' + Math.round(attrs.brightness / 255 * 100) + '%' : '');
-  }
-
   function paintCard(node, st, attrs) {
     var lit = st === 'on' && !api.isNa(st);
     var w = q(node, 'w');
@@ -30,7 +24,8 @@
     }
     var hs = q(node, 'hstate');
     if (hs) {
-      var t = stripTxt(st, attrs);
+      /* 副行走宿主统一的 HC.api.stripState（与宿主半高模板同一份逻辑） */
+      var t = api.stripState({ type: 'light', entity: node.getAttribute('data-entity') || '' }, st, attrs);
       if (hs.textContent !== t) hs.textContent = t;
     }
   }
@@ -52,7 +47,7 @@
         '</svg></span>' +
         '<div class="ldfh-info">' +
         '<span class="t-hname" data-role="cardname">' + api.esc(tile.name || tile.entity || '') + '</span>' +
-        '<span class="ldfh-state" data-role="hstate">' + stripTxt(st, attrs) + '</span>' +
+        '<span class="ldfh-state" data-role="hstate">' + api.stripState(tile, st, attrs) + '</span>' +
         '</div></div>';
     },
     paint: paintCard
