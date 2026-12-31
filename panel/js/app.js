@@ -1441,7 +1441,7 @@
     if (S.real && !S.layoutReady) return out;
     if (room === 'all') {
       visibleRooms(cfg.rooms, hiddenRooms()).forEach(function (r) {
-        r.tiles.forEach(function (t) { out.push({ tile: t, room: r.name, roomIcon: r.icon || 'home' }); });
+        r.tiles.forEach(function (t) { out.push({ tile: t, room: r.name }); });
       });
     } else {
       var r = roomById(room) || visibleRooms(cfg.rooms, hiddenRooms())[0] || cfg.rooms[0];
@@ -1466,28 +1466,6 @@
       return true;
     });
     return sortCards(out);
-  }
-
-  /* HA sections 式区块标题：「全部」视图里按房间切分时插一条 heading 行（图标 + 房间名 + 张数）。
-     只在 ≥2 个不同房间时有意义；单房间视图 room 全空，不插。纯派生、不存状态，
-     用户拖卡跨房间后标题跟着顺序走（同一房间出现两次就出两条）。 */
-  function sectionHeads(items) {
-    var rooms = [], counts = {};
-    for (var i = 0; i < items.length; i++) {
-      var r = items[i].room || '';
-      if (!r) return [];
-      if (rooms.indexOf(r) < 0) rooms.push(r);
-      counts[r] = (counts[r] || 0) + 1;
-    }
-    if (rooms.length < 2) return [];
-    var out = [], last = null;
-    for (var j = 0; j < items.length; j++) {
-      if (items[j].room !== last) {
-        last = items[j].room;
-        out.push({ index: j, room: last, icon: items[j].roomIcon || 'home', count: counts[last] });
-      }
-    }
-    return out;
   }
 
   /** 每行几张：直接用内联样式写死列数，不依赖 .cols-N 类（跨列卡让网格列数卡住时也不至于塌） */
@@ -1630,19 +1608,9 @@
       if (need === 4) take(b + 1, c, 0, cs, 2);
     }
     var cur = 0;
-    var used = {};   /* 哪些带已被占过：heading 要另起新带，不能和已有卡挤上半行 */
     for (var i = 0; i < kids.length; i++) {
       var node = kids[i];
       var cls = ' ' + node.className + ' ';
-      if (cls.indexOf(' grid-head ') >= 0) {
-        var hb = used[cur] ? cur + 1 : cur;
-        node.style.gridColumn = '1 / span ' + cols;
-        node.style.gridRow = (hb * 2 + 1) + ' / span 1';   /* 占上半行，下半行留给半高卡叠放 */
-        take(hb, 0, 0, cols, 1);
-        used[hb] = true;
-        cur = hb;
-        continue;
-      }
       var cs = 1;
       var mt = cls.match(/ span-([1-6]) /);
       if (mt) cs = num(mt[1], 1);
@@ -1682,8 +1650,6 @@
       }
       cur = b;
       take(b, c, r, cs, need);
-      used[b] = true;
-      if (need === 4) used[b + 1] = true;   /* 双高卡跨两个带 */
       node.style.gridColumn = (c + 1) + ' / span ' + cs;
       node.style.gridRow = (b * 2 + r + 1) + ' / span ' + need;
     }
@@ -1744,17 +1710,7 @@
     var size = (pf.size === 'sm' || pf.size === 'lg') ? pf.size : 'md';
     el.grid.className = 'grid cols-' + cols + ' size-' + size + (items.length > 8 ? ' dense' : '') + (S.editing ? ' editing' : '');
     var html = '';
-    /* HA sections 式区块标题：「全部」视图按房间切分，房间切换处插一条 heading 行 */
-    var heads = sectionHeads(items), hi = 0;
-    for (var k = 0; k < items.length; k++) {
-      if (hi < heads.length && heads[hi].index === k) {
-        html += '<div class="grid-head">' + svg(heads[hi].icon) +
-          '<span class="gh-name">' + esc(heads[hi].room) + '</span>' +
-          '<span class="gh-count">' + heads[hi].count + ' 张</span></div>';
-        hi++;
-      }
-      html += tileHtml(items[k]);
-    }
+    for (var k = 0; k < items.length; k++) html += tileHtml(items[k]);
     /* 编辑模式：末尾留一个「+」空格子，点它从列表里挑设备 */
     if (S.editing) html += '<button class="tile t-empty" id="addTile" data-act="edit-add">＋ 添加卡片</button>';
     el.grid.innerHTML = html;
@@ -1773,7 +1729,6 @@
     setTimeout(function () { if (el.grid) setColumns(el.grid, cols); }, 0);
     for (var j = 0; j < el.grid.children.length; j++) {
       if (el.grid.children[j].id === 'addTile') continue;
-      if (el.grid.children[j].className.indexOf('grid-head') >= 0) continue;   /* 区块标题不是卡，不进 tileEls */
       S.tileEls.push(el.grid.children[j]);
     }
     for (var m = 0; m < items.length; m++) updateTile(S.tileEls[m], items[m]);
@@ -4314,7 +4269,7 @@ function boot() {
     lastPageRead: lastPageRead, lastPageWrite: lastPageWrite,
     readEdit: readEdit, writeEdit: writeEdit, cardVisible: cardVisible, setCardVisible: setCardVisible, cardSpan: cardSpan,
     /* 重复卡回归：test-ui 验「先移除再加回来不会插出第二张」「历史重复 tile 只显示一张」 */
-    tileAnywhere: tileAnywhere, itemsFor: itemsFor, sectionHeads: sectionHeads, injectTile: injectTile, applyExtraTiles: applyExtraTiles,
+    tileAnywhere: tileAnywhere, itemsFor: itemsFor, injectTile: injectTile, applyExtraTiles: applyExtraTiles,
     setAllTiles: function (a) { S.allTiles = a || []; },
     refreshSheet: refreshSheet, refreshAddRows: refreshAddRows, els: el,
     cellRows: cellRows, rowSpan: rowSpan, resizeCard: resizeCard, zoomCard: zoomCard, sizeSheetHtml: sizeSheetHtml, spanText: spanText,

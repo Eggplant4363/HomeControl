@@ -276,14 +276,6 @@ body::before { content: none; }
   overflow-y: auto; padding: 8px 0 0; align-content: start;
 }
 
-/* HA sections 式区块标题：「全部」视图按房间切分时的 heading 行（图标 + 房间名 + 张数），
-   占上半行、全列宽；与卡片间距拉开层级。 */
-.grid-head { display: flex; align-items: center; padding: 12px 4px 4px; align-self: start;
-  font-size: var(--fsz-n, 15px); font-weight: 600; color: var(--text-1); }
-.grid-head svg { width: 18px; height: 18px; color: var(--text-3); margin-right: 8px; }
-.grid-head .gh-count { margin-left: 8px; font-size: var(--fsz-s, 12px); font-weight: 400; color: var(--text-4); }
-.grid > .grid-head:first-child { padding-top: 4px; }
-
 /* 卡片内容尺寸走比例：JS 在 setColumns 里把网格的真实尺寸写成 --cellw / --cellh / --unit，
    这里用 calc() 按卡片短边的比例取图标与几何 —— 换设备、改列数、改「卡片大小」都自动跟着缩放
    （老 WebView 没有 clamp()/max()，下限由 JS 的钳位保证）。

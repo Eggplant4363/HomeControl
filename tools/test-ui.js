@@ -731,18 +731,6 @@ eq(colsOpts, 1, '每行卡片是一行可点行');
   if (savedEdit == null) windowStub.localStorage.removeItem('hc.edit'); else windowStub.localStorage.setItem('hc.edit', savedEdit);
 })();
 
-/* HA sections 式区块标题：两房间 → 两条 heading（带张数）；单房间 / room 为空 → 无 */
-var shItems = [
-  { tile: { entity: 'light.a' }, room: '客厅', roomIcon: 'sofa' },
-  { tile: { entity: 'light.b' }, room: '客厅', roomIcon: 'sofa' },
-  { tile: { entity: 'light.c' }, room: '主卧', roomIcon: 'bed' }
-];
-var sh = api.sectionHeads(shItems);
-eq(sh.length === 2 && sh[0].index === 0 && sh[0].room === '客厅' && sh[0].icon === 'sofa' && sh[0].count === 2 && sh[1].index === 2 && sh[1].room === '主卧' && sh[1].count === 1, true, 'sectionHeads：房间切换插 heading，带图标与张数');
-eq(api.sectionHeads([{ tile: { entity: 'light.a' }, room: '客厅' }]).length, 0, 'sectionHeads：单房间不插标题');
-eq(api.sectionHeads([{ tile: { entity: 'light.a' }, room: '' }]).length, 0, 'sectionHeads：单房间视图（room 为空）不插标题');
-eq(api.sectionHeads([]).length, 0, 'sectionHeads：空列表无标题');
-
 /* ---- 字号角色档：同屏同角色一个字号（type scale），文字不按卡片现场算 ---- */
 (function () {
   var tok = {};
