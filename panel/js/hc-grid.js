@@ -362,8 +362,9 @@
         }
       }
     }
-    if (bodyH && defH && defH.meta && defH.meta.builtin) {
-      /* 内置默认脸：宿主壳（不套插件 .t-surf 外框），增量更新走 data-role 通用槽位 */
+    if (bodyH && defH && defH.meta && (defH.meta.builtin || defH.meta.shell === 'host')) {
+      /* 结构化脸（内置默认脸 / 类型默认插件）：宿主壳（不套插件 .t-surf 外框），
+         增量更新走 data-role 通用槽位；全幅图形脸（灯插件）走下面的 ext 壳 */
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
         (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
         bodyH + tools + grip + '</div>';

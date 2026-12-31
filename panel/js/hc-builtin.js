@@ -56,10 +56,10 @@ HC.define({
     var mode = iconMode(tile);
     return '<div class="tile-head">' +
       (mode === 'meter'
-        ? '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
+        ? '<div class="t-id"><div class="t-name" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
           '<div class="t-sub" data-role="sub"></div></div>' + icoWrap(tile, mode, S.editing)
         : icoWrap(tile, mode, S.editing) +
-          '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
+          '<div class="t-id"><div class="t-name" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
           '<div class="t-sub" data-role="sub"></div></div>' +
           (S.editing || !powerable(tile)
             ? ''

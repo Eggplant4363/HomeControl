@@ -163,9 +163,9 @@ load('panel/js/app.js');
 /* 与 index.html 同序：light-default.js（「默认」脸）先注册，光晕环随后，其余候选最后（autoPick 同分先注册者赢） */
 var pvFiles = fs.readdirSync(path.join(root, 'panel', 'js', 'plugins')).filter(function (f) { return /\.js$/.test(f); });
 pvFiles.sort(function (a, b) {
-    var pa = a === 'hc-gesture.js' ? 0 : a === 'light-default.js' ? 1 : a === 'light.js' ? 2 : 3;
-    var pb = b === 'hc-gesture.js' ? 0 : b === 'light-default.js' ? 1 : b === 'light.js' ? 2 : 3;
-    return pa - pb || (a < b ? -1 : 1);
+    /* face-core 先行（类型插件依赖它的共享模板）；其后 hc-gesture、light-default、light.js */
+    var rank = function (f) { return f === 'face-core.js' ? 0 : f === 'hc-gesture.js' ? 1 : f === 'light-default.js' ? 2 : f === 'light.js' ? 3 : 4; };
+    return rank(a) - rank(b) || (a < b ? -1 : 1);
   });
 pvFiles.forEach(function (f) { load('panel/js/plugins/' + f); });
 load('panel/js/music.js');   /* 「我喜欢」的行为断言要用 MusicUI 的收藏接口 */
@@ -948,11 +948,11 @@ eq(tallHtml.indexOf(' half') < 0, true, '普通卡片没有 half 类');
 /* 尺寸弹层宿主档用无插件实体验；灯卡插件只声明 1×1，弹层只列声明规格（另断言） */
 api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 2 } });
 var sizeHtml = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
-eq(sizeHtml.indexOf('1×½ 半高') >= 0, true, '尺寸弹层有半高档');
+eq(sizeHtml.indexOf('1×½') >= 0, true, '尺寸弹层有半高档（传感器 half 插件声明并入）');
 eq(sizeHtml.indexOf('card-size-set:1:0.5') >= 0, true, '半高档按钮写 1:0.5');
 eq(sizeHtml.indexOf('data-act="card-size-set:1:2"') >= 0, true, '双高档按钮在');
 var plugSize = api.sizeSheetHtml({ tile: halfTile });
-eq(plugSize.indexOf('插件声明规格') >= 0 && plugSize.indexOf('1×½') === -1, true, '灯卡尺寸弹层只列插件声明规格');
+eq(plugSize.indexOf('插件声明规格') >= 0 && plugSize.indexOf('1×½') >= 0, true, '灯卡尺寸弹层只列插件声明规格（含半高脸声明的 1×½）');
 api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 0.5 } });
 api.setStates({});
 var half2 = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
@@ -1955,16 +1955,18 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
 var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.builtin); });
-    ok(HCHost && plugDefs.length === 10 && plugDefs[0].id === 'hc.card.light.default', '随包灯插件 10 个（「默认」+「默认半高」+ 八候选，内置默认脸不计）');
+    ok(HCHost && plugDefs.length === 20 && plugDefs[0].id === 'hc.card.light.default', '随包插件 20 个（灯 10 + 五类型各 default/half，内置默认脸不计）');
 var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
-/* 内置默认脸：三张（半高/1×1/宽卡），autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
+    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 10 + 五类型 10）');
+/* 内置默认脸：三张（半高/1×1/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
 var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
     ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/1×1/宽卡）');
-    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 1, rows: 1 }).id === 'hc.builtin.tiny', 'autoPick：开关 1×1 落内置 1×1');
-    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 2, rows: 1 }).id === 'hc.builtin.wide', 'autoPick：开关 2×1 落内置宽卡');
-    ok(HCHost.autoPick({ type: 'sensor', entity: 'sensor.z' }, { span: 1, rows: 0.5 }).id === 'hc.builtin.half', 'autoPick：传感器半高落内置半高条');
-    ok(HCHost.all({ type: 'switch', entity: 'switch.z' }).length === 0, 'HC.all：内置默认脸不进换风格候选');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 1, rows: 1 }).id === 'hc.card.switch.default', 'autoPick：开关 1×1 落开关插件默认脸');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 2, rows: 1 }).id === 'hc.card.switch.default', 'autoPick：开关 2×1 落开关插件默认脸');
+    ok(HCHost.autoPick({ type: 'sensor', entity: 'sensor.z' }, { span: 1, rows: 0.5 }).id === 'hc.card.sensor.half', 'autoPick：传感器半高落传感器插件半高脸');
+    ok(HCHost.autoPick({ type: 'climate', entity: 'climate.z' }, { span: 2, rows: 2 }).id === 'hc.card.climate.default', 'autoPick：空调 2×2 落空调插件默认脸');
+    ok(HCHost.autoPick({ type: 'button', entity: 'button.z' }, { span: 1, rows: 1 }).id === 'hc.builtin.tiny', 'autoPick：无类型插件时落内置兜底（按键 1×1）');
+    ok(HCHost.all({ type: 'switch', entity: 'switch.z' }).length === 2, 'HC.all：开关有两张可选手选脸（default + half）');
     var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 默认脸=「默认」（先注册赢，光晕环退候选）');
     var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 0.5 });
@@ -2032,7 +2034,7 @@ api.setMktRemote([
 var mk = api.pluginsSectionHtml();
 ok(mk.indexOf('插件市场') < 0 && mk.indexOf('__mkt_pv_hc.card.x') < 0, '插件页不显示插件市场（索引条目不上页）');
 ok(mk.indexOf('mkt-type:light') >= 0, '类型 chips 从已安装收集');
-ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:1') < 0, '尺寸 chips 只从已安装声明收集');
+ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:1') >= 0 && mk.indexOf('mkt-size:3:1') < 0, '尺寸 chips 只从已安装声明收集（类型插件声明 2:1，不声明 3:1）');
 ok(mk.indexOf('mkt-pv') >= 0, '已安装条目带桌面同款真卡面缩样');
 ok(mk.indexOf('1×1 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸+名字+版本，不再显示 HC.api 说明');
 api.setMktSize('1:1');
@@ -2040,7 +2042,10 @@ var mkS1 = api.pluginsSectionHtml();
 ok(mkS1.indexOf('光晕环') >= 0, '尺寸筛选 1×1：留光晕环');
 api.setMktSize('2:1');
 var mkS2 = api.pluginsSectionHtml();
-ok(mkS2.indexOf('光晕环') >= 0, '尺寸键不在候选集：回落全部尺寸不空页');
+ok(mkS2.indexOf('光晕环') < 0 && mkS2.indexOf('2×1 默认') >= 0, '尺寸筛选 2×1：只留声明 2:1 的类型默认脸');
+api.setMktSize('3:1');
+var mkS3 = api.pluginsSectionHtml();
+ok(mkS3.indexOf('光晕环') >= 0, '尺寸键不在候选集：回落全部尺寸不空页');
 api.setMktSize('');
 api.setMktRemote(null);
 

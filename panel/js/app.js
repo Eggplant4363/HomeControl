@@ -2035,9 +2035,21 @@
     var explicit = esp.span[item.tile.entity] !== undefined || esp.rows[item.tile.entity] !== undefined;
     var dw = Math.min(defaultCellW(item.tile), cols);
     var dh = defaultCellH(item.tile);
-    var pdef = declSizes(HC.find(item.tile));
-    var defs = pdef
-      ? pdef.map(function (sc) {
+    /* 尺寸档 = 该类型全部插件声明的并集（default + half def 各一份，去重保序）；
+       没有任何插件声明时（无类型插件的长尾类型）才落宿主全档兜底 */
+    var seenSz = {}, allSz = [];
+    function collectSz(d) {
+      var ps = declSizes(d);
+      if (!ps) return;
+      ps.forEach(function (sc) {
+        var k = num(sc[0], 1) + ':' + num(sc[1], 1);
+        if (!seenSz[k]) { seenSz[k] = 1; allSz.push(sc); }
+      });
+    }
+    collectSz(HC.find(item.tile));
+    HC.all(item.tile).forEach(collectSz);
+    var defs = allSz.length
+      ? allSz.map(function (sc) {
         return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + (num(sc[1], 1) < 1 ? '½' : num(sc[1], 1)), d: '插件声明规格' };
       })
       : [
