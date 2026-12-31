@@ -340,6 +340,16 @@
       ? defH.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
         { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing })
       : '';
+    /* 手选脸对当前尺寸弃权（如半高脸被拉回 1×1）：回落 autoPick 的尺寸脸，
+       而不是落宿主模板——否则卡面与风格弹层「当前」对不上（实测厕所灯 pid 残留半高脸） */
+    if (!bodyH && defH && editState().pid && editState().pid[tile.entity] === defH.id) {
+      var alt = HC.autoPick(tile, { span: span, rows: rows });
+      if (alt && alt !== defH && alt.html) {
+        bodyH = alt.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
+          { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing });
+        if (bodyH) defH = alt;
+      }
+    }
     if (bodyH) {
       /* 灯卡染色：实体有色（rgb_color）优先跟实体色；否则用插件声明的设计色相 tint；
          都没有就落回全局 --lv-warm 琥珀。色相以三元组写进卡根，族内 CSS 的

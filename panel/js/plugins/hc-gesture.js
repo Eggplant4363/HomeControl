@@ -172,11 +172,25 @@
       if (hasClass(nw, 'mkt-pv') || hasClass(nw, 'mkt-card')) {
         var tile = nw.querySelector ? nw.querySelector('.tile') : null;
         if (tile && tile.__pv) {
+          var hitFace = false;
           for (var i = 0; i < faces.length; i++) {
             if (tile.querySelector('.' + faces[i].face)) {
               tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
               faces[i].paint(tile, tile.__demoOn ? 'on' : 'off', {});
+              hitFace = true;
               break;
+            }
+          }
+          /* 无手势语义的脸（默认/默认半高）：走 __pvPid 绑定的 def 的 paint 做演示切换，
+             否则预览点按无反应（宿主 toggle 对预览实体直接 return 防误发 HA 命令） */
+          if (!hitFace && HC.__pvPid) {
+            var pid = HC.__pvPid[tile.getAttribute('data-entity')];
+            for (var j = 0; j < HC.defs.length; j++) {
+              if (HC.defs[j].id === pid && HC.defs[j].paint) {
+                tile.__demoOn = tile.__demoOn === undefined ? false : !tile.__demoOn;
+                HC.defs[j].paint(tile, tile.__demoOn ? 'on' : 'off', {});
+                break;
+              }
             }
           }
         }
