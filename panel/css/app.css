@@ -1450,36 +1450,33 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* ---- 磁贴式拉伸：编辑态卡片右下角手柄 ---- */
 .tile.rows-2 { grid-row: span 4; }
 
-/* 半高卡（1×½）：一条横向的卡片，图标 + 名称，读数卡右边带一个小数值。
-   竖向居中，跟 1×1 卡左右两端对齐。 */
+/* 半高条（HA tile 卡横排）：图标胶囊（36px 胶囊、状态色 20% 底）+ 名字/状态两行，
+   行高 1 个 unit（≈ HA 56px 行高），卡内左右内边距 10px、图标与文字间距 10px */
 .tile.half {
-  flex-direction: row; align-items: center;
-  padding: 0 12px; border-radius: 16px;
+  flex-direction: row; align-items: center; gap: 10px;
+  padding: 0 10px; border-radius: 16px;
 }
-/* 小圆钮：用户嫌半高条的图标偏小，放大一档——圆 .42、笔画 .25（笔画≈圆的 0.6，与 1×1 圆钮同比例） */
-.t-mini {
-  flex: 0 0 auto; width: calc(var(--fsz-t) * .42); height: calc(var(--fsz-t) * .42); border-radius: 50%;
+.t-strip-ico {
+  flex: 0 0 auto; width: calc(var(--fsz-t) * .42); height: calc(var(--fsz-t) * .42); border-radius: 9999px;
   display: flex; align-items: center; justify-content: center;
   background: rgba(var(--surf),.07); color: var(--text-4);
   transition: background .14s, color .14s;
 }
-.t-mini svg { width: calc(var(--fsz-t) * .25); height: calc(var(--fsz-t) * .25); display: block; }
-.tile.half.on .t-mini { background: rgb(var(--ctl-on)); color: var(--glyph-on); }
-.tile.half.na .t-mini { background: rgba(var(--surf),.04); color: var(--text-5); }
-.tile.half.mode-frame .t-mini { background: transparent; border: 1px solid rgba(var(--surf),.14); color: var(--text-4); }
-.tile.half.mode-scene .t-mini { background: rgba(var(--surf),.12); color: var(--text-2); }
-/* 半高条卡：名称与宽卡同档 --fsz-n，读数是辅助行走 --fsz-s（它不是主角，主角是左边的小圆钮） */
-.t-hname {
-  flex: 1 1 auto; min-width: 0; margin-left: 10px;
-  font-size: var(--fsz-n); color: var(--text-2);
+.t-strip-ico svg { width: calc(var(--fsz-t) * .25); height: calc(var(--fsz-t) * .25); display: block; }
+.tile.half.on .t-strip-ico { background: rgba(var(--accent-rgb),.2); color: rgb(var(--accent-rgb)); }
+.tile.half.na .t-strip-ico { background: rgba(var(--surf),.04); color: var(--text-5); }
+.tile.half.mode-frame .t-strip-ico { background: transparent; border: 1px solid rgba(var(--surf),.14); color: var(--text-4); }
+.tile.half.mode-scene .t-strip-ico { background: rgba(var(--surf),.12); color: var(--text-2); }
+.t-strip-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.t-strip-name {
+  font-size: var(--fsz-n); font-weight: 600; color: var(--text-1);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.t-hval {
-  flex: 0 0 auto; margin-left: 8px;
-  font-size: var(--fsz-s); color: var(--text-3);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+.t-strip-state {
+  font-size: var(--fsz-s); color: var(--text-3); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.t-hval.muted { color: var(--text-5); }
+.t-strip-state.muted { color: var(--text-5); }
 /* 编辑态半高卡：右边只留给拉伸角（42px 宽），读数不再被尺寸标挤掉 */
 .grid.editing .tile.half { padding-right: 54px; }
 .tile.half .t-tools { position: absolute; right: 48px; top: 50%; margin: -11px 0 0; display: flex; }
@@ -1491,16 +1488,14 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .grid.cols-7 .tile.half, .grid.cols-8 .tile.half, .grid.cols-9 .tile.half, .grid.cols-10 .tile.half {
   padding: 0 8px; --cw: calc(var(--cellw) - 16px); --ch: calc(var(--unit) - 16px);
 }
-/* 7 列以上的半高条太窄：小圆钮和间距各收一档，把宽度让给名字。
+/* 7 列以上的半高条太窄：图标胶囊收一档，把宽度让给名字。
    名字已经有 12/13px 的下限（字号不许再小），所以只能从图标这边省。 */
-.grid.cols-7 .t-mini, .grid.cols-8 .t-mini, .grid.cols-9 .t-mini, .grid.cols-10 .t-mini {
+.grid.cols-7 .t-strip-ico, .grid.cols-8 .t-strip-ico, .grid.cols-9 .t-strip-ico, .grid.cols-10 .t-strip-ico {
   width: calc(var(--fsz-t) * .34); height: calc(var(--fsz-t) * .34);
 }
-.grid.cols-7 .t-mini svg, .grid.cols-8 .t-mini svg, .grid.cols-9 .t-mini svg, .grid.cols-10 .t-mini svg {
+.grid.cols-7 .t-strip-ico svg, .grid.cols-8 .t-strip-ico svg, .grid.cols-9 .t-strip-ico svg, .grid.cols-10 .t-strip-ico svg {
   width: calc(var(--fsz-t) * .2); height: calc(var(--fsz-t) * .2);
 }
-.grid.cols-7 .t-hname, .grid.cols-8 .t-hname, .grid.cols-9 .t-hname, .grid.cols-10 .t-hname { margin-left: 7px; }
-.grid.cols-7 .t-hval, .grid.cols-8 .t-hval, .grid.cols-9 .t-hval, .grid.cols-10 .t-hval { margin-left: 5px; }
 /* 7 列以上的 1×1 卡：格子矮，圆钮/读数这一块按比例太高会把名字挤出去 ——
    收一档（.72 → .6），把省下的高度让给名字（名字已有 14px 的下限）。 */
 .grid.cols-7 .t-core, .grid.cols-8 .t-core, .grid.cols-9 .t-core, .grid.cols-10 .t-core {
@@ -1672,10 +1667,13 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lrkn, .lfb { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 /* 默认脸 MDI 字形几乎填满 viewBox，svg 单独收一档（84% 太满） */
 .ldf .lfx-svg { width: 60%; height: 60%; }
-/* 默认半高脸：横排 chip + 名字（镜像宿主半高模板版式，chip 同 .t-mini 尺寸档） */
-.ldfh { flex-direction: row; align-items: center; justify-content: flex-start; padding: 0 12px; }
-.ldfh .lfx-svg { width: calc(var(--fsz-t) * .42); height: calc(var(--fsz-t) * .42); flex: 0 0 auto; }
-.ldfh .t-hname { margin-left: 10px; }
+/* 默认半高脸：HA tile 卡横排（胶囊图标 + 名字/状态两行，镜像宿主半高模板版式） */
+.ldfh { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 10px; }
+.ldfh-ico { flex: 0 0 auto; width: calc(var(--fsz-t) * .42); height: calc(var(--fsz-t) * .42); }
+.ldfh-ico .lfx-svg { width: 100%; height: 100%; display: block; }
+.ldfh-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.ldfh .t-hname { font-weight: 600; color: var(--text-1); }
+.ldfh-state { font-size: var(--fsz-s); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 光柱：细轨淡槽 + 内嵌暖色渐变柱 */
 .lbar-track { fill: none; stroke: rgba(var(--line-rgb), .45); stroke-width: 3; }
 .lbar-fill { transition: opacity .18s ease; }

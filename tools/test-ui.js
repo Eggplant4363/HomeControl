@@ -234,7 +234,9 @@ var okHtml = api.tileHtml({
 ok(!/class="tile[^"]*\bna\b/.test(okHtml), '正常实体不带 na 类', okHtml.slice(0, 80));
 ok(okHtml.indexOf('data-entity="light.ok"') > -1, 'tileHtml 带上实体 id（点击派发用）');
 
-/* 7b. 1×1 只有两种模板（照用户手绘）：控制卡 = 圆钮 + 名称；传感卡 = 大字读数 + 名称 */
+/* 7b. 1×1 只有两种模板（照用户手绘）：控制卡 = 圆钮 + 名称；传感卡 = 大字读数 + 名称
+   （默认宽已改 2 列横条，这里显式钉 span:1 验 1×1 模板） */
+api.writeEdit({ added: { 'sensor.bed': 1, 'switch.sw1': 1 }, hidden: {}, order: [], span: { 'sensor.bed': 1, 'switch.sw1': 1 } });
 api.setStates({
   'light.ok': { entity_id: 'light.ok', state: 'on', attributes: {} },
   'sensor.bed': { entity_id: 'sensor.bed', state: '21.5', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } }
@@ -788,9 +790,9 @@ eq(colsOpts, 1, '每行卡片是一行可点行');
 /* CSS 字号体检：除 2×2 Display 档外，字号不许再按卡片比例现场算 */
 (function () {
   var css = fs.readFileSync(path.join(root, 'panel', 'css', 'app.css'), 'utf8');
-  eq(css.indexOf('font-size: var(--fsz-n)') >= 0, true, 'CSS：名称（.t-name/.t-line/.t-hname）走 var(--fsz-n)');
+  eq(css.indexOf('font-size: var(--fsz-n)') >= 0, true, 'CSS：名称（.t-name/.t-line/.t-strip-name/.t-hname）走 var(--fsz-n)');
   eq(css.indexOf('font-size: var(--fsz-v)') >= 0, true, 'CSS：数值（.t-val/.t-big）走 var(--fsz-v)');
-  eq(css.indexOf('font-size: var(--fsz-s)') >= 0, true, 'CSS：辅助行（.t-sub/.t-set/.t-hval/.u）走 var(--fsz-s)');
+  eq(css.indexOf('font-size: var(--fsz-s)') >= 0, true, 'CSS：辅助行（.t-sub/.t-set/.t-strip-state/.u）走 var(--fsz-s)');
   eq((css.match(/font-size: calc\(var\(--fsz\)/g) || []).length, 1, 'CSS：按卡片比例的字号只剩 2×2 Display 档一条');
   eq(css.indexOf('font-size: calc(var(--fsz) * .31)') >= 0, true, 'CSS：Display 档保留（2×2 气候数值）');
   eq(css.indexOf('font-size: calc(var(--fsz-t)') >= 0, false, 'CSS：小卡/半高卡不再按 --fsz-t 定字号');
@@ -806,6 +808,7 @@ api.writeEdit(JSON.parse(windowStub.localStorage.getItem('hc.edit')));
 eq(api.cardSpan('x', 6), 2, '卡片跨列：设置为 2 列');
 eq(api.cardSpan('x', 3), 2, '卡片跨列：3 列时仍为 2');
 eq(api.cardSpan('no', 6), 1, '卡片跨列：默认 1 列');
+eq(api.cardSpan('switch.zz_defw', 6, { type: 'switch', entity: 'switch.zz_defw' }), 2, '默认宽：非灯类型默认 2 列横条（HA 宽×窄）');
 var html6 = api.tileHtml({ tile: { type: 'light', entity: 'x', name: 'X', dev: '' }, room: '' });
 eq(html6.indexOf('span-2') >= 0, true, '跨列卡片带 span-2 类');
 
@@ -895,18 +898,18 @@ eq(api.cellRows(halfTile), 2, '9 收回成 2 行');
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 var halfHtml = api.tileHtml({ tile: halfTile, item: {} });
 eq(halfHtml.indexOf(' half') >= 0, true, '半高卡带 half 类');
-/* 灯半高：「默认半高」插件脸接管（横排 chip + 卡内名字）；宿主半高模板只留给非灯类型 */
+/* 灯半高：「默认半高」插件脸接管（HA strip：胶囊图标 + 名字/状态两行）；宿主半高模板只留给非灯类型 */
 eq(halfHtml.indexOf('ldfh') >= 0, true, '灯半高由「默认半高」插件脸接管');
-eq(halfHtml.indexOf('t-mini') === -1 && halfHtml.indexOf('t-hname') >= 0, true, '插件脸自排名字（t-hname 横排），不挂宿主迷你图标');
+eq(halfHtml.indexOf('t-strip-ico') === -1 && halfHtml.indexOf('ldfh-state') >= 0 && halfHtml.indexOf('data-role="hstate"') >= 0, true, '插件脸 HA strip：胶囊图标 + 副行 hstate，不挂宿主迷你图标');
 eq(halfHtml.indexOf('t-label') === -1, true, '名字槽在卡内：宿主不挂外标签（防双名）');
 eq(halfHtml.indexOf('data-act="toggle"') > 0, true, '「默认半高」整卡可点切换');
 var halfSensor = { entity: 'sensor.half_t', type: 'sensor', name: '半高温度' };
 api.setStates({ 'sensor.half_t': { entity_id: 'sensor.half_t', state: '21.5', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } } });
 api.writeEdit({ added: { 'sensor.half_t': 1 }, hidden: {}, order: [], span: { 'sensor.half_t': 1 }, rows: { 'sensor.half_t': 0.5 } });
 var halfSHtml = api.tileHtml({ tile: halfSensor, item: {} });
-eq(halfSHtml.indexOf('t-mini') >= 0, true, '非灯半高卡有迷你图标（宿主模板）');
-eq(halfSHtml.indexOf('t-hname') >= 0, true, '非灯半高卡有名称');
-eq(halfSHtml.indexOf('t-hval') >= 0, true, '非灯半高卡读数位始终在（后面能补数值）');
+eq(halfSHtml.indexOf('t-strip-ico') >= 0, true, '非灯半高卡有图标胶囊（HA strip 宿主模板）');
+eq(halfSHtml.indexOf('t-strip-name') >= 0, true, '非灯半高卡有名称');
+eq(halfSHtml.indexOf('t-strip-state') >= 0 && halfSHtml.indexOf('data-role="hstate"') >= 0, true, '非灯半高卡副行始终在（HA strip 两行文字）');
 /* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在 1×1 卡上应落「默认」脸，不落宿主圆钮） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 1 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
 var pinAbstain = api.tileHtml({ tile: halfTile, item: {} });
@@ -933,8 +936,8 @@ eq(fs.readFileSync(path.join(root, 'panel', 'css', 'app.css'), 'utf8').indexOf('
 api.setStates({ 'sensor.temp_in': { entity_id: 'sensor.temp_in', state: '21.6', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } } });
 api.writeEdit({ added: { 'sensor.temp_in': 1 }, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 0.5 } });
 var halfRead = api.tileHtml({ tile: { entity: 'sensor.temp_in', type: 'sensor', name: '室温' }, item: {} });
-eq(halfRead.indexOf('t-hval') >= 0, true, '读数卡半高时带 hval');
-eq(halfRead.indexOf('21.6') >= 0, true, '读数卡半高时带数值');
+eq(halfRead.indexOf('data-role="hstate"') >= 0, true, '读数卡半高时带副行 hstate');
+eq(halfRead.indexOf('21.6') >= 0, true, '读数卡半高时副行带数值');
 api.setStates({});
 
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 2 } });
@@ -959,12 +962,12 @@ api.setStates({ 'light.living_main': { entity_id: 'light.living_main', state: 'o
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 }, pid: { 'light.living_main': 'hc.card.light.halo' } });
 var halfLit = api.tileHtml({ tile: halfTile, item: {} });
 eq(halfLit.indexOf(' half') >= 0, true, '调光卡半高时仍是半高');
-eq(halfLit.indexOf('ldfh') >= 0 && halfLit.indexOf('%') === -1, true, '手选弃权脸半高：回落默认半高脸（两态无百分比）');
-/* 宿主半高模板的读数位：开关半高（无插件脸接管）开着且有功率时右边显示数值 */
+eq(halfLit.indexOf('ldfh') >= 0 && halfLit.indexOf('data-role="hstate"') >= 0 && halfLit.indexOf('开 · 80%') >= 0, true, '手选弃权脸半高：回落默认半高脸（副行「开 · 80%」）');
+/* 宿主半高模板的副行：开关半高（无插件脸接管）开着且有功率时副行显示状态/读数 */
 api.setStates({ 'switch.half_sw': { entity_id: 'switch.half_sw', state: 'on', attributes: { power: 80 } } });
 api.writeEdit({ added: { 'switch.half_sw': 1 }, hidden: {}, order: [], span: { 'switch.half_sw': 1 }, rows: { 'switch.half_sw': 0.5 } });
 var halfSw = api.tileHtml({ tile: { entity: 'switch.half_sw', type: 'switch', name: '插线板' }, item: {} });
-eq(halfSw.indexOf('t-hval') >= 0, true, '宿主半高模板带读数位（开关半高）');
+eq(halfSw.indexOf('data-role="hstate"') >= 0, true, '宿主半高模板带副行（开关半高）');
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
 api.setStates({});
 

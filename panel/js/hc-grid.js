@@ -309,6 +309,21 @@
     return cls;
   }
 
+  /* HA tile 卡副行：数值类先走 valHtml 读数（subText 对温度只回「温度传感器」这种废话），
+     其余走 subText（状态词 + 多久之前），灯/开关补「开/关」，窗帘走 COVER_STATE，兜底 on/off 词 */
+  function stripState(tile, st, attrs) {
+    if (isNa(st)) return '离线';
+    if (isNumberSensor(tile, attrs) && !binarySensor(tile)) return valHtml(tile, st, attrs) || '';
+    var s = subText(tile, st, attrs);
+    if (s) return s;
+    if (binarySensor(tile) || tile.type === 'select' || tile.type === 'number') {
+      return valHtml(tile, st, attrs) || '';
+    }
+    if (tile.type === 'light' || tile.type === 'switch') return st === 'on' ? '开' : '关';
+    if (tile.type === 'cover') return COVER_STATE[st] || st;
+    return st === 'on' ? '开' : st === 'off' ? '关' : st;
+  }
+
   function tileHtml(item) {
     var tile = item.tile;
     var span = cardSpan(tile.entity, num(prefs().cols, 4), tile);
@@ -370,22 +385,16 @@
           '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>') +
         tools + grip + '</div>';
     }
-    /* 半高卡：图标 + 名称，读数卡再带一个值（够不着圆钮/大字的排版） */
+    /* 半高条 = HA tile 卡横排：图标胶囊（状态色 20% 底）+ 名字/状态两行，
+       行高 1 个 unit（≈ HA 的 56px 行高），单行省略号 */
     if (half) {
       var stH = stateOf(tile.entity), attrsH = attrsOf(tile.entity);
-      /* 半高卡右侧的小读数：真数值（传感器/温湿度/空调）以及灯亮度、开关功率。
-         灯和开关的 valHtml 在「开着且真有数值」时才吐内容，所以关着时右边是空的，不占位 */
-      var readHalf = isNumberSensor(tile, attrsH) || binarySensor(tile) ||
-        tile.type === 'light' || tile.type === 'switch' ||
-        tile.type === 'climate' || tile.type === 'weather' ||
-        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker';
-      var valHalf = readHalf
-        ? '<span class="t-hval' + (isNa(stH) ? ' muted' : '') + '" data-role="hval">' + tinyRead(tile, stH, attrsH) + '</span>'
-        : '';
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' +
-        '<span class="t-mini" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
-        '<span class="t-hname" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
-        valHalf + tools + grip + '</div>';
+        '<span class="t-strip-ico" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
+        '<div class="t-strip-info">' +
+          '<span class="t-strip-name" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
+          '<span class="t-strip-state' + (isNa(stH) ? ' muted' : '') + '" data-role="hstate">' + stripState(tile, stH, attrsH) + '</span>' +
+        '</div>' + tools + grip + '</div>';
     }
     /* 1×1 只有两种读法（照用户手绘）：
        控制类 = 一个圆钮放在正中（图标就是可以按的东西），下面一行「状态 · 名称」；
@@ -559,12 +568,10 @@
       }
     }
 
-    /* 半高卡右侧的小读数 */
-    var hval = tileChild(node, '[data-role="hval"]');
-    if (hval) {
-      var dvH = HC.find(tile, { span: sp, rows: rw });
-      paintReadout(hval, 't-hval' + (isNa(st) ? ' muted' : ''),
-        dvH && dvH.val ? dvH.val(tile, st, attrs) : valHtml(tile, st, attrs));
+    /* 半高条副行（HA tile 卡两行文字的第二行） */
+    var hstate = tileChild(node, '[data-role="hstate"]');
+    if (hstate) {
+      paintReadout(hstate, 't-strip-state' + (isNa(st) ? ' muted' : ''), stripState(tile, st, attrs));
     }
 
     var pbar = tileChild(node, '[data-role="pbar"]');
