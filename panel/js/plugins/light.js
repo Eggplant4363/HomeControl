@@ -93,7 +93,7 @@
          解析器只当成垃圾属性，新环要等 paint 补救才隐形，重建时序差一帧
          就露出 0% 圆点（进/出编辑模式时用户看到的亮点） */
       var pv = p > 0 ? '' : ' style="opacity:0"';
-      return '<div class="lv1" data-act="toggle">' +
+      return '<div class="lv1 nlc" data-act="toggle">' +
         '<div class="lv1-core"><svg class="lv1-svg" viewBox="0 0 100 100">' +
         '<circle class="lv1-ring" data-role="lv1trk" cx="50" cy="50" r="45"/>' +
         '<circle class="lv1-prog" data-role="lv1prog" cx="50" cy="50" r="45" transform="rotate(-90 50 50)"' +

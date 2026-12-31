@@ -1644,6 +1644,10 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lv1 { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .lv1-core { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .lv1-svg { width: 84%; height: 84%; }
+/* 名字避让（nlc）：环形/射线脸的图形顶部会横穿左上角名字带，统一缩小并略下移，
+   让图形顶部落到名字以下（名字 y8~24，图形顶 ≥26） */
+.nlc .lfx-core, .nlc .lv1-core { padding-top: 14px; }
+.nlc .lfx-svg, .nlc .lv1-svg { width: 76%; height: 76%; }
 .lv1-ring { fill: none; stroke: rgba(var(--line-rgb), .5); stroke-width: 5; transition: opacity .2s; }
 .lv1-prog {
   fill: none; stroke: rgb(var(--lv-warm)); stroke-width: 5; stroke-linecap: round;

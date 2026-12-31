@@ -37,7 +37,7 @@
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
-      return '<div class="lfb" data-act="toggle">' +
+      return '<div class="lfb nlc" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<circle cx="50" cy="50" r="45" fill="none" style="stroke:var(--text-4)" stroke-width="5" stroke-opacity="0.35"/>' +
         '<circle data-role="g" cx="50" cy="50" r="30" opacity="' + (lit ? 0 : 1) + '" style="fill:var(--text-4)" fill-opacity="0.35"/>' +

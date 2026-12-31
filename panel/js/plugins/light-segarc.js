@@ -46,7 +46,7 @@
       var lit = on && !api.isNa(st);
       var n = lit ? Math.max(1, Math.round(p / 100 * SEG)) : 0;
       var track = DASH.toFixed(1) + ' ' + GAP.toFixed(2);
-      return '<div class="lfb" data-act="toggle">' +
+      return '<div class="lfb nlc" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<circle cx="50" cy="50" r="' + R + '" fill="none" style="stroke:var(--text-4)" stroke-width="5" stroke-opacity="0.35" stroke-dasharray="' + track + '" transform="rotate(-90 50 50)"/>' +
         '<circle data-role="w" cx="50" cy="50" r="' + R + '" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="5" stroke-dasharray="' + litDash(n) + '" opacity="' + (n > 0 ? 1 : 0) + '" transform="rotate(-90 50 50)"/>' +

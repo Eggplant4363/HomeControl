@@ -61,7 +61,7 @@
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
       var xy = knobPos(p);
-      return '<div class="lrkn" data-act="toggle">' +
+      return '<div class="lrkn nlc" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 100 100">' +
         '<circle cx="50" cy="50" r="' + R + '" fill="none" style="stroke:var(--text-4)" stroke-width="5" stroke-opacity="0.35"/>' +
         '<circle data-role="rkarc" cx="50" cy="50" r="' + R + '" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="5" stroke-linecap="round" transform="rotate(-90 50 50)" stroke-dasharray="' + (C * p / 100).toFixed(1) + ' ' + C.toFixed(2) + '"/>' +
