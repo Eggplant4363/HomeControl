@@ -14,7 +14,7 @@ var root = path.join(__dirname, '..');
 
 /* 源码断言读「app.js + 功能岛模块」的合并文本：纯搬迁后字符串随代码进了模块文件 */
 function readPanelSrc() {
-  var files = ['app.js', 'hc-grid.js', 'hc-self.js', 'hc-sheet.js', 'hc-dim.js',
+  var files = ['app.js', 'hc-grid.js', 'hc-builtin.js', 'hc-self.js', 'hc-sheet.js', 'hc-dim.js',
     'hc-diag.js', 'hc-pick.js', 'hc-settings.js', 'hc-notifyhost.js', 'hc-events.js'];
   return files.map(function (f) { return fs.readFileSync(path.join(root, 'panel', 'js', f), 'utf8'); }).join('\n');
 }
@@ -156,6 +156,7 @@ load('panel/js/hc-settings.js');
 load('panel/js/hc-notifyhost.js');
 load('panel/js/hc-events.js');
 load('panel/js/hc-host.js');
+load('panel/js/hc-builtin.js');
 load('panel/js/hc-market.js');
 load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
@@ -1953,16 +1954,24 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
-    ok(HCHost && HCHost.defs.length === 10 && HCHost.defs[0].id === 'hc.card.light.default', '随包灯插件 10 个（「默认」+「默认半高」+ 八候选）');
-var pvIds = HCHost.defs.map(function (d) { return d.id; }).sort().join(',');
+var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.builtin); });
+    ok(HCHost && plugDefs.length === 10 && plugDefs[0].id === 'hc.card.light.default', '随包灯插件 10 个（「默认」+「默认半高」+ 八候选，内置默认脸不计）');
+var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
     ok(pvIds === 'hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc', '备选卡面 ID 齐全');
+/* 内置默认脸：三张（半高/1×1/宽卡），autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
+var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
+    ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/1×1/宽卡）');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 1, rows: 1 }).id === 'hc.builtin.tiny', 'autoPick：开关 1×1 落内置 1×1');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 2, rows: 1 }).id === 'hc.builtin.wide', 'autoPick：开关 2×1 落内置宽卡');
+    ok(HCHost.autoPick({ type: 'sensor', entity: 'sensor.z' }, { span: 1, rows: 0.5 }).id === 'hc.builtin.half', 'autoPick：传感器半高落内置半高条');
+    ok(HCHost.all({ type: 'switch', entity: 'switch.z' }).length === 0, 'HC.all：内置默认脸不进换风格候选');
     var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 默认脸=「默认」（先注册赢，光晕环退候选）');
     var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 0.5 });
     ok(ltHalf && ltHalf.id === 'hc.card.light.defaulthalf', 'autoPick 半高行=「默认半高」（meta.half 门槛独占）');
     var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 2 });
     ok(lt22 && lt22.id === 'hc.card.light.default', 'autoPick 2×2 仍「默认」（半高脸不掺和）');
-    var ldef = HCHost.defs[0];
+    var ldef = plugDefs[0];
     ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 1 }).indexOf('data-act="toggle"') > 0, '「默认」脸整卡可点切换');
     /* 手选 pid 指向已删插件：HC.find 清失效 pid 并回落 autoPick（不落在失效 id 上） */
     api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: {}, pid: { 'light.gone': 'hc.card.light.deleted' } });

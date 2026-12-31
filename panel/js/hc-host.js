@@ -68,6 +68,9 @@
       /* 半高行只认声明 meta.half 的脸；非半高不认——两档各赢各的，不靠 html 弃权碰运气 */
       var halfD = d.meta && d.meta.half;
       if (sKey === 'half' ? !halfD : !!halfD) continue;
+      /* 内置默认脸用 sizeOk 谓词按尺寸门（不声明 meta.sizes，避免污染 defaultCellW 的 declSizes）；
+         不传 size 时（defaultCellW 探测）放行，与 sizeFit 的空键口径一致 */
+      if (d.sizeOk && size && !d.sizeOk(size)) continue;
       if (!capsFit(d, caps) || !sizeFit(d, sKey)) continue;
       var pf = (d.meta && d.meta.pref) || 0;
       if (pf > bestPref) { bestPref = pf; best = d; }   /* 严格大于：同 pref 先注册者赢 */
@@ -85,11 +88,12 @@
     }
     return HC.autoPick(tile, size) || HC.all(tile)[0] || null;
   };
-  /* 命中这张卡的全部插件（换风格的候选列表） */
+  /* 命中这张卡的全部插件（换风格的候选列表）——内置默认脸不算可选手选风格 */
   HC.all = function (tile) {
     var out = [];
     for (var i = 0; i < HC.defs.length; i++) {
       var d = HC.defs[i];
+      if (d.meta && d.meta.builtin) continue;
       if (d.match && d.match(tile)) out.push(d);
     }
     return out;

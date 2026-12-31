@@ -45,7 +45,7 @@
     var types = [];
     ['light', 'climate', 'cover', 'sensor', 'camera', 'switch'].forEach(function (t) {
       var hit = false;
-      HC.defs.forEach(function (d) { try { if (pickType(d) === t) hit = true; } catch (e) { } });
+      HC.defs.forEach(function (d) { if (d.meta && d.meta.builtin) return; try { if (pickType(d) === t) hit = true; } catch (e) { } });
       if (hit) types.push(t);
     });
     var h = '<div class="cfg-row">';
@@ -63,6 +63,7 @@
       });
     }
     HC.defs.forEach(function (d) {
+      if (d.meta && d.meta.builtin) return;
       if (mktT && pickType(d) !== mktT) return;
       collectSizes(declSizes(d));
     });
@@ -92,6 +93,7 @@
     }
     var entries = [];
     HC.defs.forEach(function (d) {
+      if (d.meta && d.meta.builtin) return;   /* 内置默认脸不是插件，不进插件页 */
       var t = pickType(d);
       if (mktT && t !== mktT) return;
       if (!sizePass(declSizes(d))) return;

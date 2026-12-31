@@ -350,6 +350,24 @@
         if (bodyH) defH = alt;
       }
     }
+    /* 选中的脸弃权了（插件 html 返回空）：按尺寸取内置默认脸兜底
+       （内置脸已在 autoPick 里垫底，这里只处理「赢了却弃权」的罕见情况） */
+    if (!bodyH) {
+      for (var bi = 0; bi < HC.defs.length; bi++) {
+        var bd = HC.defs[bi];
+        if (bd.meta && bd.meta.builtin && bd.html && (!bd.sizeOk || bd.sizeOk({ span: span, rows: rows }))) {
+          bodyH = bd.html(tile, stateOf(tile.entity), attrsOf(tile.entity),
+            { span: span, rows: rows, tiny: tiny, half: half, editing: !!S.editing });
+          if (bodyH) { defH = bd; break; }
+        }
+      }
+    }
+    if (bodyH && defH && defH.meta && defH.meta.builtin) {
+      /* 内置默认脸：宿主壳（不套插件 .t-surf 外框），增量更新走 data-role 通用槽位 */
+      return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
+        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
+        bodyH + tools + grip + '</div>';
+    }
     if (bodyH) {
       /* 灯卡染色：实体有色（rgb_color）优先跟实体色；否则用插件声明的设计色相 tint；
          都没有就落回全局 --lv-warm 琥珀。色相以三元组写进卡根，族内 CSS 的
@@ -370,54 +388,12 @@
           '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>') +
         tools + grip + '</div>';
     }
-    /* 半高条 = HA tile 卡横排：图标胶囊（状态色 20% 底）+ 名字/状态两行，
-       行高 1 个 unit（≈ HA 的 56px 行高），单行省略号 */
-    if (half) {
-      var stH = stateOf(tile.entity), attrsH = attrsOf(tile.entity);
-      return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' +
-        '<span class="t-strip-ico" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
-        '<div class="t-strip-info">' +
-          '<span class="t-strip-name" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
-          '<span class="t-strip-state' + (isNa(stH) ? ' muted' : '') + '" data-role="hstate">' + HC.api.stripState(tile, stH, attrsH) + '</span>' +
-        '</div>' + tools + grip + '</div>';
-    }
-    /* 1×1 只有两种读法（照用户手绘）：
-       控制类 = 一个圆钮放在正中（图标就是可以按的东西），下面一行「状态 · 名称」；
-       传感类 = 大字读数 + 单位放在正中，下面一行只有名称。 */
-    if (tiny) {
-      var stT = stateOf(tile.entity), attrsT = attrsOf(tile.entity);
-      /* 读数和控制是两种卡：能读出可信数字的（传感器/空调/天气）用大字读数卡，
-         其余（灯、开关、窗帘、摄像头、场景）用控制卡——圆钮就是可以按的东西。 */
-      /* 选择/数字/音箱也是「读数卡」：当前挡位/数值/播放状态就是它的状态，圆钮颜色表达不了 */
-      var tplOv = (editState().templates || {})[tile.entity];
-      var readTiny = tplOv ? (tplOv === 'read') :
-        (isNumberSensor(tile, attrsT) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
-        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker');
-      /* 控制卡只写名称：圆钮的颜色就是状态，不需要再写一个「开」 */
-      var line = '<div class="t-line' + (readTiny ? ' t-line-c' : '') + '" data-role="cardname">' + esc(displayName(tile)) + '</div>';
-      var core = readTiny
-        ? '<div class="t-core"><div class="t-big' + (isNa(stT) ? ' muted' : '') + '" data-role="val">' + tinyRead(tile, stT, attrsT) + '</div></div>' + line
-        : '<div class="t-core"><div class="t-round" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</div></div>' + line;
-      return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' + core + tools + grip + '</div>';
-    }
-    return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
-      (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
-      /* HA 参考版式：表卡（meter）图标素色靠右上、名称居左；控制类照米家左图标右电源钮 */
-      '<div class="tile-head">' +
-      (mode === 'meter'
-        ? '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
-          '<div class="t-sub" data-role="sub"></div></div>' + icoWrap(tile, mode, S.editing)
-        : icoWrap(tile, mode, S.editing) +
-          '<div class="t-id"><div class="t-name">' + esc(displayName(tile)) + '</div>' +
-          '<div class="t-sub" data-role="sub"></div></div>' +
-          (S.editing || !powerable(tile)
-            ? ''
-            : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>')) +
-      '</div>' +
-      tools +
-      '<div class="tile-mid">' + midHtml(tile, { span: span, rows: rows }) + '</div>' +
-      grip +
-      '</div>';
+
+    /* 兜底：万一 HC.defs 全空（插件系统坏了），至少画出图标 + 名字 */
+    return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' +
+      '<span class="t-strip-ico" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
+      '<span class="t-strip-name" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
+      tools + grip + '</div>';
   }
 
   /* 每张卡的子节点引用缓存：状态推送每秒多次，updateTile 每次要查 8 个 data-role，
