@@ -28,7 +28,7 @@ const DEFAULT_FILES = ['panel/js/config.js', 'panel/js/icons.js', 'panel/js/layo
   'panel/js/update.js', 'panel/js/dimscreen.js', 'panel/js/notify.js',
   'panel/js/hc-grid.js', 'panel/js/hc-self.js', 'panel/js/hc-sheet.js', 'panel/js/hc-dim.js',
   'panel/js/hc-diag.js', 'panel/js/hc-pick.js', 'panel/js/hc-settings.js', 'panel/js/hc-notifyhost.js',
-  'panel/js/hc-events.js', 'panel/js/app.js'
+  'panel/js/hc-events.js', 'panel/js/hc-host.js', 'panel/js/hc-market.js', 'panel/js/app.js'
 ].concat(scanJs('panel/js/plugins'), scanJs('panel/js/lib'));
 const FILES = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_FILES;
 

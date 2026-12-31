@@ -155,6 +155,8 @@ load('panel/js/hc-pick.js');
 load('panel/js/hc-settings.js');
 load('panel/js/hc-notifyhost.js');
 load('panel/js/hc-events.js');
+load('panel/js/hc-host.js');
+load('panel/js/hc-market.js');
 load('panel/js/app.js');
 /* 随包卡片插件也要进桩环境：卡面委托依赖它们注册 */
 /* 与 index.html 同序：light-default.js（「默认」脸）先注册，光晕环随后，其余候选最后（autoPick 同分先注册者赢） */
