@@ -1713,9 +1713,10 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lring-rays line { stroke: rgb(var(--lv-warm)); stroke-width: 3; stroke-linecap: round; }
 
 
-/* ---------------- 插件整卡外标签（手机桌面式归一） ----------------
+/* ---------------- 插件整卡名字标签（HA 版式） ----------------
    整卡钩子的 .tile 是透明外框：唯一边框在卡面 t-surf（保持原 1×1 框不被压扁），
-   名字 t-label 绝对定位挂在框外下方，宿主统一渲染（updateTile 填 data-role=cardname）。 */
+   名字 t-label 绝对定位在卡内左上角（照 HA：文字锚左上），宿主统一渲染
+   （updateTile 填 data-role=cardname）。 */
 .tile.ext { background: none; border-color: transparent; box-shadow: none; padding: 0; overflow: visible; display: block; }
 /* 卡面绝对定位铺满外框：老 WebView 的 flex 在小卡（.tiny）上不给卡面伸张，
    卡面比格子矮一截，外标签按格子算的 6px 就会显得比卡底大一圈（1×1 实测 14px vs 2×2 6px） */
@@ -1732,8 +1733,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   background: rgba(var(--card-rgb), var(--card-a));
 }
 .t-label {
-  position: absolute; top: calc(100% + 10px); left: 0; right: 0;
-  line-height: var(--label-lh, 12px); text-align: center; font-size: var(--label-fs, var(--fsz-s, 10px)); color: var(--text-2);
+  position: absolute; top: 8px; left: 10px; right: 10px; z-index: 2;
+  line-height: var(--label-lh, 12px); text-align: left; font-size: var(--label-fs, var(--fsz-s, 10px)); color: var(--text-2);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 
