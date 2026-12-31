@@ -834,10 +834,9 @@ body.a11y .t-dots .ringMini { width: 74px; height: 74px; }
 .tile.mode-idle .t-icon svg { width: calc(var(--fsz) * .10); height: calc(var(--fsz) * .10); }
 /* ---- 1×1 的两种读法（照用户手绘：简约明了，一屏只讲一件事） ---- */
 /* 控制类：一个圆钮坐在正中，图标就是可以按的东西；下方一行「状态 · 名称」靠左 */
-.tile.tiny { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; }
-/* 核心区高度按卡片比例走：控制卡（圆钮）和读数卡（大字）占同样的竖向空间，
-   下面的名称才会齐平；不然两张卡并排时名字高低差半行。 */
-.t-core { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; height: calc(var(--fsz-t) * .72); }
+.tile.tiny { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px; }
+/* 名称锚左上角；核心区占满剩余空间并居中（圆钮/大字在剩下的竖向空间里居中） */
+.t-core { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 0; }
 .t-round {
   width: calc(var(--fsz-t) * .72); height: calc(var(--fsz-t) * .72); border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
@@ -850,21 +849,20 @@ body.a11y .t-dots .ringMini { width: 74px; height: 74px; }
 /* 摄像头：圆退成线描圈（画面不在 1×1 里出现）；场景：实心灰块感，一眼是「一条指令」 */
 .tile.tiny.mode-frame .t-round { background: transparent; border: 1px solid rgba(var(--surf),.14); color: var(--text-4); }
 .tile.tiny.mode-scene .t-round { background: rgba(var(--surf),.12); color: var(--text-2); }
-/* 传感类：大字读数 + 单位坐在正中，下方只有名称、居中。字号走角色档（与宽卡/半高卡同档） */
+/* 传感类：大字读数 + 单位居于核心区正中，名称锚左上角。字号走角色档（与宽卡/半高卡同档） */
 .t-big {
   font-size: var(--fsz-v); font-weight: 300; line-height: 1; color: var(--text-1);
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .t-big .u { font-size: var(--fsz-s); font-weight: 400; color: var(--text-4); margin-left: 3px; letter-spacing: .04em; }
 .t-big.muted { color: var(--text-5); }
-/* 一行小字：只有名称（与宽卡名称同档 --fsz-n），居中；离圆钮/读数远一点（圆钮的颜色自己就是状态） */
+/* 一行小字：只有名称（与宽卡名称同档 --fsz-n），锚左上角 */
 .t-line {
-  margin-top: calc(var(--fsz-t) * .19); max-width: 100%; align-self: center;
+  max-width: 100%; align-self: flex-start; text-align: left;
   font-size: var(--fsz-n); line-height: 1.35; color: var(--text-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-/* 与 .t-line 的 margin-top 保持一致：读数卡和控制卡的名称落在同一条基线上 */
-.t-line-c { margin-top: calc(var(--fsz-t) * .19); color: var(--text-4); }
+.t-line-c { color: var(--text-4); }
 .tile.tiny .tile-head, .tile.tiny .tile-mid { display: none; }
 .tile.na .t-step, .tile.na .t-bar, .tile.na .t-ctl { display: none; }
 

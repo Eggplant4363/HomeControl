@@ -37,18 +37,19 @@
     html: function (tile, st, attrs, size) {
       if (!size || !size.half) return '';
       var lit = st === 'on' && !api.isNa(st);
+      /* 文字锚左上角，图标胶囊靠右（与 face-core 半高条同构） */
       return '<div class="lfb ldfh" data-act="toggle">' +
+        '<div class="ldfh-info">' +
+        '<span class="t-hname" data-role="cardname">' + api.esc(tile.name || tile.entity || '') + '</span>' +
+        '<span class="ldfh-state" data-role="hstate">' + api.stripState(tile, st, attrs) + '</span>' +
+        '</div>' +
         '<span class="ldfh-ico"><svg class="lfx-svg" viewBox="0 0 24 24">' +
         '<circle cx="12" cy="12" r="10" style="fill:rgba(var(--surf),.07)"/>' +
         '<svg x="5.5" y="5.5" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">' +
         '<path d="' + BULB + '" style="fill:var(--text-4)"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
         '</svg>' +
-        '</svg></span>' +
-        '<div class="ldfh-info">' +
-        '<span class="t-hname" data-role="cardname">' + api.esc(tile.name || tile.entity || '') + '</span>' +
-        '<span class="ldfh-state" data-role="hstate">' + api.stripState(tile, st, attrs) + '</span>' +
-        '</div></div>';
+        '</svg></span></div>';
     },
     paint: paintCard
   });

@@ -30,17 +30,16 @@ HC.define({
   match: function () { return true; },
   sizeOk: function (s) { return (s.span || 1) === 1 && (s.rows || 1) === 1; },
   html: function (tile, st, attrs) {
-    /* 1×1 只有两种读法（照用户手绘）：
-       控制类 = 一个圆钮放在正中（图标就是可以按的东西），下面一行「状态 · 名称」；
-       传感类 = 大字读数 + 单位放在正中，下面一行只有名称。 */
+    /* 1×1 只有两种读法（照用户手绘）：名称锚左上角，核心区占满剩余空间居中——
+       控制类 = 一个圆钮（图标就是可以按的东西）；传感类 = 大字读数 + 单位。 */
     var tplOv = (editState().templates || {})[tile.entity];
     var readTiny = tplOv ? (tplOv === 'read') :
       (isNumberSensor(tile, attrs) || binarySensor(tile) || tile.type === 'climate' || tile.type === 'weather' ||
        tile.type === 'select' || tile.type === 'number' || tile.type === 'media' || tile.type === 'tracker');
     var line = '<div class="t-line' + (readTiny ? ' t-line-c' : '') + '" data-role="cardname">' + esc(displayName(tile)) + '</div>';
-    return readTiny
-      ? '<div class="t-core"><div class="t-big' + (isNa(st) ? ' muted' : '') + '" data-role="val">' + tinyRead(tile, st, attrs) + '</div></div>' + line
-      : '<div class="t-core"><div class="t-round" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</div></div>' + line;
+    return line + (readTiny
+      ? '<div class="t-core"><div class="t-big' + (isNa(st) ? ' muted' : '') + '" data-role="val">' + tinyRead(tile, st, attrs) + '</div></div>'
+      : '<div class="t-core"><div class="t-round" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</div></div>');
   }
 });
 
@@ -52,18 +51,16 @@ HC.define({
     return !((s.rows && s.rows < 1) || ((s.span || 1) === 1 && (s.rows || 1) === 1));
   },
   html: function (tile, st, attrs, size) {
-    /* HA 参考版式：表卡（meter）图标素色靠右上、名称居左；控制类照米家左图标右电源钮 */
+    /* HA 参考版式：文字（名称/状态）一律锚左上角，图标靠右上；
+       控制类在图标后挂电源钮（图标 + 电源钮靠右成组） */
     var mode = iconMode(tile);
     return '<div class="tile-head">' +
-      (mode === 'meter'
-        ? '<div class="t-id"><div class="t-name" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
-          '<div class="t-sub" data-role="sub"></div></div>' + icoWrap(tile, mode, S.editing)
-        : icoWrap(tile, mode, S.editing) +
-          '<div class="t-id"><div class="t-name" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
-          '<div class="t-sub" data-role="sub"></div></div>' +
-          (S.editing || !powerable(tile)
-            ? ''
-            : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>')) +
+      '<div class="t-id"><div class="t-name" data-role="cardname">' + esc(displayName(tile)) + '</div>' +
+        '<div class="t-sub" data-role="sub"></div></div>' +
+      icoWrap(tile, mode, S.editing) +
+      (mode === 'meter' || S.editing || !powerable(tile)
+        ? ''
+        : '<button class="t-power" data-act="toggle" title="开关">' + svg('power') + '</button>') +
       '</div>' +
       '<div class="tile-mid">' + midHtml(tile, { span: size.span, rows: size.rows }) + '</div>';
   }
