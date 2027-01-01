@@ -2038,7 +2038,9 @@
     actLog('span sheet open ' + item.tile.entity);
   }
 
-  /* 卡片尺寸档位：1×1 正方形、2×1、1×2、2×2（照米家的方格 + 拉伸两套） */
+  /* 卡片尺寸档位：内部编码 v2（半高1/方2/双高4），显示换算回真实比例——
+     宽按列数、高按方卡单位，半高写 ½（1×½、1×1、2×1、1×2、2×2） */
+  function dispSize(c, r) { return c + '×' + (r === 1 ? '½' : r / 2); }
   function sizeSheetHtml(item) {
     var cols = num(prefs().cols, 4);
     var curC = Math.min(num(cardSpan(item.tile.entity, 99), 1), cols);
@@ -2062,16 +2064,16 @@
     HC.all(item.tile).forEach(collectSz);
     var defs = allSz.length
       ? allSz.map(function (sc) {
-        return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + num(sc[1], 1), d: '插件声明规格' };
+        return { c: num(sc[0], 1), r: num(sc[1], 1), t: dispSize(num(sc[0], 1), num(sc[1], 1)), d: '插件声明规格' };
       })
       : [
-      { c: 1, r: 1, t: '1×1 半高', d: '一条：图标、名称和一个小读数' },
-      { c: 1, r: 2, t: '1×2', d: '一个方格：图标、名称与主数值' },
-      { c: 2, r: 2, t: '2×2', d: '横着两格：多一条亮度条或曲线' },
-      { c: 1, r: 4, t: '1×4', d: '竖着两格：数值更大' },
-      { c: 2, r: 4, t: '2×4', d: '四格：摄像头画面或两个读数' }
+      { c: 1, r: 1, t: '1×½ 半高', d: '一条：图标、名称和一个小读数' },
+      { c: 1, r: 2, t: '1×1', d: '一个方格：图标、名称与主数值' },
+      { c: 2, r: 2, t: '2×1', d: '横着两格：多一条亮度条或曲线' },
+      { c: 1, r: 4, t: '1×2', d: '竖着两格：数值更大' },
+      { c: 2, r: 4, t: '2×2', d: '四格：摄像头画面或两个读数' }
     ];
-    var curTxt = curC + '×' + curR;
+    var curTxt = dispSize(curC, curR);
     var h = '<div class="cfg-head">卡片尺寸</div>' +
       '<div class="ed-list">';
     defs.forEach(function (d) {

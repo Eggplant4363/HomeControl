@@ -174,9 +174,9 @@ pvFiles.sort(function (a, b) {
     var rank = function (f) {
       if (f === 'face-core.js') return 0;
       if (f === 'hc-gesture.js') return 1;
-      if (f === 'light/1x2/halo.js') return 2;
-      if (f === 'light/1x1/defaulthalf.js') return 3;
-      if (f === 'light/2x2/wideripple.js') return 4;
+      if (f === 'light/1x1/halo.js') return 2;
+      if (f === 'light/1x0.5/defaulthalf.js') return 3;
+      if (f === 'light/2x1/wideripple.js') return 4;
       return 5;
     };
     return rank(a) - rank(b) || (a < b ? -1 : 1);
@@ -2057,13 +2057,13 @@ ok(mk.indexOf('插件市场') < 0 && mk.indexOf('__mkt_pv_hc.card.x') < 0, '插�
 ok(mk.indexOf('mkt-type:light') >= 0, '类型 chips 从已安装收集');
 ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:2') >= 0 && mk.indexOf('mkt-size:3:1') < 0, '尺寸 chips 只从已安装声明收集（类型插件声明 2:2，不声明 3:1）');
 ok(mk.indexOf('mkt-pv') >= 0, '已安装条目带桌面同款真卡面缩样');
-ok(mk.indexOf('1×2 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸+名字+版本，不再显示 HC.api 说明');
+ok(mk.indexOf('1×1 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸(真实比例)+名字+版本，不再显示 HC.api 说明');
 api.setMktSize('1:2');
 var mkS1 = api.pluginsSectionHtml();
 ok(mkS1.indexOf('光晕环') >= 0, '尺寸筛选 1×2：留光晕环');
 api.setMktSize('2:2');
 var mkS2 = api.pluginsSectionHtml();
-ok(mkS2.indexOf('光晕环') < 0 && mkS2.indexOf('2×2 默认') >= 0, '尺寸筛选 2×2：只留声明 2:2 的类型默认脸');
+ok(mkS2.indexOf('光晕环') < 0 && mkS2.indexOf('2×1 默认') >= 0, '尺寸筛选 2:2（显示 2×1）：只留声明的类型默认脸');
 api.setMktSize('3:1');
 var mkS3 = api.pluginsSectionHtml();
 ok(mkS3.indexOf('光晕环') >= 0, '尺寸键不在候选集：回落全部尺寸不空页');

@@ -78,7 +78,7 @@
       sizeSet.forEach(function (k) {
         var p = k.split(':');
         h += '<button class="chip' + (mktSz === k ? ' active' : '') + '" data-act="mkt-size:' + esc(k) + '">' +
-          p[0] + '×' + p[1] + '</button>';
+          p[0] + '×' + (num(p[1], 1) === 1 ? '½' : num(p[1], 1) / 2) + '</button>';
       });
       h += '</div>';
     }
@@ -102,7 +102,7 @@
     h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     entries.forEach(function (d) {
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
-      /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×1 给 */
+      /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×½ 给 */
       var dsz = declSizes(d) || (d.meta && d.meta.half ? [[1, 1]] : [[1, 2]]);
       /* 选中尺寸筛选时标签/宽度/缩样按筛选命中的那一档画（2×2 下不该再标 1×1、画 1×1），
          没筛选时沿用声明第一档 */
@@ -166,9 +166,10 @@
   };
   function declSettings(d) { return (d && d.meta && d.meta.settings) || null; }
 
+  /* 显示用真实比例：宽按列数、高按方卡单位，半高（内部 1）写 ½ */
   function sizeTxt(sizes) {
     if (!sizes || !sizes.length) return '任意尺寸';
-    return sizes.map(function (sc) { return sc[0] + '×' + sc[1]; }).join('、');
+    return sizes.map(function (sc) { return sc[0] + '×' + (sc[1] === 1 ? '½' : sc[1] / 2); }).join('、');
   }
   /* 市场预览的假实体样本：让插件钩子有 attrs/st 可渲染（不碰真实状态） */
   var MKT_SAMPLE = {
