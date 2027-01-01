@@ -233,8 +233,6 @@ body::before { content: none; }
    未选纯文字、选中绿块；两行过滤与插件选项 chip 同一语言 */
 .cfg-row .chip { background: transparent; box-shadow: none; }
 .cfg-row .chip.active { background: rgba(var(--accent-rgb),.16); }
-/* 稀疏墙方向提示：墙下低对比一句，不是按钮 */
-.grid-hint { padding: 16px 6px 0; font-size: 13px; color: var(--text-4); }
 .mkt-thumb { height: 26px; width: 26px; object-fit: cover; border-radius: 6px; vertical-align: -8px; margin-right: 8px; }
 /* 市场预览卡网格：瀑布流两列（CSS 多列，Chrome 51 支持），卡片高度随桌面几何变化自动补位 */
 .mkt-grid { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-top: 8px; }
