@@ -278,7 +278,7 @@ ok(litHalo.indexOf('lv1-svg') > -1 && litHalo.indexOf('lv1-pct') > -1 && litHalo
 ePin = api.readEdit(); delete ePin.pid['light.ok']; api.writeEdit(ePin);
 var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
 var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litWide.indexOf('lfx-svg') > -1 && litWide.indexOf('t-val') === -1, '2×1 灯接管 2×1 插件脸（不再回落宿主模板）');
+ok(litWide.indexOf('t-wide') > -1 && litWide.indexOf('t-sw') > -1, '2×1 灯接管 2×1 默认脸（拨杆+两行文字）');
 eLit = api.readEdit(); delete eLit.span['light.ok']; api.writeEdit(eLit);
 
 /* 8. scene 不应被当成自动化 */
@@ -1980,9 +1980,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
 var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.builtin); });
-    ok(HCHost && plugDefs.length === 14 && plugDefs[0].id === 'hc.card.light.default', '随包插件 14 个（灯 4 + 五类型各 default/half，内置默认脸不计）');
+    ok(HCHost && plugDefs.length === 15 && plugDefs[0].id === 'hc.card.light.default', '随包插件 15 个（灯 5 + 五类型各 default/half，内置默认脸不计）');
 var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.halo,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 4 + 五类型 10）');
+    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.halo,hc.card.light.wide,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 4 + 五类型 10）');
 /* 内置默认脸：三张（半高/方卡/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
 var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
     ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/方卡/宽卡）');
@@ -1996,6 +1996,7 @@ var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.built
     ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 灯 1×2=默认（pref 压过光晕环）');
     var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltHalf && ltHalf.id === 'hc.card.light.defaulthalf', 'autoPick 半高行=「默认半高」（meta.half 门槛独占）');
+    ok(HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 2 }).id === 'hc.card.light.wide', 'autoPick 灯 2×2=默认（pref 压过双涟漪）');
     var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 4 });
     ok(lt22 && lt22.id === 'hc.card.light.halo', 'autoPick 灯 2×4=光晕环（声明含 2×4，半高脸不掺和）');
     var ldef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.halo'; })[0];

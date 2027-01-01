@@ -1480,6 +1480,20 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .t-pct { margin-top: 4px; line-height: 1; }
 .t-pct [data-role="val"] { font-size: var(--fsz-s); font-weight: 400; color: var(--text-4); }
 .t-pct [data-role="val"].muted { color: var(--text-5); }
+/* 2×1 默认灯脸：左图标胶囊+名称/百分比两行，右大圆角拨杆（用户手绘定案）。
+   绝对铺满绕开 tiny 规则；val 槽被画成 t-val，属性选择器压回辅助字号 */
+.t-wide { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; padding: 0 14px; }
+.t-wide-info { flex: 1 1 auto; min-width: 0; margin-left: 10px; display: flex; flex-direction: column; }
+.t-wide-pct { margin-top: 3px; line-height: 1; }
+.t-wide-pct [data-role="val"] { font-size: var(--fsz-s); font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.t-wide-pct [data-role="val"] .u { font-size: var(--fsz-s); color: var(--text-4); margin-left: 2px; }
+.t-sw {
+  flex: 0 0 auto; width: 46%; min-width: 64px; height: 56%;
+  border: 0; border-radius: 999px; background: rgba(var(--surf), .14);
+  transition: background .18s;
+}
+.tile.on .t-sw { background: rgb(var(--ctl-on)); }
+.tile.na .t-sw { background: rgba(var(--surf), .06); }
 .tile.half .t-tools { position: absolute; right: 48px; top: 50%; margin: -11px 0 0; display: flex; }
 .tile.half .t-tools .t-tool { pointer-events: auto; height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
 /* 紧凑列数下卡片内边距会变，半高条的左右内边距也跟着收一点 */
