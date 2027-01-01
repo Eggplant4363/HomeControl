@@ -1473,6 +1473,14 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .t-strip-state.muted { color: var(--text-5); }
+/* 1×1 默认灯脸：左两行文字 + 右灯泡胶囊/电源钮的横排（开关卡式样，无环）。
+   绝对铺满卡片，绕开 .tile.tiny 对 head/mid 的隐藏规则；flex gap 不可用故用 margin */
+.t-sq { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; padding: 0 10px; }
+.t-sq .t-strip-ico { margin-right: 6px; width: calc(var(--fsz-t) * .36); height: calc(var(--fsz-t) * .36); }
+.t-sq .t-power { margin-left: 6px; }
+/* 默认灯脸要露电源钮（用户定案：灯泡胶囊 + 开关钮并存）；mode-power 全局藏
+   .t-power 的规则只限别处，这里用更高优先级限定 .t-sq 内覆盖 */
+.tile.mode-power .t-sq .t-power { display: flex; }
 .tile.half .t-tools { position: absolute; right: 48px; top: 50%; margin: -11px 0 0; display: flex; }
 .tile.half .t-tools .t-tool { pointer-events: auto; height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
 /* 紧凑列数下卡片内边距会变，半高条的左右内边距也跟着收一点 */

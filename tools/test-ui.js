@@ -174,6 +174,7 @@ pvFiles.sort(function (a, b) {
     var rank = function (f) {
       if (f === 'face-core.js') return 0;
       if (f === 'hc-gesture.js') return 1;
+      if (f === 'light/1x1/default.js') return 1;
       if (f === 'light/1x1/halo.js') return 2;
       if (f === 'light/1x0.5/defaulthalf.js') return 3;
       if (f === 'light/2x1/wideripple.js') return 4;
@@ -266,12 +267,15 @@ ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）
 ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
-/* 1×1 灯卡=光晕环脸（每尺寸只留一张后唯一 1×1 候选）：环+读数+整卡 toggle */
+/* 1×1 灯卡=默认脸（开关卡式样：左两行文字+右灯泡胶囊/电源钮）；光晕环手选验 */
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litTiny.indexOf('lv1-svg') > -1, '1×1 灯插件接管：光晕环脸');
-ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯整卡可点切换');
-ok(litTiny.indexOf('t-surf') > -1 && litTiny.indexOf('t-label" data-role="cardname">主灯') > -1, '整卡钩子名字标签：宿主渲染 t-label（CSS 定位卡内左上角）');
-ok(litTiny.indexOf('lv1-pct') > -1 && litTiny.indexOf('<circle') > -1, '光晕环脸：环轨+环内亮度读数（环拖调亮度）');
+ok(litTiny.indexOf('t-sq') > -1, '1×1 灯插件接管：默认脸（开关卡式样）');
+ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯电源钮可开关');
+ok(litTiny.indexOf('t-strip-name" data-role="cardname">主灯') > -1 && litTiny.indexOf('t-strip-state') > -1, '默认脸：卡内名称+状态两行');
+var ePin = api.readEdit(); ePin.pid = ePin.pid || {}; ePin.pid['light.ok'] = 'hc.card.light.halo'; api.writeEdit(ePin);
+var litHalo = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
+ok(litHalo.indexOf('lv1-svg') > -1 && litHalo.indexOf('lv1-pct') > -1 && litHalo.indexOf('<circle') > -1, '光晕环脸（手选）：环轨+环内亮度读数（环拖调亮度）');
+ePin = api.readEdit(); delete ePin.pid['light.ok']; api.writeEdit(ePin);
 var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
 var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
 ok(litWide.indexOf('lfx-svg') > -1 && litWide.indexOf('t-val') === -1, '2×1 灯接管 2×1 插件脸（不再回落宿主模板）');
@@ -935,7 +939,7 @@ eq(halfSHtml.indexOf('t-strip-state') >= 0 && halfSHtml.indexOf('data-role="hsta
 /* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在方卡 1×2 上应落光晕环，不落宿主圆钮） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 2 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
 var pinAbstain = api.tileHtml({ tile: halfTile, item: {} });
-eq(pinAbstain.indexOf('lv1-svg') >= 0 && pinAbstain.indexOf('t-round') === -1, true, '手选半高脸在 1×2 弃权：回落 autoPick 光晕环');
+eq(pinAbstain.indexOf('t-sq') >= 0 && pinAbstain.indexOf('t-round') === -1, true, '手选半高脸在 1×2 弃权：回落 autoPick 默认脸');
 /* 还原编辑态到灯半高（后续编辑态测试依赖这份状态） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 
@@ -1976,9 +1980,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
 var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.builtin); });
-    ok(HCHost && plugDefs.length === 13 && plugDefs[0].id === 'hc.card.light.halo', '随包插件 13 个（灯 3 + 五类型各 default/half，内置默认脸不计）');
+    ok(HCHost && plugDefs.length === 14 && plugDefs[0].id === 'hc.card.light.default', '随包插件 14 个（灯 4 + 五类型各 default/half，内置默认脸不计）');
 var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.defaulthalf,hc.card.light.halo,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 3 + 五类型 10）');
+    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.halo,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 4 + 五类型 10）');
 /* 内置默认脸：三张（半高/方卡/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
 var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
     ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/方卡/宽卡）');
@@ -1989,17 +1993,17 @@ var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.built
     ok(HCHost.autoPick({ type: 'button', entity: 'button.z' }, { span: 1, rows: 2 }).id === 'hc.builtin.tiny', 'autoPick：无类型插件时落内置兜底（按键 1×2）');
     ok(HCHost.all({ type: 'switch', entity: 'switch.z' }).length === 2, 'HC.all：开关有两张可选手选脸（default + half）');
     var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 2 });
-    ok(ltPick && ltPick.id === 'hc.card.light.halo', 'autoPick 灯 1×2=光晕环（每尺寸只留一张后的唯一方卡候选）');
+    ok(ltPick && ltPick.id === 'hc.card.light.default', 'autoPick 灯 1×2=默认（pref 压过光晕环）');
     var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltHalf && ltHalf.id === 'hc.card.light.defaulthalf', 'autoPick 半高行=「默认半高」（meta.half 门槛独占）');
     var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 4 });
     ok(lt22 && lt22.id === 'hc.card.light.halo', 'autoPick 灯 2×4=光晕环（声明含 2×4，半高脸不掺和）');
-    var ldef = plugDefs[0];
+    var ldef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.halo'; })[0];
     ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 2 }).indexOf('data-act="toggle"') > 0, '光晕环整卡可点切换');
     /* 手选 pid 指向已删插件：HC.find 清失效 pid 并回落 autoPick（不落在失效 id 上） */
     api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: {}, pid: { 'light.gone': 'hc.card.light.deleted' } });
     var gonePick = HCHost.find({ type: 'light', entity: 'light.gone' }, { span: 1, rows: 2 });
-    ok(gonePick && gonePick.id === 'hc.card.light.halo' && !api.readEdit().pid['light.gone'], '失效 pid 清除并回落 autoPick 脸');
+    ok(gonePick && gonePick.id === 'hc.card.light.default' && !api.readEdit().pid['light.gone'], '失效 pid 清除并回落 autoPick 脸');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');
     ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
     var fbDef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.wideripple'; })[0];
