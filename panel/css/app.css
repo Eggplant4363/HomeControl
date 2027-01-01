@@ -1667,13 +1667,13 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 .lrkn, .lfb { flex: 1; display: flex; flex-direction: column; min-height: 0; position: relative; }
 /* 默认脸 MDI 字形几乎填满 viewBox，svg 单独收一档（84% 太满） */
 .ldf .lfx-svg { width: 60%; height: 60%; }
-/* 默认半高脸：HA tile 卡横排（胶囊图标 + 名字/状态两行，镜像宿主半高模板版式） */
-.ldfh { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 10px; }
-.ldfh-ico { flex: 0 0 auto; width: calc(var(--fsz-t) * .42); height: calc(var(--fsz-t) * .42); }
-.ldfh-ico .lfx-svg { width: 100%; height: 100%; display: block; }
-.ldfh-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+/* 默认半高脸：名称左上 + 状态第二行，右侧圆底灯泡图标（drawio 定稿版式） */
+.ldfh { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 8px 10px 0; }
+.ldfh-ico { align-self: center; flex: 0 0 auto; width: calc(var(--unit) * .44); height: calc(var(--unit) * .44); }
+.ldfh-ico svg { width: 100%; height: 100%; display: block; }
+.ldfh-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; }
 .ldfh .t-hname { font-weight: 600; color: var(--text-1); }
-.ldfh-state { font-size: var(--fsz-s); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ldfh-state { margin-top: 4px; font-size: var(--fsz-s); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 光柱：细轨淡槽 + 内嵌暖色渐变柱 */
 .lbar-track { fill: none; stroke: rgba(var(--line-rgb), .45); stroke-width: 3; }
 .lbar-fill { transition: opacity .18s ease; }

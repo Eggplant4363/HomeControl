@@ -1,5 +1,5 @@
-/* 灯插件「默认半高」（随包默认半高脸 · HA tile 卡横排）：胶囊图标 + 名字/状态两行，
- * 镜像宿主半高模板版式：胶囊底 + 居中灯泡字形；
+/* 灯插件「默认半高」（随包默认半高脸 · drawio 定稿版式）：名称左上、状态行第二行，
+ * 右侧 26px MDI 灯泡无胶囊底；
  * 字形 = MDI lightbulb（HA 灯域默认图标 mdi:lightbulb 同款 path），开=暖色填充、关=灰；
  * 嵌套 <svg> 元素缩字形（不用 transform，避 Chrome 51 组变换不显坑）；
  * 整卡可点切换走宿主 data-act=toggle，不登记手势总线（无拖拽调亮度语义）；
@@ -37,18 +37,16 @@
     html: function (tile, st, attrs, size) {
       if (!size || !size.half) return '';
       var lit = st === 'on' && !api.isNa(st);
-      /* 文字锚左上角，图标胶囊靠右（与 face-core 半高条同构） */
+      /* 文字锚左上角，灯泡字形靠右垂直居中（drawio 定稿：名称左上 / 状态第二行 / 右灯泡） */
       return '<div class="lfb ldfh" data-act="toggle">' +
         '<div class="ldfh-info">' +
         '<span class="t-hname" data-role="cardname">' + api.esc(tile.name || tile.entity || '') + '</span>' +
         '<span class="ldfh-state" data-role="hstate">' + api.stripState(tile, st, attrs) + '</span>' +
         '</div>' +
-        '<span class="ldfh-ico"><svg class="lfx-svg" viewBox="0 0 24 24">' +
-        '<circle cx="12" cy="12" r="10" style="fill:rgba(var(--surf),.07)"/>' +
-        '<svg x="5.5" y="5.5" width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<span class="ldfh-ico"><svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="12" style="fill:rgba(var(--surf),.10)"/>' +
         '<path d="' + BULB + '" style="fill:var(--text-4)"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
-        '</svg>' +
         '</svg></span></div>';
     },
     paint: paintCard
