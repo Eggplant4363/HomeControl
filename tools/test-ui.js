@@ -269,7 +269,7 @@ ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状�
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
 /* 1×1 灯卡=默认脸（开关卡式样：名称左上角+圆钮居中+圆钮下小百分比）；光晕环手选验 */
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litTiny.indexOf('t-core-col') > -1 && litTiny.indexOf('t-round') > -1, '1×1 灯插件接管：默认脸（开关卡式样圆钮）');
+ok(litTiny.indexOf('t-line-pct') > -1 && litTiny.indexOf('t-round') > -1, '1×1 灯插件接管：默认脸（左上双行文字 + 圆钮）');
 ok(litTiny.indexOf('data-role="val"') > -1, '默认脸：圆钮下百分比槽');
 ok(litTiny.indexOf('t-line" data-role="cardname">主灯') > -1, '默认脸：名称锚左上角');
 var ePin = api.readEdit(); ePin.pid = ePin.pid || {}; ePin.pid['light.ok'] = 'hc.card.light.halo'; api.writeEdit(ePin);
@@ -939,7 +939,7 @@ eq(halfSHtml.indexOf('t-strip-state') >= 0 && halfSHtml.indexOf('data-role="hsta
 /* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在方卡 1×2 上应落光晕环，不落宿主圆钮） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 2 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
 var pinAbstain = api.tileHtml({ tile: halfTile, item: {} });
-eq(pinAbstain.indexOf('t-core-col') >= 0, true, '手选半高脸在 1×2 弃权：回落 autoPick 默认脸');
+eq(pinAbstain.indexOf('t-round') >= 0, true, '手选半高脸在 1×2 弃权：回落 autoPick 默认脸');
 /* 还原编辑态到灯半高（后续编辑态测试依赖这份状态） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 
