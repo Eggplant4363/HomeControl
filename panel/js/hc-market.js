@@ -104,12 +104,20 @@
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
       /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×½ 给 */
       var dsz = declSizes(d) || (d.meta && d.meta.half ? [[1, 0.5]] : [[1, 1]]);
-      var cwpx = 120 * Math.min(num(dsz[0][0], 1), 4) + 20;
+      /* 选中尺寸筛选时标签/宽度/缩样按筛选命中的那一档画（2×2 下不该再标 1×1、画 1×1），
+         没筛选时沿用声明第一档 */
+      var dsp = dsz[0];
+      if (mktSz) {
+        for (var si = 0; si < dsz.length; si++) {
+          if (num(dsz[si][0], 1) + ':' + num(dsz[si][1], 1) === mktSz) { dsp = dsz[si]; break; }
+        }
+      }
+      var cwpx = 120 * Math.min(num(dsp[0], 1), 4) + 20;
       /* 条目缩样 = 桌面同款真卡面（mktPreviewHtml）：插入后 mktPreviewPaint 补几何/数值，
          paint 钩子顺手绑环拖拽，预览像桌面卡一样能按能拖 */
       h += '<div class="mkt-card" data-bw="' + cwpx + '" style="width:' + cwpx + 'px;max-width:100%">' +
-        mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: declSizes(d) || [[1, 1]], preview: null }, d) +
-        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsz[0]]) + ' ' + (d.name || d.id)) + '</span>' +
+        mktPreviewHtml({ id: d.id, types: [pickType(d)], sizes: [dsp], preview: null }, d) +
+        '<div class="mkt-foot"><span class="mkt-name">' + esc(sizeTxt([dsp]) + ' ' + (d.name || d.id)) + '</span>' +
         (d.kind === 'bundled' ? '' : '<button class="btn" data-act="mkt-del" data-val="' + esc(d.id) + '">卸载</button>') +
         '</div></div>';
     });
