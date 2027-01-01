@@ -223,12 +223,19 @@
         });
       }
       var wasEd = S.editing; S.editing = false;
-      /* 半高脸：预览默认按 1×1 跑钩子会弃权——临时把预览实体的 rows 设成 0.5，跑完还原 */
-      var edH = cap0 && cap0.meta && cap0.meta.half ? editState() : null;
-      var saveH;
-      if (edH) { saveH = edH.rows[ent]; edH.rows[ent] = 0.5; }
+      /* 缩样按目标尺寸跑钩子：临时把预览实体的 span/rows 设成声明档（2×2 才出 2×2 脸、
+         半高才出 1×½），否则 tileHtml 默认 1×1、缩样永远是小方格。跑完还原不污染编辑态 */
+      var edT = cap0 ? editState() : null;
+      var saveS, saveR;
+      if (edT) {
+        saveS = edT.span[ent]; saveR = edT.rows[ent];
+        edT.span[ent] = sz[0]; edT.rows[ent] = sz[1];
+      }
       inner = tileHtml(item);
-      if (edH) { if (saveH === undefined) delete edH.rows[ent]; else edH.rows[ent] = saveH; }
+      if (edT) {
+        if (saveS === undefined) delete edT.span[ent]; else edT.span[ent] = saveS;
+        if (saveR === undefined) delete edT.rows[ent]; else edT.rows[ent] = saveR;
+      }
       S.editing = wasEd;
     } catch (e) { inner = ''; }
     if (!inner) {
