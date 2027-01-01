@@ -186,7 +186,7 @@
         entity: entity, el: tileEl,
         x0: pt.clientX, y0: pt.clientY,
         c0: cardSpan(entity, cols), r0: rowSpan(entity),
-        /* 竖向一格 = 网格的一个半行单位（含行距），跨一格 = 0.5 行 */
+        /* 竖向一格 = 网格的一个半行单位（含行距），即新编码的 1 档（半高） */
         stepX: colW + gap, stepY: (rowHeight(cols) + gap) / 2,
         cols: cols, c: cardSpan(entity, cols), r: rowSpan(entity),
         cs0: gcS ? num(gcS, 1) : 0, rs0: grS ? num(grS, 1) : 0,
@@ -209,7 +209,7 @@
       var dr = Math.round((pt.clientY - st.y0) / st.stepY);
       /* 拖拽也走等比 k 档：横竖取大者当升档数，宽高同乘基准，出不了 1×2 / 半高这种非等比形状 */
       var k = 1 + Math.max(dc, dr, 0);
-      var maxK = Math.min(Math.floor(st.cols / st.bw), Math.floor(2 / st.bh));
+      var maxK = Math.min(Math.floor(st.cols / st.bw), Math.floor(4 / st.bh));
       if (maxK < 1) maxK = 1;
       if (k > maxK) k = maxK;
       if (k < 1) k = 1;
@@ -220,9 +220,9 @@
       /* 实时让位（用户反馈：拉大时邻卡被盖住，应该随拉大往右移）：更新 span 类后
          placeTiles 全量重排——邻卡跟着大卡长出去的方向让位，添加格也一并排好；
          包 FLIP 让移动平滑滑动而不是瞬跳。gripUp 仍清 inline 交回 renderGrid */
-      var cls = st.el.className.replace(/\s*span-[1-6]/g, '').replace(/\s*rows-2/g, '');
+      var cls = st.el.className.replace(/\s*span-[1-6]/g, '').replace(/\s*rows-4/g, '');
       if (c > 1) cls += ' span-' + c;
-      if (r >= 2) cls += ' rows-2';
+      if (r >= 4) cls += ' rows-4';
       st.el.className = cls;
       flipMove(function () { placeTiles(); });
       /* 拖动时不在卡上回显尺寸标：卡片本身正在实时改大小，这就是反馈 */

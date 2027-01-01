@@ -1,7 +1,7 @@
-/* 灯卡插件（0.7.178 重新设计）：1×1「光晕亮度环」——环是亮度计（无亮度的灯开=满环），
+/* 灯卡插件（0.7.178 重新设计）：方卡「光晕亮度环」（新编码 1×2，兼 2×4 双高）——环是亮度计（无亮度的灯开=满环），
  * 中心灯泡字形 + 光晕随亮度呼吸，整卡可点切换（开关态靠环色与灯泡，不放角标）；
  * 环带可拖：按住环画圈即调亮度（手势走 hc-gesture 总线：本地先画、限流提交、松手补发、拖后短窗防回弹）；
- * 非 1×1 尺寸与灯组弃权，回落宿主模板。
+ * 非声明尺寸（1×2 / 2×4）与灯组弃权，回落宿主模板。
  * 约束：Chrome 51/60 —— 不用 flex gap、不用内联元素边框/背景盒，装饰走 SVG；增量更新走 paint 钩子。 */
 (function () {
   var HC = window.HC;
@@ -74,7 +74,7 @@
   }
   HC.define({
     id: 'hc.card.light.halo', name: '光晕环', version: '2.0.0', kind: 'bundled',
-    meta: { caps: [], sizes: [[1, 1], [2, 2]],
+    meta: { caps: [], sizes: [[1, 2], [2, 4]],
       /* 插件自定的设置项：宿主只给面板，值存 hc.pcfg，paint 里自己应用 */
       settings: [
         { k: 'fs', n: '百分比字号', o: [[11, '小'], [13, '中'], [15, '大']], d: 13 },
@@ -82,8 +82,8 @@
       ] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
-      /* 等比放大：1×1 与 2×2（缩放档）都接，SVG 随盒子等比缩放；其余尺寸/灯组落宿主 */
-      if (size && !((size.span === 1 && size.rows === 1) || (size.span === 2 && size.rows === 2))) return '';
+      /* 等比放大：1×2 与 2×4（缩放档）都接，SVG 随盒子等比缩放；其余尺寸/灯组落宿主 */
+      if (size && !((size.span === 1 && size.rows === 2) || (size.span === 2 && size.rows === 4))) return '';
       if (attrs && (attrs.entity_members || []).length) return '';  /* 灯组等专用大卡 */
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);

@@ -32,7 +32,7 @@
 
   HC.define({
     id: 'hc.card.light.defaulthalf', name: '默认半高', version: '1.0.0', kind: 'bundled',
-    meta: { caps: [], half: true, sizes: [[1, 0.5]] },
+    meta: { caps: [], half: true, sizes: [[1, 1]] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
       if (!size || !size.half) return '';

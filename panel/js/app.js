@@ -1293,6 +1293,17 @@
     var o = null;
     try { o = JSON.parse(storeRaw('edit') || 'null'); } catch (e) { }
     if (!o || typeof o !== 'object') o = {};
+    /* 尺寸编码 v2 迁移：旧 rows 0.5/1/2（半高/方/双高）→ 新编码 1/2/4（基准高=半行）。
+       没有 sv 标记就按旧档换算一次；span 没有半档，不动 */
+    if (o.sv !== 2 && o.rows && typeof o.rows === 'object') {
+      var mr = {};
+      for (var rk in o.rows) {
+        var rv0 = num(o.rows[rk], 0);
+        mr[rk] = rv0 < 0.75 ? 1 : rv0 < 1.5 ? 2 : 4;
+      }
+      o.rows = mr;
+    }
+    o.sv = 2;
     return {
       added: (o.added && typeof o.added === 'object') ? o.added : {},
       hidden: (o.hidden && typeof o.hidden === 'object') ? o.hidden : {},
@@ -1305,7 +1316,8 @@
       /* 手动指定的 1×1 卡模板：entity -> 'read'（大字读数）/'control'（圆钮控制），缺省自动 */
       templates: (o.templates && typeof o.templates === 'object') ? o.templates : {},
       /* 每张卡手选的卡风格插件（编辑态→风格）：entity -> plugin id */
-      pid: (o.pid && typeof o.pid === 'object') ? o.pid : {}
+      pid: (o.pid && typeof o.pid === 'object') ? o.pid : {},
+      sv: 2
     };
   }
 
@@ -1337,8 +1349,8 @@
     return n;
   }
 
-  /* 默认尺寸（HA 宽×窄）：摄像头、温湿度计是 2×2 大件；能调光的灯是 2×1（读数 + 亮度条）；
-     其余非灯类型默认 2×1 横条（宽 2 倍于高，与 HA tile 卡同构）；正方形 1×1 只留给插件声明的规格。
+  /* 默认尺寸（基准高=半行）：摄像头、温湿度计是 2×4 大件；能调光的灯是 2×2（读数 + 亮度条）；
+     其余非灯类型默认 2×2 横条（宽 2 倍于高，与 HA tile 卡同构）；正方形 1×2 只留给插件声明的规格。
      用户在编辑里改过则以用户为准。 */
   /* 尺寸声明消费口：顶层 sizes 优先，meta.sizes 兜底（插件只写 meta 也认） */
   function declSizes(d) {
@@ -1362,18 +1374,18 @@
       la = la || {};
       if (hasBrightness(la)) return 2;
     }
-    return 2;   /* HA 宽×窄默认：非灯类型默认 2 列横条（1×1 只留给插件声明的规格） */
+    return 2;   /* HA 宽×窄默认：非灯类型默认 2 列横条（1×2 只留给插件声明的规格） */
   }
   function defaultCellH(tile) {
-    if (!tile) return 1;
+    if (!tile) return 2;
     var psH = declSizes(HC.find(tile));
-    if (psH) return num(psH[0][1], 1);
-    if (tile.type === 'camera' || tile.type === 'climate') return 2;
+    if (psH) return num(psH[0][1], 2);
+    if (tile.type === 'camera' || tile.type === 'climate') return 4;
     if (tile.type === 'light') {
       var laH = attrsOf(tile.entity);
-      if (laH && (laH.entity_members || []).length) return 2;   /* 灯组矩阵占两行 */
+      if (laH && (laH.entity_members || []).length) return 4;   /* 灯组矩阵占双高 */
     }
-    return 1;
+    return 2;
   }
 
   function tileByEntity(entity) {
@@ -1386,16 +1398,16 @@
     return null;
   }
 
-  /** 卡片占几行：0.5 = 半高（只有一排图标+名称的「条」），1 = 方格，2 = 双高。
+  /** 卡片占几行（基准高=半行）：1 = 半高（只有一排图标+名称的「条」），2 = 方格，4 = 双高。
       编辑里改过就按改的，没改过按设备类型默认 */
   function cellRows(tile) {
-    /* tile 找不到（测试里没有 S.items，或实体刚消失）时按 1 行走，不抛异常 */
-    if (!tile) return 1;
+    /* tile 找不到（测试里没有 S.items，或实体刚消失）时按 2 行（方格）走，不抛异常 */
+    if (!tile) return 2;
     var ex = editState().rows && editState().rows[tile.entity];
-    var n = ex === undefined ? defaultCellH(tile) : num(ex, 1);
-    if (n < 0.75) n = 0.5;
-    else if (n < 1.5) n = 1;
-    else n = 2;
+    var n = ex === undefined ? defaultCellH(tile) : num(ex, 2);
+    if (n < 1.5) n = 1;
+    else if (n < 3) n = 2;
+    else n = 4;
     return n;
   }
   function rowSpan(entity) {
@@ -1578,7 +1590,7 @@
   /* 卡片摆位：一个「带」= 一个 1×1 的高度（两行半格），带内从左到右找位置。
      半高卡（½）优先塞进同一列的下半格 —— 这样「客厅灯 + 插线板」能叠在一个 1×1 的框里；
      CSS 的自动排版永远横着铺（r1c1 之后是 r1c2，不是 r2c1），塞不出这种效果，所以位置在这里显式算。
-     纯函数式的顺序推进：只读 DOM 类名（span-N / half / rows-2），不碰状态，重复调用结果一样。 */
+     纯函数式的顺序推进：只读 DOM 类名（span-N / half / rows-4），不碰状态，重复调用结果一样。 */
   function placeTiles(colsArg) {
     if (!el.grid) return;
     var cols = colCount(colsArg != null ? colsArg : prefs().cols);
@@ -1618,7 +1630,7 @@
       if (cs > cols) cs = cols;
       var need = 2;                       /* 半行单位：1×1 = 2 */
       if (cls.indexOf(' half ') >= 0) need = 1;
-      else if (cls.indexOf(' rows-2 ') >= 0) need = 4;
+      else if (cls.indexOf(' rows-4 ') >= 0) need = 4;
       var b = cur, c = -1, r = 0;
       for (;;) {
         if (need === 4) {
@@ -2050,16 +2062,16 @@
     HC.all(item.tile).forEach(collectSz);
     var defs = allSz.length
       ? allSz.map(function (sc) {
-        return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + (num(sc[1], 1) < 1 ? '½' : num(sc[1], 1)), d: '插件声明规格' };
+        return { c: num(sc[0], 1), r: num(sc[1], 1), t: num(sc[0], 1) + '×' + num(sc[1], 1), d: '插件声明规格' };
       })
       : [
-      { c: 1, r: 0.5, t: '1×½ 半高', d: '一条：图标、名称和一个小读数' },
-      { c: 1, r: 1, t: '1×1', d: '一个方格：图标、名称与主数值' },
-      { c: 2, r: 1, t: '2×1', d: '横着两格：多一条亮度条或曲线' },
-      { c: 1, r: 2, t: '1×2', d: '竖着两格：数值更大' },
-      { c: 2, r: 2, t: '2×2', d: '四格：摄像头画面或两个读数' }
+      { c: 1, r: 1, t: '1×1 半高', d: '一条：图标、名称和一个小读数' },
+      { c: 1, r: 2, t: '1×2', d: '一个方格：图标、名称与主数值' },
+      { c: 2, r: 2, t: '2×2', d: '横着两格：多一条亮度条或曲线' },
+      { c: 1, r: 4, t: '1×4', d: '竖着两格：数值更大' },
+      { c: 2, r: 4, t: '2×4', d: '四格：摄像头画面或两个读数' }
     ];
-    var curTxt = curC + '×' + (curR < 1 ? '½' : curR);
+    var curTxt = curC + '×' + curR;
     var h = '<div class="cfg-head">卡片尺寸</div>' +
       '<div class="ed-list">';
     defs.forEach(function (d) {
@@ -2304,18 +2316,18 @@
     if (S.sheetShow === 'add') refreshAddRows();
   }
 
-  /** 磁贴式拉伸：一次写入列跨度（1..N）与行跨度（1..2）。
+  /** 磁贴式拉伸：一次写入列跨度（1..N）与行跨度（1..4）。
       1 也要写进去——「显式选了 1×1」和「从没选过、走设备类型默认」是两回事，
       否则把可调光灯（默认 2×1）改成 1×1 会被默认表又拉回 2×1。 */
   function resizeCard(entity, c, r) {
     var e = editState();
     var cols = num(prefs().cols, 4);
     var cv = num(c, 1); if (cv < 1) cv = 1; if (cv > cols) cv = cols;
-    /* 行跨度只有三档：半高（0.5）/ 一格（1）/ 双高（2） */
-    var rv = num(r, 1);
-    if (rv < 0.75) rv = 0.5;
-    else if (rv < 1.5) rv = 1;
-    else rv = 2;
+    /* 行跨度只有三档：半高（1）/ 方格（2）/ 双高（4） */
+    var rv = num(r, 2);
+    if (rv < 1.5) rv = 1;
+    else if (rv < 3) rv = 2;
+    else rv = 4;
     e.span[entity] = cv;
     e.rows[entity] = rv;
     writeEdit(e);

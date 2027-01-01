@@ -57,17 +57,17 @@
       meta: { caps: [], sizes: sizes, shell: 'host' },
       match: function (tile) { return tile.type === type; },
       html: function (tile, st, attrs, size) {
-        if (!size || size.rows < 1) return '';   /* 半高归 half def */
-        if (size.span === 1 && size.rows === 1) return tinyHtml(tile, st, attrs);
+        if (!size || size.rows === 1) return '';   /* 半高（新编码 1）归 half def */
+        if (size.span === 1 && size.rows === 2) return tinyHtml(tile, st, attrs);
         return wideHtml(tile, st, attrs, size);
       }
     });
     HC.define({
       id: 'hc.card.' + type + '.half', name: '默认半高', version: '1.0.0', kind: 'bundled',
-      meta: { caps: [], half: true, sizes: [[1, 0.5]], shell: 'host' },
+      meta: { caps: [], half: true, sizes: [[1, 1]], shell: 'host' },
       match: function (tile) { return tile.type === type; },
       html: function (tile, st, attrs, size) {
-        if (!size || !(size.half || size.rows < 1)) return '';
+        if (!size || !(size.half || size.rows === 1)) return '';
         return stripHtml(tile, st, attrs);
       }
     });

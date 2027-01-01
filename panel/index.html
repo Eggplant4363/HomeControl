@@ -148,10 +148,11 @@
   <script src="js/app.js"></script>
   <!-- 卡片插件（随包）：一插件一独立文件、按类型分子目录（解耦）；市场插件启动时从 hc.pluginStore 装载 -->
   <script src="js/plugins/hc-gesture.js"></script>
-  <!-- 灯：按尺寸分子目录、每尺寸一张（用户定案）：1×1 光晕环（兼 2×2）、1x0.5 默认半高、2×1 双涟漪 -->
-  <script src="js/plugins/light/1x1/halo.js"></script>
-  <script src="js/plugins/light/1x0.5/defaulthalf.js"></script>
-  <script src="js/plugins/light/2x1/wideripple.js"></script>
+  <!-- 灯：按尺寸分子目录、每尺寸一张（用户定案；编码 v2：基准高=半行，半高=1/方=2/双高=4）：
+       1x1 默认半高、1x2 光晕环（兼 2x4）、2x2 双涟漪 -->
+  <script src="js/plugins/light/1x1/defaulthalf.js"></script>
+  <script src="js/plugins/light/1x2/halo.js"></script>
+  <script src="js/plugins/light/2x2/wideripple.js"></script>
   <!-- 类型默认脸：face-core 先行（共享模板），其后各类型插件注册 default + half -->
   <script src="js/plugins/face-core.js"></script>
   <script src="js/plugins/switch/switch.js"></script>

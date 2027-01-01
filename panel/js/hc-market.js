@@ -78,7 +78,7 @@
       sizeSet.forEach(function (k) {
         var p = k.split(':');
         h += '<button class="chip' + (mktSz === k ? ' active' : '') + '" data-act="mkt-size:' + esc(k) + '">' +
-          p[0] + '×' + (num(p[1], 1) < 1 ? '½' : p[1]) + '</button>';
+          p[0] + '×' + p[1] + '</button>';
       });
       h += '</div>';
     }
@@ -102,8 +102,8 @@
     h += '<div class="set-sec">已安装卡片</div><div class="mkt-grid">';
     entries.forEach(function (d) {
       /* 瀑布流条目宽度跟声明尺寸走：1×1 小格、2× 宽格，排不下的空白自然留白 */
-      /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×½ 给 */
-      var dsz = declSizes(d) || (d.meta && d.meta.half ? [[1, 0.5]] : [[1, 1]]);
+      /* 半高脸不声明 meta.sizes（尺寸门槛走 meta.half）：条目宽/标签按 1×1 给 */
+      var dsz = declSizes(d) || (d.meta && d.meta.half ? [[1, 1]] : [[1, 2]]);
       /* 选中尺寸筛选时标签/宽度/缩样按筛选命中的那一档画（2×2 下不该再标 1×1、画 1×1），
          没筛选时沿用声明第一档 */
       var dsp = dsz[0];
@@ -168,7 +168,7 @@
 
   function sizeTxt(sizes) {
     if (!sizes || !sizes.length) return '任意尺寸';
-    return sizes.map(function (sc) { return sc[0] + '×' + (sc[1] < 1 ? '½' : sc[1]); }).join('、');
+    return sizes.map(function (sc) { return sc[0] + '×' + sc[1]; }).join('、');
   }
   /* 市场预览的假实体样本：让插件钩子有 attrs/st 可渲染（不碰真实状态） */
   var MKT_SAMPLE = {
@@ -224,7 +224,7 @@
       }
       var wasEd = S.editing; S.editing = false;
       /* 缩样按目标尺寸跑钩子：临时把预览实体的 span/rows 设成声明档（2×2 才出 2×2 脸、
-         半高才出 1×½），否则 tileHtml 默认 1×1、缩样永远是小方格。跑完还原不污染编辑态 */
+         半高才出 1×1），否则 tileHtml 默认 1×2、缩样永远是小方格。跑完还原不污染编辑态 */
       var edT = cap0 ? editState() : null;
       var saveS, saveR;
       if (edT) {
@@ -286,7 +286,7 @@
       var box = node.parentNode;
       var cn = node.className;
       var sm = /span-(\d+)/.exec(cn), span = sm ? +sm[1] : 1;
-      var rm = /rows-(\d+)/.exec(cn), rows = rm ? +rm[1] : 1;
+      var rm = /rows-(\d+)/.exec(cn), rows = rm ? +rm[1] : 2;
       var half = cn.indexOf('half') >= 0;
       /* 桌面几何：#grid 上的变量原样搬过来（预览框在网格外继承不到） */
       var gvars = ['--fsz', '--fsz-t', '--fsz-n', '--fsz-v', '--fsz-s', '--cellw', '--cellh', '--unit', '--k'];
@@ -305,8 +305,8 @@
       var unitP = Math.max(unit, 128);
       /* 半高缩样高度跟桌面半高格同比例（unit/2 减半道行距）：固定 64 在 unit 大时
          相对 1×1 被压扁，看着不像半高（用户反馈缩样比半高小很多） */
-      /* 缩样宽高比 = span:rows（2×1 宽横卡、1×1/2×2 方），与卡面 viewBox 同比例不拉伸 */
-      var ch = half ? Math.max(48, unitP / 2 - 6) : cw * (rows / span);
+      /* 缩样宽高比：1 列 = 2 个基准高，故高 = cw × rows/(span×2)（2×2 宽横卡、1×2/2×4 方） */
+      var ch = half ? Math.max(48, unitP / 2 - 6) : cw * (rows / (span * 2));
       /* 等比缩进预览框：只按宽度缩；1×1 预览基准 120px，span 按比例放大、不占满半列——
          插件按声明尺寸的真实相对大小显示，瀑布流里留白自然错落 */
       var maxW = box.clientWidth || 220;

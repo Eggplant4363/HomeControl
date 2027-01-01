@@ -12,7 +12,7 @@ HC.define({
   id: 'hc.builtin.half', name: '内置半高条', kind: 'bundled', version: '1.0.0',
   meta: { caps: [], half: true, builtin: true, pref: -1 },
   match: function () { return true; },
-  sizeOk: function (s) { return !!(s.half || (s.rows && s.rows < 1)); },
+  sizeOk: function (s) { return !!(s.half || s.rows === 1); },
   html: function (tile, st, attrs) {
     /* 半高条 = HA tile 卡横排：图标胶囊（状态色 20% 底）+ 名字/状态两行，
        行高 1 个 unit（≈ HA 的 56px 行高），单行省略号 */
@@ -28,7 +28,7 @@ HC.define({
   id: 'hc.builtin.tiny', name: '内置 1×1', kind: 'bundled', version: '1.0.0',
   meta: { caps: [], builtin: true, pref: -1 },
   match: function () { return true; },
-  sizeOk: function (s) { return (s.span || 1) === 1 && (s.rows || 1) === 1; },
+  sizeOk: function (s) { return (s.span || 1) === 1 && (s.rows || 2) === 2; },
   html: function (tile, st, attrs) {
     /* 1×1 只有两种读法（照用户手绘）：名称锚左上角，核心区占满剩余空间居中——
        控制类 = 一个圆钮（图标就是可以按的东西）；传感类 = 大字读数 + 单位。 */
@@ -48,7 +48,7 @@ HC.define({
   meta: { caps: [], builtin: true, pref: -1 },
   match: function () { return true; },
   sizeOk: function (s) {
-    return !((s.rows && s.rows < 1) || ((s.span || 1) === 1 && (s.rows || 1) === 1));
+    return !((s.rows && s.rows === 1) || ((s.span || 1) === 1 && (s.rows || 2) === 2));
   },
   html: function (tile, st, attrs, size) {
     /* HA 参考版式：文字（名称/状态）一律锚左上角，图标靠右上；

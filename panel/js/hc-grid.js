@@ -293,12 +293,12 @@
   /** 卡片类名：tileHtml 与 updateTile 共用同一套拼法（原来两处各写一遍，改一处就会漏另一处） */
   function tileClass(tile, o) {
     var span = o.span, rows = o.rows;
-    var tiny = span === 1 && rows === 1;
-    var half = rows < 1;
+    var tiny = span === 1 && rows === 2;
+    var half = rows === 1;
     var cls = 'tile type-' + tile.type + ' mode-' + iconMode(tile) + (o.na ? ' na' : '') +
       (tiny ? ' tiny' : '') + (half ? ' half' : '') +
       (o.notAdded ? ' not-added' : '') + (o.on ? ' on' : '') +
-      (span > 1 ? ' span-' + span : '') + (rows > 1 ? ' rows-' + rows : '');
+      (span > 1 ? ' span-' + span : '') + (rows > 2 ? ' rows-' + rows : '');
     if (o.selected) cls += ' selected';
     if (o.picked) cls += ' picked';
     /* 空调模式语义 class：制冷/制热/除湿/送风各一种色，状态推送重排时自动跟随 */
@@ -321,9 +321,9 @@
     /* 1×1 用哪套模板只跟尺寸有关，跟编辑态无关：进编辑只多一圈虚线框（不再显示「1× · 半高」
        角标——拉伸角本来就把卡片实时改大小，尺寸弹层也有当前尺寸，角标只是噪音），
        图标/圆钮必须和平时一模一样，否则看起来像两套 UI */
-    var tiny = span === 1 && rows === 1;
-    /* 半高卡（1×½）：一行只放得下「图标 + 名称」（读数卡再加一个值），像一条列表项 */
-    var half = rows < 1;
+    var tiny = span === 1 && rows === 2;
+    /* 半高卡（新编码 1×1）：一行只放得下「图标 + 名称」（读数卡再加一个值），像一条列表项 */
+    var half = rows === 1;
     var cls = tileClass(tile, { span: span, rows: rows, na: isNa(stateOf(tile.entity)), notAdded: notAdded });
     var grip = grabbable ? '<div class="t-grip" data-grip="' + esc(tile.entity) + '"></div>' : '';
     /* 编辑态工具条只剩「+ 添加」（没加入的卡）；已加入的卡不再挂任何东西 */
@@ -366,7 +366,7 @@
       /* 结构化脸（内置默认脸 / 类型默认插件）：宿主壳（不套插件 .t-surf 外框），
          增量更新走 data-role 通用槽位；全幅图形脸（灯插件）走下面的 ext 壳 */
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
-        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') + '>' +
+        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 2 ? ' data-rows="' + rows + '"' : '') + '>' +
         bodyH + tools + grip + '</div>';
     }
     if (bodyH) {
@@ -381,7 +381,7 @@
       }
       /* 手机桌面式归一：卡面只放图形，名字由宿主统一渲染在卡片外下方（插件不再自排名字） */
       return '<div class="' + cls + ' ext" data-entity="' + esc(tile.entity) + '"' +
-        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 1 ? ' data-rows="' + rows + '"' : '') +
+        (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 2 ? ' data-rows="' + rows + '"' : '') +
         (tint ? ' style="--lv-warm:' + tint + '"' : '') + '>' +
         '<div class="t-surf">' + bodyH + '</div>' +
         /* 名字槽在卡内（半高脸自排 t-hname 赢首匹配）：宿主不再挂外标签，避免双名 */
@@ -469,8 +469,8 @@
     /* updateTile 每次状态推送都跑一次：尺寸直接用手里的 tile 算，不再按实体反查 */
     var sp = cardSpan(tile.entity, num(prefs().cols, 4), tile);
     var rw = cellRows(tile);
-    var tiny = sp === 1 && rw === 1;
-    var half = rw < 1;
+    var tiny = sp === 1 && rw === 2;
+    var half = rw === 1;
     var tcls = tileClass(tile, {
       span: sp, rows: rw, na: isNa(st), on: isOn(tile),
       selected: S.tileSel === node && node.className.indexOf('selected') >= 0,
@@ -631,4 +631,3 @@
     hiddenList = null;
     storeWrite('hidden', JSON.stringify(list || []));
   }
-

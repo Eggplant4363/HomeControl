@@ -3,5 +3,5 @@
    1×1 圆钮/宽卡/半高条模板走 face-core 共享。 */
 (function () {
   if (!window.HC || !window.HC.face) return;
-  window.HC.face.defineDefault('camera', [[2, 2], [2, 1], [1, 1], [1, 2]]);
+  window.HC.face.defineDefault('camera', [[2, 4], [2, 2], [1, 2], [1, 4]]);
 })();

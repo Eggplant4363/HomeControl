@@ -3,5 +3,5 @@
    1×1 大字读数/宽卡/半高条（副行走读数）模板走 face-core 共享。 */
 (function () {
   if (!window.HC || !window.HC.face) return;
-  window.HC.face.defineDefault('sensor', [[2, 1], [1, 1], [2, 2], [1, 2]]);
+  window.HC.face.defineDefault('sensor', [[2, 2], [1, 2], [2, 4], [1, 4]]);
 })();

@@ -29,8 +29,8 @@
   /* 尺寸键：与插件 meta.sizes 声明同一套（'1x1' / '2x1' / '2x2'）；'half' 是列表行，不按尺寸过滤 */
   function sizeKey(size) {
     if (!size) return '';
-    /* 半高行：size.half 标志或 rows<1 都算（find 调用只传 span/rows） */
-    if (size.half || (size.rows && size.rows < 1)) return 'half';
+    /* 半高行：size.half 标志或 rows=1（新编码半高档）都算（find 调用只传 span/rows） */
+    if (size.half || size.rows === 1) return 'half';
     return (size.span || 1) + 'x' + (size.rows || 1);
   }
   /* 能力硬过滤：meta.caps 是这张脸要用的能力，缺任一非 bri 能力就画不了，直接出局。

@@ -3,5 +3,5 @@
    1×1 圆钮/宽卡（读数位走开合百分比）/半高条模板走 face-core 共享。 */
 (function () {
   if (!window.HC || !window.HC.face) return;
-  window.HC.face.defineDefault('cover', [[2, 1], [1, 1], [2, 2], [1, 2]]);
+  window.HC.face.defineDefault('cover', [[2, 2], [1, 2], [2, 4], [1, 4]]);
 })();

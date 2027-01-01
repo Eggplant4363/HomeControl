@@ -174,9 +174,9 @@ pvFiles.sort(function (a, b) {
     var rank = function (f) {
       if (f === 'face-core.js') return 0;
       if (f === 'hc-gesture.js') return 1;
-      if (f === 'light/1x1/halo.js') return 2;
-      if (f === 'light/1x0.5/defaulthalf.js') return 3;
-      if (f === 'light/2x1/wideripple.js') return 4;
+      if (f === 'light/1x2/halo.js') return 2;
+      if (f === 'light/1x1/defaulthalf.js') return 3;
+      if (f === 'light/2x2/wideripple.js') return 4;
       return 5;
     };
     return rank(a) - rank(b) || (a < b ? -1 : 1);
@@ -895,22 +895,29 @@ eq(typeof api.toggleBulk, 'function', '导出 toggleBulk');
 eq(typeof api.doBulk, 'function', '导出 doBulk');
 
 console.log('');
-console.log('== 半高卡（1×½） ==');
+console.log('== 半高卡（新编码 1×1） ==');
 var halfTile = { entity: 'light.living_main', type: 'light', name: '主灯' };
 api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: {} });
-eq(api.cellRows({ entity: 'light.x', type: 'light' }), 1, '灯默认占一行');
-eq(api.cellRows({ entity: 'camera.x', type: 'camera' }), 2, '摄像头默认占两行');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
-eq(api.cellRows(halfTile), 0.5, 'rows 存 0.5 → 半高');
-/* 只有三档：乱存 0.8 / 1.4 / 9 都要被收回到 0.5 / 1 / 2 */
-api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 0.8 } });
-eq(api.cellRows(halfTile), 1, '0.8 收回成 1 行');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 1.4 } });
-eq(api.cellRows(halfTile), 1, '1.4 收回成 1 行');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 9 } });
-eq(api.cellRows(halfTile), 2, '9 收回成 2 行');
+eq(api.cellRows({ entity: 'light.x', type: 'light' }), 2, '灯默认占方格（2 基准高）');
+eq(api.cellRows({ entity: 'camera.x', type: 'camera' }), 4, '摄像头默认占双高（4 基准高）');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
+eq(api.cellRows(halfTile), 1, 'rows 存 1 → 半高');
+/* 迁移：旧编码无 sv 标记，0.5/1/2 启动自动换算成 1/2/4 */
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 0.5 } });
+eq(api.cellRows(halfTile), 1, '旧 0.5 自动换算成 1（半高）');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 1 } });
+eq(api.cellRows(halfTile), 2, '旧 1 自动换算成 2（方格）');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: { 'light.living_main': 2 } });
+eq(api.cellRows(halfTile), 4, '旧 2 自动换算成 4（双高）');
+/* 新编码只有三档（sv 标记跳过迁移）：乱存 1.4 / 2.6 / 9 都要被收回到 1 / 2 / 4 */
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, sv: 2, rows: { 'light.living_main': 1.4 } });
+eq(api.cellRows(halfTile), 1, '1.4 收回成 1');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, sv: 2, rows: { 'light.living_main': 2.6 } });
+eq(api.cellRows(halfTile), 2, '2.6 收回成 2');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, sv: 2, rows: { 'light.living_main': 9 } });
+eq(api.cellRows(halfTile), 4, '9 收回成 4');
 
-api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 var halfHtml = api.tileHtml({ tile: halfTile, item: {} });
 eq(halfHtml.indexOf(' half') >= 0, true, '半高卡带 half 类');
 /* 灯半高：「默认半高」插件脸接管（HA strip：胶囊图标 + 名字/状态两行）；宿主半高模板只留给非灯类型 */
@@ -920,17 +927,17 @@ eq(halfHtml.indexOf('t-label') === -1, true, '名字槽在卡内：宿主不挂�
 eq(halfHtml.indexOf('data-act="toggle"') > 0, true, '「默认半高」整卡可点切换');
 var halfSensor = { entity: 'sensor.half_t', type: 'sensor', name: '半高温度' };
 api.setStates({ 'sensor.half_t': { entity_id: 'sensor.half_t', state: '21.5', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } } });
-api.writeEdit({ added: { 'sensor.half_t': 1 }, hidden: {}, order: [], span: { 'sensor.half_t': 1 }, rows: { 'sensor.half_t': 0.5 } });
+api.writeEdit({ added: { 'sensor.half_t': 1 }, hidden: {}, order: [], span: { 'sensor.half_t': 1 }, sv: 2, rows: { 'sensor.half_t': 1 } });
 var halfSHtml = api.tileHtml({ tile: halfSensor, item: {} });
 eq(halfSHtml.indexOf('t-strip-ico') >= 0, true, '非灯半高卡有图标胶囊（HA strip 宿主模板）');
 eq(halfSHtml.indexOf('t-strip-name') >= 0, true, '非灯半高卡有名称');
 eq(halfSHtml.indexOf('t-strip-state') >= 0 && halfSHtml.indexOf('data-role="hstate"') >= 0, true, '非灯半高卡副行始终在（HA strip 两行文字）');
-/* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在 1×1 卡上应落光晕环，不落宿主圆钮） */
-api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 1 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
+/* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在方卡 1×2 上应落光晕环，不落宿主圆钮） */
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 2 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
 var pinAbstain = api.tileHtml({ tile: halfTile, item: {} });
-eq(pinAbstain.indexOf('lv1-svg') >= 0 && pinAbstain.indexOf('t-round') === -1, true, '手选半高脸在 1×1 弃权：回落 autoPick 光晕环');
+eq(pinAbstain.indexOf('lv1-svg') >= 0 && pinAbstain.indexOf('t-round') === -1, true, '手选半高脸在 1×2 弃权：回落 autoPick 光晕环');
 /* 还原编辑态到灯半高（后续编辑态测试依赖这份状态） */
-api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 
 /* 编辑态不再显示尺寸标（用户：「编辑模式下不用显示它的大小是一叉还是半高」）：
    卡上不再出现 t-size；已加入的卡连工具条都不挂，没加入的卡仍保留「+ 添加」 */
@@ -939,7 +946,7 @@ var editAdded = api.tileHtml({ tile: halfTile, item: {} });   // 上面已 added
 eq(editAdded.indexOf('t-size') >= 0, false, '编辑态：已加入的卡没有尺寸标');
 eq(editAdded.indexOf('t-tools') >= 0, false, '编辑态：已加入的卡不挂工具条');
 eq(editAdded.indexOf('t-grip') >= 0, true, '编辑态：已加入的卡仍有拉伸角');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 0.5 } });
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 var editNot = api.tileHtml({ tile: halfTile, item: {} });     // 没加入的半高卡
 eq(editNot.indexOf('t-size') >= 0, false, '编辑态：没加入的卡也没有尺寸标');
 eq(editNot.indexOf('t-add') >= 0, true, '编辑态：没加入的卡仍有「+ 添加」按钮');
@@ -949,28 +956,28 @@ eq(fs.readFileSync(path.join(root, 'panel', 'css', 'app.css'), 'utf8').indexOf('
 
 /* 读数型（温湿度计）半高卡右边多一个小数值 */
 api.setStates({ 'sensor.temp_in': { entity_id: 'sensor.temp_in', state: '21.6', attributes: { unit_of_measurement: '°C', device_class: 'temperature' } } });
-api.writeEdit({ added: { 'sensor.temp_in': 1 }, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 0.5 } });
+api.writeEdit({ added: { 'sensor.temp_in': 1 }, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, sv: 2, rows: { 'sensor.temp_in': 1 } });
 var halfRead = api.tileHtml({ tile: { entity: 'sensor.temp_in', type: 'sensor', name: '室温' }, item: {} });
 eq(halfRead.indexOf('data-role="hstate"') >= 0, true, '读数卡半高时带副行 hstate');
 eq(halfRead.indexOf('21.6') >= 0, true, '读数卡半高时副行带数值');
 api.setStates({});
 
-api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 2 } });
+api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, rows: { 'light.living_main': 4 } });
 var tallHtml = api.tileHtml({ tile: halfTile, item: {} });
 eq(tallHtml.indexOf(' half') < 0, true, '普通卡片没有 half 类');
 
-/* 尺寸弹层宿主档用无插件实体验；灯卡插件只声明 1×1，弹层只列声明规格（另断言） */
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 2 } });
+/* 尺寸弹层宿主档用无插件实体验；灯卡插件只声明 1×2/2×4/1×1，弹层只列声明规格（另断言） */
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 4 } });
 var sizeHtml = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
-eq(sizeHtml.indexOf('1×½') >= 0, true, '尺寸弹层有半高档（传感器 half 插件声明并入）');
-eq(sizeHtml.indexOf('card-size-set:1:0.5') >= 0, true, '半高档按钮写 1:0.5');
-eq(sizeHtml.indexOf('data-act="card-size-set:1:2"') >= 0, true, '双高档按钮在');
+eq(sizeHtml.indexOf('1×1') >= 0, true, '尺寸弹层有半高档（传感器 half 插件声明并入）');
+eq(sizeHtml.indexOf('card-size-set:1:1') >= 0, true, '半高档按钮写 1:1');
+eq(sizeHtml.indexOf('data-act="card-size-set:1:4"') >= 0, true, '双高档按钮在');
 var plugSize = api.sizeSheetHtml({ tile: halfTile });
-eq(plugSize.indexOf('插件声明规格') >= 0 && plugSize.indexOf('1×½') >= 0, true, '灯卡尺寸弹层只列插件声明规格（含半高脸声明的 1×½）');
-api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, rows: { 'sensor.temp_in': 0.5 } });
+eq(plugSize.indexOf('插件声明规格') >= 0 && plugSize.indexOf('1×1') >= 0, true, '灯卡尺寸弹层只列插件声明规格（含半高脸声明的 1×1）');
+api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'sensor.temp_in': 1 }, sv: 2, rows: { 'sensor.temp_in': 1 } });
 api.setStates({});
 var half2 = api.sizeSheetHtml({ tile: { type: 'sensor', entity: 'sensor.temp_in', name: '室温' } });
-eq(half2.indexOf('data-act="card-size-set:1:0.5"') >= 0, true, '半高档按钮在');
+eq(half2.indexOf('data-act="card-size-set:1:1"') >= 0, true, '半高档按钮在');
 
 /* 手选脸对半高弃权 → 回落 autoPick 的「默认半高」脸（两态无读数，不落宿主模板） */
 api.setStates({ 'light.living_main': { entity_id: 'light.living_main', state: 'on', attributes: { brightness: 204, supported_color_modes: ['brightness'] } } });
@@ -1972,31 +1979,31 @@ var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.built
     ok(HCHost && plugDefs.length === 13 && plugDefs[0].id === 'hc.card.light.halo', '随包插件 13 个（灯 3 + 五类型各 default/half，内置默认脸不计）');
 var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
     ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.defaulthalf,hc.card.light.halo,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 3 + 五类型 10）');
-/* 内置默认脸：三张（半高/1×1/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
+/* 内置默认脸：三张（半高/方卡/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
 var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
-    ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/1×1/宽卡）');
-    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 1, rows: 1 }).id === 'hc.card.switch.default', 'autoPick：开关 1×1 落开关插件默认脸');
-    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 2, rows: 1 }).id === 'hc.card.switch.default', 'autoPick：开关 2×1 落开关插件默认脸');
-    ok(HCHost.autoPick({ type: 'sensor', entity: 'sensor.z' }, { span: 1, rows: 0.5 }).id === 'hc.card.sensor.half', 'autoPick：传感器半高落传感器插件半高脸');
-    ok(HCHost.autoPick({ type: 'climate', entity: 'climate.z' }, { span: 2, rows: 2 }).id === 'hc.card.climate.default', 'autoPick：空调 2×2 落空调插件默认脸');
-    ok(HCHost.autoPick({ type: 'button', entity: 'button.z' }, { span: 1, rows: 1 }).id === 'hc.builtin.tiny', 'autoPick：无类型插件时落内置兜底（按键 1×1）');
+    ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/方卡/宽卡）');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 1, rows: 2 }).id === 'hc.card.switch.default', 'autoPick：开关 1×2 落开关插件默认脸');
+    ok(HCHost.autoPick({ type: 'switch', entity: 'switch.z' }, { span: 2, rows: 2 }).id === 'hc.card.switch.default', 'autoPick：开关 2×2 落开关插件默认脸');
+    ok(HCHost.autoPick({ type: 'sensor', entity: 'sensor.z' }, { span: 1, rows: 1 }).id === 'hc.card.sensor.half', 'autoPick：传感器半高落传感器插件半高脸');
+    ok(HCHost.autoPick({ type: 'climate', entity: 'climate.z' }, { span: 2, rows: 4 }).id === 'hc.card.climate.default', 'autoPick：空调 2×4 落空调插件默认脸');
+    ok(HCHost.autoPick({ type: 'button', entity: 'button.z' }, { span: 1, rows: 2 }).id === 'hc.builtin.tiny', 'autoPick：无类型插件时落内置兜底（按键 1×2）');
     ok(HCHost.all({ type: 'switch', entity: 'switch.z' }).length === 2, 'HC.all：开关有两张可选手选脸（default + half）');
-    var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
-    ok(ltPick && ltPick.id === 'hc.card.light.halo', 'autoPick 灯 1×1=光晕环（每尺寸只留一张后的唯一 1×1 候选）');
-    var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 0.5 });
+    var ltPick = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 2 });
+    ok(ltPick && ltPick.id === 'hc.card.light.halo', 'autoPick 灯 1×2=光晕环（每尺寸只留一张后的唯一方卡候选）');
+    var ltHalf = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 1, rows: 1 });
     ok(ltHalf && ltHalf.id === 'hc.card.light.defaulthalf', 'autoPick 半高行=「默认半高」（meta.half 门槛独占）');
-    var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 2 });
-    ok(lt22 && lt22.id === 'hc.card.light.halo', 'autoPick 灯 2×2=光晕环（声明含 2×2，半高脸不掺和）');
+    var lt22 = HCHost.autoPick({ type: 'light', entity: 'light.t' }, { span: 2, rows: 4 });
+    ok(lt22 && lt22.id === 'hc.card.light.halo', 'autoPick 灯 2×4=光晕环（声明含 2×4，半高脸不掺和）');
     var ldef = plugDefs[0];
-    ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 1 }).indexOf('data-act="toggle"') > 0, '光晕环整卡可点切换');
+    ok(ldef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 1, rows: 2 }).indexOf('data-act="toggle"') > 0, '光晕环整卡可点切换');
     /* 手选 pid 指向已删插件：HC.find 清失效 pid 并回落 autoPick（不落在失效 id 上） */
     api.writeEdit({ added: {}, hidden: {}, order: [], span: {}, rows: {}, pid: { 'light.gone': 'hc.card.light.deleted' } });
-    var gonePick = HCHost.find({ type: 'light', entity: 'light.gone' }, { span: 1, rows: 1 });
+    var gonePick = HCHost.find({ type: 'light', entity: 'light.gone' }, { span: 1, rows: 2 });
     ok(gonePick && gonePick.id === 'hc.card.light.halo' && !api.readEdit().pid['light.gone'], '失效 pid 清除并回落 autoPick 脸');
     ok(windowStub.mdi && windowStub.mdi.mdiLightbulb && windowStub.HCicon('lightbulb').indexOf('<svg') === 0, 'MDI 图标库装载且 HCicon 可出字形');
     ok(windowStub.ICONS_MDI && windowStub.ICONS_MDI.bulb === 'lightbulb' && windowStub.HCicon('lightbulb').indexOf('fill="currentColor"') > 0, 'ICONS→MDI 替换表在且填充字形可出');
     var fbDef = HCHost.defs.filter(function (d) { return d.id === 'hc.card.light.wideripple'; })[0];
-    ok(fbDef && fbDef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 2, rows: 1 }).indexOf('stroke-opacity="0.35"') > 0, '双涟漪关态灰环压暗 .35（关灯不外圈发亮）');
+    ok(fbDef && fbDef.html({ type: 'light', entity: 'light.x' }, 'off', {}, { span: 2, rows: 2 }).indexOf('stroke-opacity="0.35"') > 0, '双涟漪关态灰环压暗 .35（关灯不外圈发亮）');
     ok(windowStub.HCsvg && windowStub.HCsvg('bell').indexOf('fill="currentColor"') > 0, 'HCsvg 统一出口 MDI 优先（铃铛走填充字形）');
 var probeTile = { type: 'select', entity: 'select.probe_target', name: '探针', dev: '', dev_id: '', area: '', areaName: '', unit: '', dc: '' };
 HCHost.define({
@@ -2042,21 +2049,21 @@ HCHost.define({ id: 'test.probe.c', name: '探针C', version: '0', match: functi
 
 /* 插件页只列已安装（市场以后再显示）：索引条目不上页，类型/尺寸 chips 只从已安装收集 */
 api.setMktRemote([
-  { id: 'hc.card.x', name: 'X卡', version: '1.0.0', types: ['light'], sizes: [[2, 1]], preview: 'https://example.com/x.png' },
+  { id: 'hc.card.x', name: 'X卡', version: '1.0.0', types: ['light'], sizes: [[2, 2]], preview: 'https://example.com/x.png' },
   { id: 'hc.card.y', name: 'Y卡', version: '1.0.0', types: ['sensor'] }
 ]);
 var mk = api.pluginsSectionHtml();
 ok(mk.indexOf('插件市场') < 0 && mk.indexOf('__mkt_pv_hc.card.x') < 0, '插件页不显示插件市场（索引条目不上页）');
 ok(mk.indexOf('mkt-type:light') >= 0, '类型 chips 从已安装收集');
-ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:1') >= 0 && mk.indexOf('mkt-size:3:1') < 0, '尺寸 chips 只从已安装声明收集（类型插件声明 2:1，不声明 3:1）');
+ok(mk.indexOf('mkt-size:1:1') >= 0 && mk.indexOf('mkt-size:2:2') >= 0 && mk.indexOf('mkt-size:3:1') < 0, '尺寸 chips 只从已安装声明收集（类型插件声明 2:2，不声明 3:1）');
 ok(mk.indexOf('mkt-pv') >= 0, '已安装条目带桌面同款真卡面缩样');
-ok(mk.indexOf('1×1 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸+名字+版本，不再显示 HC.api 说明');
-api.setMktSize('1:1');
+ok(mk.indexOf('1×2 光晕环') >= 0 && mk.indexOf('HC.api') < 0, '条目行 = 尺寸+名字+版本，不再显示 HC.api 说明');
+api.setMktSize('1:2');
 var mkS1 = api.pluginsSectionHtml();
-ok(mkS1.indexOf('光晕环') >= 0, '尺寸筛选 1×1：留光晕环');
-api.setMktSize('2:1');
+ok(mkS1.indexOf('光晕环') >= 0, '尺寸筛选 1×2：留光晕环');
+api.setMktSize('2:2');
 var mkS2 = api.pluginsSectionHtml();
-ok(mkS2.indexOf('光晕环') < 0 && mkS2.indexOf('2×1 默认') >= 0, '尺寸筛选 2×1：只留声明 2:1 的类型默认脸');
+ok(mkS2.indexOf('光晕环') < 0 && mkS2.indexOf('2×2 默认') >= 0, '尺寸筛选 2×2：只留声明 2:2 的类型默认脸');
 api.setMktSize('3:1');
 var mkS3 = api.pluginsSectionHtml();
 ok(mkS3.indexOf('光晕环') >= 0, '尺寸键不在候选集：回落全部尺寸不空页');

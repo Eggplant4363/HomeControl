@@ -1,4 +1,4 @@
-/* 灯插件「双涟漪」（候选 · 2×1）：灰底同心涟漪环 + 暖色覆盖层（开/关与亮度
+/* 灯插件「双涟漪」（候选 · 2×2 宽横卡）：灰底同心涟漪环 + 暖色覆盖层（开/关与亮度
  * 深浅都走覆盖层 opacity，族内 w 组惯例，不改 fill/stroke 属性）；
  * 图形居下半避让左上名字带。约束：Chrome 51/60 —— ES5；增量更新走 paint。 */
 (function () {
@@ -43,10 +43,10 @@
 
   HC.define({
     id: 'hc.card.light.wideripple', name: '双涟漪', version: '1.0.0', kind: 'bundled',
-    meta: { caps: [], sizes: [[2, 1]] },
+    meta: { caps: [], sizes: [[2, 2]] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
-      if (size && !(size.span === 2 && size.rows === 1)) return '';
+      if (size && !(size.span === 2 && size.rows === 2)) return '';
       if (attrs && (attrs.entity_members || []).length) return '';
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
