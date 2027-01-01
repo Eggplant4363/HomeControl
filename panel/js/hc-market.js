@@ -305,9 +305,8 @@
       var unitP = Math.max(unit, 128);
       /* 半高缩样高度跟桌面半高格同比例（unit/2 减半道行距）：固定 64 在 unit 大时
          相对 1×1 被压扁，看着不像半高（用户反馈缩样比半高小很多） */
-      /* 缩样恒正方形：非半高内卡面取 cw×cw（1×1/2×1/2×2 同观感、四边留白均匀），
-         不再按 unitP*rows 拉成横条（2×1 桌面是细横条、预览拉伸显变形） */
-      var ch = half ? Math.max(48, unitP / 2 - 6) : cw;
+      /* 缩样宽高比 = span:rows（2×1 宽横卡、1×1/2×2 方），与卡面 viewBox 同比例不拉伸 */
+      var ch = half ? Math.max(48, unitP / 2 - 6) : cw * (rows / span);
       /* 等比缩进预览框：只按宽度缩；1×1 预览基准 120px，span 按比例放大、不占满半列——
          插件按声明尺寸的真实相对大小显示，瀑布流里留白自然错落 */
       var maxW = box.clientWidth || 220;
@@ -321,11 +320,8 @@
       box.style.padding = '0';   /* 框宽已含余量，去 padding 让布局宽 cw 放得下，四边留白自然均分 */
       node.style.transformOrigin = '50% 50%';
       node.style.transform = 'scale(' + s.toFixed(3) + ')';
-      var bw = Math.round(cw * s) + 18;   /* +18 = 上下 padding 8×2 + 边框 1×2 */
-      box.style.width = bw + 'px';
-      /* 缩样恒正方形（用户规矩：和桌面图标同比例、四边留白均匀）：高跟宽，
-         2×1 不再扁成横条、2×2 本就方，三档观感统一 */
-      box.style.height = bw + 'px';
+      box.style.width = Math.round(cw * s) + 18 + 'px';   /* 预览框贴住缩样 */
+      box.style.height = Math.round(ch * s) + 18 + 'px';   /* +18 = 上下 padding 8×2 + 边框 1×2 */
       box.style.visibility = 'visible';   /* 补画完成才显形：消除插入到补画之间那一帧的错误尺寸 */
       updateTile(node, item);
       /* 预览样本标记：光晕插件认得它，支持单击开/关演示 */
