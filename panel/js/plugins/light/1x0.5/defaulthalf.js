@@ -43,12 +43,11 @@
         '<span class="t-hname" data-role="cardname">' + api.esc(tile.name || tile.entity || '') + '</span>' +
         '<span class="ldfh-state" data-role="hstate">' + api.stripState(tile, st, attrs) + '</span>' +
         '</div>' +
-        '<span class="ldfh-ico"><svg class="ldfh-bulb" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<span class="ldfh-ico"><svg class="ldfh-dot" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" style="fill:rgba(var(--surf),.12)"/></svg>' +
+        '<svg class="ldfh-bulb" viewBox="0 0 24 24" aria-hidden="true">' +
         '<path d="' + BULB + '" style="fill:var(--text-4)"/>' +
         '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
-        '</svg>' +
-        '<svg class="ldfh-dot" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" style="fill:rgba(var(--surf),.35)"/></svg>' +
-        '</span></div>';
+        '</svg></span></div>';
     },
     paint: paintCard
   });
