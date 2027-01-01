@@ -73,7 +73,6 @@
     el.grid.addEventListener('click', function (ev) {
       if (S.lpFired) return;
       /* 刚拖完拉伸手柄：这一次 click 是拖动产生的，不能当选中/开关处理 */
-      if (S.gripFired) return;
       /* 刚拖动过卡片换位置：同上，松手那一下不能顺手把卡选中/开关 */
       if (S.dragFired) return;
       /* 刚拖/点过亮度条：那是「设置百分比」，绝不能再顺手把灯关掉 */
@@ -149,145 +148,24 @@
     el.grid.addEventListener('touchcancel', cancelLp, true);
     el.grid.addEventListener('touchmove', cancelLp, true);
 
-    /* ---------- 磁贴式拉伸：编辑态卡片右下角手柄 ---------- */
+    /* ---------- （已删除）磁贴式拉伸手柄：改尺寸走编辑态「风格」弹层的尺寸档 ---------- */
     function gripPoint(ev) {
       if (ev.touches && ev.touches.length) return ev.touches[0];
       if (ev.changedTouches && ev.changedTouches.length) return ev.changedTouches[0];
       return ev;
     }
-    function gripDown(ev) {
-      if (!S.editing) return;
-      /* 批量选择模式只要点选，不要拉伸 */
-      if (S.bulk) return;
-      var g = closest(ev.target, null, 'data-grip');
-      var tileEl = g ? closest(g, 'tile') : null;
-      var entity = g ? g.getAttribute('data-grip') : null;
-      var pt = gripPoint(ev);
-      if (!pt) return;
-      if (!tileEl || !entity) {
-        tileEl = closest(ev.target, 'tile');
-        if (!tileEl) return;
-        var rc = tileEl.getBoundingClientRect();
-        var zone = cornerZone(rc);
-        if (pt.clientX < rc.right - zone || pt.clientY < rc.bottom - zone) return;
-        entity = tileEl.getAttribute('data-entity');
-        if (!entity) return;
-      }
-      var cols = num(prefs().cols, 4);
-      var gap = ROW_GAP;
-      var gw = el.grid.clientWidth || 0;
-      var colW = cols > 0 ? (gw - gap * (cols - 1)) / cols : 0;
-      if (!(colW > 0)) colW = 120;
-      /* 记住 renderGrid 给的显式起点：gripMove 只写 span 不写起点的话，
-         自动放置会把这张卡和旁边的「＋添加卡片」格子换位置（松手才恢复） */
-      var gcS = (/^(\d+)/.exec(tileEl.style.gridColumn) || [])[1];
-      var grS = (/^(\d+)/.exec(tileEl.style.gridRow) || [])[1];
-      S.grip = {
-        entity: entity, el: tileEl,
-        x0: pt.clientX, y0: pt.clientY,
-        c0: cardSpan(entity, cols), r0: rowSpan(entity),
-        /* 竖向一格 = 网格的一个半行单位（含行距），即新编码的 1 档（半高） */
-        stepX: colW + gap, stepY: (rowHeight(cols) + gap) / 2,
-        cols: cols, c: cardSpan(entity, cols), r: rowSpan(entity),
-        cs0: gcS ? num(gcS, 1) : 0, rs0: grS ? num(grS, 1) : 0,
-        /* 等比缩放模型（和 zoomCard 同一套）：基准 bw×bh，k 档宽高同乘 */
-        bw: (function () { var v = defaultCellW(tileByEntity(entity)) || 1; return v < 1 ? 1 : v; })(),
-        bh: (function () { var v = defaultCellH(tileByEntity(entity)) || 1; return v < 1 ? 1 : v; })()
-      };
-      S.gripFired = true;
-      clearTimeout(S.lpTimer); clearTimeout(S.holdTimer);
-      if (tileEl.className.indexOf('resizing') < 0) tileEl.className += ' resizing';
-      actLog('grip down ' + entity);
-      if (ev.cancelable) ev.preventDefault();
-    }
-    function gripMove(ev) {
-      var st = S.grip;
-      if (!st) return;
-      var pt = gripPoint(ev);
-      if (!pt) return;
-      var dc = Math.round((pt.clientX - st.x0) / st.stepX);
-      var dr = Math.round((pt.clientY - st.y0) / st.stepY);
-      /* 拖拽也走等比 k 档：横竖取大者当升档数，宽高同乘基准，出不了 1×2 / 半高这种非等比形状 */
-      var k = 1 + Math.max(dc, dr, 0);
-      var maxK = Math.min(Math.floor(st.cols / st.bw), Math.floor(4 / st.bh));
-      if (maxK < 1) maxK = 1;
-      if (k > maxK) k = maxK;
-      if (k < 1) k = 1;
-      var c = st.bw * k;
-      var r = st.bh * k;
-      if (c === st.c && r === st.r) { if (ev.cancelable) ev.preventDefault(); return; }
-      st.c = c; st.r = r;
-      /* 实时让位（用户反馈：拉大时邻卡被盖住，应该随拉大往右移）：更新 span 类后
-         placeTiles 全量重排——邻卡跟着大卡长出去的方向让位，添加格也一并排好；
-         包 FLIP 让移动平滑滑动而不是瞬跳。gripUp 仍清 inline 交回 renderGrid */
-      var cls = st.el.className.replace(/\s*span-[1-6]/g, '').replace(/\s*rows-4/g, '');
-      if (c > 1) cls += ' span-' + c;
-      if (r >= 4) cls += ' rows-4';
-      st.el.className = cls;
-      flipMove(function () { placeTiles(); });
-      /* 拖动时不在卡上回显尺寸标：卡片本身正在实时改大小，这就是反馈 */
-      if (ev.cancelable) ev.preventDefault();
-    }
-    function gripUp(ev) {
-      var st = S.grip;
-      if (!st) return;
-      S.grip = null;
-      st.el.className = st.el.className.replace(/\s*resizing/g, '');
-      st.el.style.gridColumn = '';
-      st.el.style.gridRow = '';
-      var addEl = el.grid.querySelector('#addTile');
-      if (addEl) { addEl.style.gridColumn = ''; addEl.style.gridRow = ''; }
-      setTimeout(function () { S.gripFired = false; }, 400);
-      if (ev && ev.cancelable) ev.preventDefault();
-      if (st.c !== st.c0 || st.r !== st.r0) {
-        resizeCard(st.entity, st.c, st.r);
-      } else {
-        /* 只是在那个角上点了一下、没拖动：当成点卡片本身。
-           否则小卡（6 列时整张才 113px）右下 88px 角区几乎盖住整张卡，永远选不中。
-           这一次的 click 会被上面 gripFired 的 400ms 立即早退挡掉，不会双触发。 */
-        if (S.editing) {
-          var gi = S.tileEls.indexOf(st.el);
-          var gItem = gi >= 0 ? S.items[gi] : null;
-          if (gItem) {
-            if (S.bulk) bulkToggle(st.el, gItem);
-            else selectTile(S.tileSel === st.el ? null : st.el, gItem);
-          }
-        }
-      }
-      actLog('grip up ' + st.entity + ' ' + st.c + 'x' + st.r);
-    }
-    el.grid.addEventListener('touchstart', gripDown, true);
-    el.grid.addEventListener('mousedown', gripDown, true);
-    document.addEventListener('touchmove', gripMove, { passive: false, capture: true });
-    document.addEventListener('mousemove', gripMove, true);
-    document.addEventListener('touchend', gripUp, true);
-    document.addEventListener('touchcancel', gripUp, true);
-    document.addEventListener('mouseup', gripUp, true);
 
     /* ---------- 编辑态：按住卡片拖到想放的位置 ----------
-       和「拉伸」的分工：卡片右下角 88px 那块仍然归拉伸，卡片其它地方按住拖动 = 换位置。
+       右下角拉伸手柄已删除（改尺寸走「风格」弹层）：整张卡按住拖动都是换位置。
        拖动时一张克隆卡跟着手指走，其余卡实时 FLIP 让位重排；源卡本体隐藏（opacity:0）
        留在网格里只当落位占位；手指底下那张卡亮一圈 = 松手就插到它前面/后面。 */
     var DRAG_LIFT = 14;      /* 移动超过这么多像素才算拖动，否则还是「点选」 */
-    var DRAG_CORNER = 88;    /* 右下角拉伸区最多占这么大，小卡片按比例缩 */
-
-    /* 右下角拉伸区：按卡片短边取 1/3，上限 88px、下限 22px。
-       平板上一张 ½ 高卡片才 40 多 CSS px 高，写死 88px 会把整张卡都变成拉伸区，
-       于是怎么按都是「改尺寸」，永远拖不动也选不中 —— 所以必须跟着卡片缩。 */
-    function cornerZone(rc) {
-      var m = Math.min(rc.width || 0, rc.height || 0);
-      var zone = Math.round(m * 0.34);
-      if (zone > DRAG_CORNER) zone = DRAG_CORNER;
-      if (zone < 22) zone = 22;
-      return zone;
-    }
 
     function dragStart(ev) {
-      if (!S.editing || S.bulk || S.grip || S.drag) return;
+      if (!S.editing || S.bulk || S.drag) return;
       if (ev.button != null && ev.button !== 0) return;
       var tileEl = closest(ev.target, 'tile');
       if (!tileEl || tileEl.className.indexOf('t-empty') >= 0) return;
-      if (closest(ev.target, null, 'data-grip')) return;
       /* 卡内按钮不参与拖动；整卡切换面（插件卡面 .lv1 / 宿主电源钮）例外：
          否则插件卡面整个被 data-act 拒掉，编辑态拖卡换位置永远拖不动 */
       var actD = closest(ev.target, null, 'data-act');
@@ -295,8 +173,6 @@
       var pt = gripPoint(ev);
       if (!pt) return;
       var rc = tileEl.getBoundingClientRect();
-      var zone = cornerZone(rc);
-      if (pt.clientX > rc.right - zone && pt.clientY > rc.bottom - zone) return;
       var entity = tileEl.getAttribute('data-entity');
       if (!entity) return;
       /* 拖动起点快照：当时的 DOM 顺序（还原/预览都按它算，不随中途重排漂移） */

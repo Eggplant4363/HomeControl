@@ -1187,7 +1187,6 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   display: flex; align-items: center; pointer-events: none; }
 .tile.tiny .t-tools .t-tool { pointer-events: auto; }
 .tile.tiny .t-tools .t-tool { height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
-.tile.tiny .t-grip { width: 46px; height: 46px; }
 
 /* Java 侧的全黑兜底：有的 MIUI 不认我们写的屏幕超时（它有自己的省电策略），
    这时把页面压成纯黑 + 背光压到最低，观感等同于熄屏；回家还原。 */
@@ -1475,11 +1474,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .t-strip-state.muted { color: var(--text-5); }
-/* 编辑态半高卡：右边只留给拉伸角（42px 宽），读数不再被尺寸标挤掉 */
-.grid.editing .tile.half { padding-right: 54px; }
 .tile.half .t-tools { position: absolute; right: 48px; top: 50%; margin: -11px 0 0; display: flex; }
 .tile.half .t-tools .t-tool { pointer-events: auto; height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
-.tile.half .t-grip { width: 42px; height: 100%; top: 0; bottom: 0; border-bottom-right-radius: 12px; }
 /* 紧凑列数下卡片内边距会变，半高条的左右内边距也跟着收一点 */
 .grid.cols-5 .tile.half { padding: 0 16px; }
 .grid.cols-6 .tile.half { padding: 0 12px; --cw: calc(var(--cellw) - 24px); --ch: calc(var(--unit) - 24px); }
@@ -1505,25 +1501,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 1×1 卡在这个列数下只有 ~86px 宽，内边距再收一点，把宽度让给名字（少截几个字） */
 .grid.cols-7 .tile.tiny, .grid.cols-8 .tile.tiny { padding: 8px; }
 .grid.cols-9 .tile.tiny, .grid.cols-10 .tile.tiny { padding: 6px; }
-.t-grip {
-  position: absolute; right: 2px; bottom: 2px; width: 64px; height: 64px; z-index: 30;
-  pointer-events: auto; background: rgba(var(--accent-rgb),0.002);
-  touch-action: none; -webkit-tap-highlight-color: transparent;
-}
-.t-grip::before {
-  content: ''; position: absolute; right: 7px; bottom: 7px; width: 0; height: 0;
-  border-left: 16px solid transparent; border-bottom: 16px solid rgba(var(--accent-soft-rgb),.5);
-}
-.t-grip::after {
-  content: ''; position: absolute; right: 7px; bottom: 7px; width: 8px; height: 8px;
-  border-right: 2px solid rgba(var(--accent-soft-rgb),.92); border-bottom: 2px solid rgba(var(--accent-soft-rgb),.92);
-}
-.tile.resizing {
-  z-index: 7; border-color: rgba(var(--accent-rgb),.75);
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb),.55), 0 12px 26px rgba(0,0,0,.5);
-}
-.tile.resizing .t-grip::before { border-bottom-color: var(--accent-hex); }
-.tile.resizing .t-grip::after { border-color: var(--text-2); }
+
 
 /* 编辑态拖动换位置：源卡隐藏只留「洞」（用户反馈删掉影子卡），克隆卡跟手指走，目标卡亮一圈。opacity:0 不用 visibility:hidden：它仍要参与 elementFromPoint，防来回闪的源卡命中守卫靠它。
    克隆卡不放大（原来 scale(1.03) 会让人以为卡片/图标变大了），靠描边和投影区分。 */
@@ -1535,8 +1513,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
   box-shadow: 0 0 0 2px rgba(var(--accent-rgb),.55), 0 16px 32px rgba(0,0,0,.55);
 }
 /* 克隆卡整体不接收命中：pointer-events 可继承，但子元素显式 auto 会翻回来
-   （.t-grip / .t-tool 都是 auto；1×1 卡的 ghost 中心正好压在把手区上，
-   elementFromPoint 永远命中把手内的克隆 → 目标卡永远判空，松手不换位置） */
+   （.t-tool 是 auto；elementFromPoint 命中克隆 → 目标卡永远判空，松手不换位置） */
 .tile.drag-ghost, .tile.drag-ghost * { pointer-events: none !important; }
 .tile.drag-over {
   border-color: rgba(var(--accent-rgb),.9);

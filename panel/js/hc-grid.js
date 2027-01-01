@@ -316,7 +316,6 @@
     var rows = cellRows(tile);
     var notAdded = S.editing && !cardVisible(tile.entity);
     /* 批量选择时不做拉伸：整张卡都要能点（否则 88px 的拉伸角区把小球卡吃掉大半） */
-    var grabbable = S.editing && !notAdded && !S.bulk;
     var mode = iconMode(tile);
     /* 1×1 用哪套模板只跟尺寸有关，跟编辑态无关：进编辑只多一圈虚线框（不再显示「1× · 半高」
        角标——拉伸角本来就把卡片实时改大小，尺寸弹层也有当前尺寸，角标只是噪音），
@@ -325,7 +324,6 @@
     /* 半高卡（新编码 1×1）：一行只放得下「图标 + 名称」（读数卡再加一个值），像一条列表项 */
     var half = rows === 1;
     var cls = tileClass(tile, { span: span, rows: rows, na: isNa(stateOf(tile.entity)), notAdded: notAdded });
-    var grip = grabbable ? '<div class="t-grip" data-grip="' + esc(tile.entity) + '"></div>' : '';
     /* 编辑态工具条只剩「+ 添加」（没加入的卡）；已加入的卡不再挂任何东西 */
     var tools = S.editing && notAdded
       ? '<div class="t-tools">' +
@@ -333,7 +331,7 @@
         '</div>'
       : '';
     /* 整卡钩子：插件返回整个卡体（小米式卡片：作者自由排样式），
-       核心只包外框（尺寸类、data-entity、编辑工具、拖把手） */
+       核心只包外框（尺寸类、data-entity、编辑工具） */
     var defH = HC.find(tile, { span: span, rows: rows });
     /* 插件整卡钩子可以弃权（半高列表行这类宿主模板）：返回空就落回宿主默认排版 */
     var bodyH = defH && defH.html
@@ -367,7 +365,7 @@
          增量更新走 data-role 通用槽位；全幅图形脸（灯插件）走下面的 ext 壳 */
       return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '"' +
         (span > 1 ? ' data-span="' + span + '"' : '') + (rows > 2 ? ' data-rows="' + rows + '"' : '') + '>' +
-        bodyH + tools + grip + '</div>';
+        bodyH + tools + '</div>';
     }
     if (bodyH) {
       /* 灯卡染色：实体有色（rgb_color）优先跟实体色；否则用插件声明的设计色相 tint；
@@ -387,14 +385,14 @@
         /* 名字槽在卡内（半高脸自排 t-hname 赢首匹配）：宿主不再挂外标签，避免双名 */
         (bodyH.indexOf('data-role="cardname"') > -1 ? '' :
           '<div class="t-label" data-role="cardname">' + esc(displayName(tile)) + '</div>') +
-        tools + grip + '</div>';
+        tools + '</div>';
     }
 
     /* 兜底：万一 HC.defs 全空（插件系统坏了），至少画出图标 + 名字 */
     return '<div class="' + cls + '" data-entity="' + esc(tile.entity) + '">' +
       '<span class="t-strip-ico" data-role="ico" data-icon="' + esc(iconFor(tile)) + '">' + svg(iconFor(tile)) + '</span>' +
       '<span class="t-strip-name" data-role="cardname">' + esc(displayName(tile)) + '</span>' +
-      tools + grip + '</div>';
+      tools + '</div>';
   }
 
   /* 每张卡的子节点引用缓存：状态推送每秒多次，updateTile 每次要查 8 个 data-role，

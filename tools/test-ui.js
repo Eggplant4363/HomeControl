@@ -945,7 +945,7 @@ api.setEditMode(true);
 var editAdded = api.tileHtml({ tile: halfTile, item: {} });   // 上面已 added 的半高卡
 eq(editAdded.indexOf('t-size') >= 0, false, '编辑态：已加入的卡没有尺寸标');
 eq(editAdded.indexOf('t-tools') >= 0, false, '编辑态：已加入的卡不挂工具条');
-eq(editAdded.indexOf('t-grip') >= 0, true, '编辑态：已加入的卡仍有拉伸角');
+eq(editAdded.indexOf('t-grip') >= 0, false, '编辑态：卡上没有拉伸角（拖角缩放已删除，改尺寸走风格弹层）');
 api.writeEdit({ added: {}, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 var editNot = api.tileHtml({ tile: halfTile, item: {} });     // 没加入的半高卡
 eq(editNot.indexOf('t-size') >= 0, false, '编辑态：没加入的卡也没有尺寸标');
@@ -2033,6 +2033,7 @@ eP.pid['select.probe_target'] = 'test.probe.b';
 api.writeEdit(eP);
 ok(api.tileHtml({ tile: probeTile, room: '' }).indexOf('probe-html') >= 0, '整卡钩子 html 接管');
 ok(api.styleSheetHtml({ tile: probeTile }).indexOf('探针B') >= 0, '风格弹层列候选');
+ok(api.styleSheetHtml({ tile: probeTile }).indexOf('卡片尺寸') >= 0 && api.styleSheetHtml({ tile: probeTile }).indexOf('card-size-set:') >= 0, '风格弹层带尺寸档（拖角删除后改尺寸入口）');
 HCHost.define({
   id: 'test.probe.c', name: '探针C', version: '0',
   match: function (t) { return t.entity === 'select.probe_target'; },

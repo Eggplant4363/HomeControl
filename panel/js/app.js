@@ -2041,16 +2041,10 @@
   /* 卡片尺寸档位：内部编码 v2（半高1/方2/双高4），显示换算回真实比例——
      宽按列数、高按方卡单位，半高写 ½（1×½、1×1、2×1、1×2、2×2） */
   function dispSize(c, r) { return c + '×' + (r === 1 ? '½' : r / 2); }
-  function sizeSheetHtml(item) {
-    var cols = num(prefs().cols, 4);
-    var curC = Math.min(num(cardSpan(item.tile.entity, 99), 1), cols);
-    var curR = cellRows(item.tile);
-    var esp = editState();
-    var explicit = esp.span[item.tile.entity] !== undefined || esp.rows[item.tile.entity] !== undefined;
-    var dw = Math.min(defaultCellW(item.tile), cols);
-    var dh = defaultCellH(item.tile);
-    /* 尺寸档 = 该类型全部插件声明的并集（default + half def 各一份，去重保序）；
-       没有任何插件声明时（无类型插件的长尾类型）才落宿主全档兜底 */
+  /* 尺寸档 = 该类型全部插件声明的并集（default + half def 各一份，去重保序）；
+     没有任何插件声明时（无类型插件的长尾类型）才落宿主全档兜底。
+     尺寸弹层与风格弹层共用（拖角删除后改尺寸走风格弹层） */
+  function sizeDefs(tile) {
     var seenSz = {}, allSz = [];
     function collectSz(d) {
       var ps = declSizes(d);
@@ -2060,9 +2054,9 @@
         if (!seenSz[k]) { seenSz[k] = 1; allSz.push(sc); }
       });
     }
-    collectSz(HC.find(item.tile));
-    HC.all(item.tile).forEach(collectSz);
-    var defs = allSz.length
+    collectSz(HC.find(tile));
+    HC.all(tile).forEach(collectSz);
+    return allSz.length
       ? allSz.map(function (sc) {
         return { c: num(sc[0], 1), r: num(sc[1], 1), t: dispSize(num(sc[0], 1), num(sc[1], 1)), d: '插件声明规格' };
       })
@@ -2073,10 +2067,14 @@
       { c: 1, r: 4, t: '1×2', d: '竖着两格：数值更大' },
       { c: 2, r: 4, t: '2×2', d: '四格：摄像头画面或两个读数' }
     ];
-    var curTxt = dispSize(curC, curR);
-    var h = '<div class="cfg-head">卡片尺寸</div>' +
-      '<div class="ed-list">';
-    defs.forEach(function (d) {
+  }
+  /* 尺寸档行 + 跟随默认行（两弹层共用）；curC/curR/explicit 决定勾选 */
+  function sizeRowsHtml(tile, curC, curR, explicit) {
+    var cols = num(prefs().cols, 4);
+    var dw = Math.min(defaultCellW(tile), cols);
+    var dh = defaultCellH(tile);
+    var h = '<div class="ed-list">';
+    sizeDefs(tile).forEach(function (d) {
       var on = explicit && d.c === curC && d.r === curR;
       var off = d.c > cols;
       h += '<button class="ed-row' + (on ? ' on' : '') + '" data-act="card-size-set:' + d.c + ':' + d.r + '"' + (off ? ' disabled' : '') + '>' +
@@ -2088,22 +2086,16 @@
       '<span class="ed-box">' + (!explicit ? '✓' : '') + '</span>' +
       '<span class="ed-name">跟随默认</span>' +
       '<span class="ed-id">' + dw + '×' + dh + '（按设备类型给）</span></button>';
-    h += '</div><div class="cfg-actions"><button class="btn primary" data-act="span-close">返回</button></div>';
-    return h;
+    return h + '</div>';
   }
-
-  function openSizeSheet(item) {
-    if (!item) return;
-    S.sheetShow = 'size';
-    S.sheetItem = item;
-    S.sheetEntity = item.tile.entity;
-    el.sheetInner.innerHTML = sizeSheetHtml(item);
-    if (el.sheetInner) el.sheetInner.scrollTop = 0;
-    S.sheetOpenedAt = Date.now();
-    freezeGrid(true);
-    el.mask.className = 'mask show';
-    el.sheet.className = 'sheet show';
-    actLog('size sheet open ' + item.tile.entity);
+  function sizeSheetHtml(item) {
+    var tile = item.tile;
+    var curC = Math.min(num(cardSpan(tile.entity, 99), 1), num(prefs().cols, 4));
+    var curR = cellRows(tile);
+    var esp = editState();
+    var explicit = esp.span[tile.entity] !== undefined || esp.rows[tile.entity] !== undefined;
+    return '<div class="cfg-head">卡片尺寸</div>' + sizeRowsHtml(tile, curC, curR, explicit) +
+      '<div class="cfg-actions"><button class="btn primary" data-act="span-close">返回</button></div>';
   }
 
   /* 换风格：同一实体可以命中多个卡片插件（像换主题），逐卡手选 */
@@ -2132,12 +2124,19 @@
       '<span class="ed-name">自动</span><span class="ed-id">' + esc(autoTxt) + '</span></button>';
     list.forEach(function (d) {
       var on = cur === d.id;
+      /* 标上这张脸声明的尺寸（真实比例），一眼看出它适配哪档 */
+      var szTxt = (declSizes(d) || []).map(function (sc) { return dispSize(num(sc[0], 1), num(sc[1], 1)); }).join(', ');
       h += '<button class="ed-row' + (on ? ' on' : '') + '" data-act="card-style-set:' + esc(d.id) + '">' +
         '<span class="ed-box">' + (on ? '✓' : '') + '</span>' +
         '<span class="ed-name">' + esc(d.name || d.id) + '</span>' +
-        '<span class="ed-id">' + esc(d.id) + ' · v' + esc(d.version || '0') + '</span></button>';
+        '<span class="ed-id">' + esc(szTxt ? szTxt + ' · ' + d.id : d.id) + ' · v' + esc(d.version || '0') + '</span></button>';
     });
-    h += '</div><div class="cfg-actions"><button class="btn primary" data-act="span-close">返回</button></div>';
+    h += '</div>';
+    /* 拖角缩放已删除：改尺寸走这个弹层——风格下面接尺寸档（与尺寸弹层共用行） */
+    var espS = editState();
+    var explicitS = espS.span[tile.entity] !== undefined || espS.rows[tile.entity] !== undefined;
+    h += '<div class="cfg-head">卡片尺寸</div>' + sizeRowsHtml(tile, spA, rwA, explicitS);
+    h += '<div class="cfg-actions"><button class="btn primary" data-act="span-close">返回</button></div>';
     return h;
   }
   function setCardStyle(entity, id) {
@@ -2492,7 +2491,7 @@
       document.body.appendChild(bar);
     }
     var tplBtn0 = '';
-    if (item && cardSpan(item.tile.entity, num(prefs().cols, 4), item.tile) === 1 && cellRows(item.tile) === 1) {
+    if (item && cardSpan(item.tile.entity, num(prefs().cols, 4), item.tile) === 1 && cellRows(item.tile) === 2) {
       tplBtn0 = '<button class="t-tool" data-act="card-template">模板</button>';
     }
     /* 换风格：同一实体命中多个卡片插件时才出现（小米式卡片：一实体多样式）；
@@ -3021,16 +3020,15 @@
       toast('已移除 · ' + goneName);
       return;
     }
-    if (act === 'card-size') { openSizeSheet(item); return; }
     if (act.indexOf('card-size-set:') === 0) {
       var parts = act.slice(14).split(':');
       resizeCard(item.tile.entity, num(parts[0], 1), num(parts[1], 1));
-      if (S.sheetShow === 'size' && S.sheetItem) el.sheetInner.innerHTML = sizeSheetHtml(S.sheetItem);
+      if (S.sheetItem) el.sheetInner.innerHTML = S.sheetShow === 'style' ? styleSheetHtml(S.sheetItem) : sizeSheetHtml(S.sheetItem);
       return;
     }
     if (act === 'card-size-default') {
       resetCardSize(item.tile.entity);
-      if (S.sheetShow === 'size' && S.sheetItem) el.sheetInner.innerHTML = sizeSheetHtml(S.sheetItem);
+      if (S.sheetItem) el.sheetInner.innerHTML = S.sheetShow === 'style' ? styleSheetHtml(S.sheetItem) : sizeSheetHtml(S.sheetItem);
       return;
     }
     if (act === 'card-style') { openStyleSheet(item); return; }
