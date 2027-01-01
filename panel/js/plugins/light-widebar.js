@@ -7,8 +7,7 @@
   var api = HC.api;
   var pctOf = HC.gesture.pctOf;
   var entOf = HC.gesture.entOf;
-  var BULB = (window.ICONS && window.ICONS.bulb) || '';
-  var X = 62, W = 118, Y = 54, H = 16, RX = H / 2; /* 灯带 y54..70 */
+  var X = 24, W = 172, Y = 60, H = 18, RX = H / 2; /* 全宽灯带 y60..78 */
 
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
 
@@ -39,13 +38,8 @@
       if (attrs && (attrs.entity_members || []).length) return '';
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
-      var lit = on && !api.isNa(st);
-      return '<div class="lfb nlc" data-act="toggle">' +
+      return '<div class="lfb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 200 100">' +
-        '<svg x="' + (X - 40) + '" y="' + (Y - 5) + '" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">' +
-        '<path d="' + BULB + '" style="fill:var(--text-4)"/>' +
-        '<g data-role="w" opacity="' + (lit ? 1 : 0) + '"><path d="' + BULB + '" style="fill:rgb(var(--lv-warm))"/></g>' +
-        '</svg>' +
         '<rect x="' + X + '" y="' + Y + '" width="' + W + '" height="' + H + '" rx="' + RX + '" fill="none" style="stroke:var(--text-4)" stroke-width="3" stroke-opacity="0.35"/>' +
         '<rect data-role="fbar" x="' + X + '" y="' + Y + '" width="' + (W * p / 100).toFixed(1) + '" height="' + H + '" rx="' + RX + '" style="fill:rgb(var(--lv-warm))"/>' +
         '</svg></div></div>';

@@ -6,7 +6,7 @@
   var api = HC.api;
   var pctOf = HC.gesture.pctOf;
   var entOf = HC.gesture.entOf;
-  var C = Math.PI * 44; /* 上半圆弧长（r44） */
+  var C = Math.PI * 58; /* 上半圆弧长（r58，大弧铺满宽卡） */
 
   function q(node, role) { return node.querySelector('[data-role="' + role + '"]'); }
 
@@ -40,11 +40,11 @@
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
       var dash = (C * p / 100).toFixed(1);
-      return '<div class="lfb nlc" data-act="toggle">' +
+      return '<div class="lfb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 200 100">' +
-        '<path d="M56 78 A44 44 0 0 1 144 78" fill="none" style="stroke:var(--text-4)" stroke-width="5" stroke-opacity="0.35" stroke-linecap="round"/>' +
-        '<path data-role="prog" d="M56 78 A44 44 0 0 1 144 78" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + (C - dash).toFixed(1) + '" opacity="' + (lit ? 1 : 0) + '"/>' +
-        '<text data-role="pct" x="100" y="72" text-anchor="middle" style="fill:var(--text-2);font-size:16px;font-weight:500">' + ((lit && p > 0) ? p + '%' : '') + '</text>' +
+        '<path d="M42 88 A58 58 0 0 1 158 88" fill="none" style="stroke:var(--text-4)" stroke-width="6" stroke-opacity="0.35" stroke-linecap="round"/>' +
+        '<path data-role="prog" d="M42 88 A58 58 0 0 1 158 88" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + (C - dash).toFixed(1) + '" opacity="' + (lit ? 1 : 0) + '"/>' +
+        '<text data-role="pct" x="100" y="80" text-anchor="middle" style="fill:var(--text-2);font-size:19px;font-weight:500">' + ((lit && p > 0) ? p + '%' : '') + '</text>' +
         '</svg></div></div>';
     },
     paint: paintCard

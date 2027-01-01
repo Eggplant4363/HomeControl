@@ -37,10 +37,10 @@
       var on = st === 'on';
       var p = pctOf(attrs, on, tile.entity);
       var lit = on && !api.isNa(st);
-      return '<div class="lfb nlc" data-act="toggle">' +
+      return '<div class="lfb" data-act="toggle">' +
         '<div class="lfx-core"><svg class="lfx-svg" viewBox="0 0 200 100">' +
-        '<ellipse data-role="rip" cx="100" cy="62" rx="42" ry="14" style="fill:rgb(var(--lv-warm))" fill-opacity="' + (lit ? (0.25 + 0.75 * p / 100).toFixed(2) : 0) + '"/>' +
-        '<ellipse data-role="ring" cx="100" cy="62" rx="70" ry="22" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="4" stroke-opacity="' + (lit ? (0.5 + 0.5 * p / 100).toFixed(2) : 0.35) + '"/>' +
+        '<ellipse data-role="rip" cx="100" cy="62" rx="54" ry="16" style="fill:rgb(var(--lv-warm))" fill-opacity="' + (lit ? (0.25 + 0.75 * p / 100).toFixed(2) : 0) + '"/>' +
+        '<ellipse data-role="ring" cx="100" cy="62" rx="86" ry="26" fill="none" style="stroke:rgb(var(--lv-warm))" stroke-width="4" stroke-opacity="' + (lit ? (0.5 + 0.5 * p / 100).toFixed(2) : 0.35) + '"/>' +
         '</svg></div></div>';
     },
     paint: paintCard
