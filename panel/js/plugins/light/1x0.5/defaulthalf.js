@@ -31,7 +31,7 @@
   }
 
   HC.define({
-    id: 'hc.card.light.defaulthalf', name: '默认半高', version: '1.0.0', kind: 'bundled',
+    id: 'hc.card.light.defaulthalf', name: '默认', version: '1.0.0', kind: 'bundled',
     meta: { caps: [], half: true, sizes: [[1, 1]] },
     match: function (tile) { return tile.type === 'light'; },
     html: function (tile, st, attrs, size) {
