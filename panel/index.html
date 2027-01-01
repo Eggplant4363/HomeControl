@@ -146,31 +146,18 @@
   <script src="js/hc-builtin.js"></script>
   <script src="js/hc-market.js"></script>
   <script src="js/app.js"></script>
-  <!-- 卡片插件（随包）：卡面渲染注册进 HC 宿主；市场插件启动时从 hc.pluginStore 装载 -->
+  <!-- 卡片插件（随包）：一插件一独立文件、按类型分子目录（解耦）；市场插件启动时从 hc.pluginStore 装载 -->
   <script src="js/plugins/hc-gesture.js"></script>
-  <!-- 「默认」脸先注册：autoPick 同 pref 先注册者赢 → 灯卡默认卡面（开/关两态，用户定案） -->
-  <script src="js/plugins/light-default.js"></script>
-  <!-- 「默认半高」脸：meta.half 门槛独占半高行的 autoPick（非半高不认，不影响 1×1 默认） -->
-  <script src="js/plugins/light-defaulthalf.js"></script>
-  <script src="js/plugins/light.js"></script>
-  <!-- 灯卡备选卡面（风格弹层手选）；染色机制（hc-grid tint/实体色）保留 -->
-  <script src="js/plugins/light-ringknob.js"></script>
-  <script src="js/plugins/light-fillbulb.js"></script>
-  <script src="js/plugins/light-rays8.js"></script>
-  <script src="js/plugins/light-fillbar.js"></script>
-  <script src="js/plugins/light-dotmatrix.js"></script>
-  <script src="js/plugins/light-discfill.js"></script>
-  <script src="js/plugins/light-segarc.js"></script>
-  <!-- 2×1 候选脸：横灯带/横弧表/双涟漪（图形居下半避让左上名字带） -->
-  <script src="js/plugins/light-widebar.js"></script>
-  <script src="js/plugins/light-widearc.js"></script>
-  <script src="js/plugins/light-wideripple.js"></script>
+  <!-- 灯：按尺寸分子目录、每尺寸一张（用户定案）：1×1 光晕环（兼 2×2）、half 默认半高、2×1 双涟漪 -->
+  <script src="js/plugins/light/1x1/halo.js"></script>
+  <script src="js/plugins/light/half/defaulthalf.js"></script>
+  <script src="js/plugins/light/2x1/wideripple.js"></script>
   <!-- 类型默认脸：face-core 先行（共享模板），其后各类型插件注册 default + half -->
   <script src="js/plugins/face-core.js"></script>
-  <script src="js/plugins/switch.js"></script>
-  <script src="js/plugins/sensor.js"></script>
-  <script src="js/plugins/climate.js"></script>
-  <script src="js/plugins/cover.js"></script>
-  <script src="js/plugins/camera.js"></script>
+  <script src="js/plugins/switch/switch.js"></script>
+  <script src="js/plugins/sensor/sensor.js"></script>
+  <script src="js/plugins/climate/climate.js"></script>
+  <script src="js/plugins/cover/cover.js"></script>
+  <script src="js/plugins/camera/camera.js"></script>
 </body>
 </html>

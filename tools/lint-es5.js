@@ -14,12 +14,19 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-/* plugins/ 与 lib/ 扫目录（旧显式清单漏掉了后加的脸与 mdi.js，文件数不涨就是漏检信号） */
+/* plugins/ 与 lib/ 扫目录（递归子目录：插件按类型/尺寸分目录后旧顶层扫会漏检） */
 function scanJs(rel) {
   const dir = path.join(ROOT, rel);
   if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f); })
-    .map(function (f) { return rel + '/' + f; });
+  const out = [];
+  (function walk(d, r) {
+    fs.readdirSync(d).forEach(function (f) {
+      const fp = path.join(d, f), rp = r + '/' + f;
+      if (/\.js$/.test(f)) out.push(rp);
+      else if (fs.statSync(fp).isDirectory()) walk(fp, rp);
+    });
+  })(dir, rel);
+  return out;
 }
 const DEFAULT_FILES = ['panel/js/config.js', 'panel/js/icons.js', 'panel/js/layout.js',
   'panel/js/backend.js', 'panel/js/music.js', 'panel/js/store.js',
