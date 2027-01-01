@@ -175,7 +175,7 @@ pvFiles.sort(function (a, b) {
       if (f === 'face-core.js') return 0;
       if (f === 'hc-gesture.js') return 1;
       if (f === 'light/1x1/halo.js') return 2;
-      if (f === 'light/half/defaulthalf.js') return 3;
+      if (f === 'light/1x0.5/defaulthalf.js') return 3;
       if (f === 'light/2x1/wideripple.js') return 4;
       return 5;
     };

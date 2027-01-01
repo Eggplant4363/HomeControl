@@ -990,7 +990,7 @@ node tools\shot-foot.js http://127.0.0.1:8788/ build\foot.png 6
 
 ## 卡片插件开发（插件化架构）
 
-卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/`（index.html 挂脚本）：一插件一独立文件、按类型分子目录（light/switch/sensor/climate/cover/camera），灯类再按尺寸分子目录、每尺寸只留一张（`light/1x1/` 光晕环兼 2×2、`light/half/` 默认半高、`light/2x1/` 双涟漪）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。
+卡面渲染不在核心里硬编码类型：核心只提供插件宿主 `window.HC` 与 HA 式接口 `HC.api`，卡片类型由插件注册（`HC.define`）。随包插件在 `panel/js/plugins/`（index.html 挂脚本）：一插件一独立文件、按类型分子目录（light/switch/sensor/climate/cover/camera），灯类再按尺寸分子目录、每尺寸只留一张（`light/1x1/` 光晕环兼 2×2、`light/1x0.5/` 默认半高、`light/2x1/` 双涟漪）；市场插件存 `HCStore` 的 `pluginStore`，启动时 `new Function` 装载。
 
 ### 写一个卡片插件
 
