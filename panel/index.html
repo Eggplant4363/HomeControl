@@ -23,19 +23,17 @@
       <div class="status" id="status">
         <span class="dot"></span><span id="statusText">连接中…</span>
       </div>
+      <button class="gear" id="editBtn" type="button" aria-label="编辑卡片" title="编辑卡片"></button>
       <button class="gear" id="gear" type="button" aria-label="设置" title="设置"></button>
     </div>
 
-    <div class="toolbar" style="display:none">
+    <div class="toolbar">
       <div class="scenes" id="scenes"></div>
       <div class="tabs" id="tabs"></div>
     </div>
 
-    <div class="edit-bar" id="editBar" style="display:none"></div>
-    <!-- 卡墙已退役（用户定案）：原卡片位置换成嵌入的 HA Lovelace 页；
-         #grid 保留隐藏，旧渲染/事件代码照常空转，Phase 2 再拆 -->
-    <div class="ha-wrap" id="haWrap"><iframe id="haFrame" frameborder="0"></iframe></div>
-    <div class="grid" id="grid" style="display:none"></div>
+    <div class="edit-bar" id="editBar"></div>
+    <div class="grid" id="grid"></div>
     <div class="view" id="view"></div>
   </div>
 

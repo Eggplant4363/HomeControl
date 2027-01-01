@@ -4220,18 +4220,6 @@ function boot() {
     S.backend.onStatus(setStatus);
     S.backend.start();
 
-    /* 卡墙退役（用户定案）：原卡片位置嵌 HA 的 Lovelace 页。
-       地址沿用长按右上角胶囊那套配置（ha.json / hc.halist → S.ha）；
-       首次要在 iframe 里登录一次 HA，之后 HA 自己的 localStorage 记住会话 */
-    var hf = $('haFrame');
-    if (hf) {
-      if (S.real && S.ha && S.ha.ready && S.backend.httpBase) {
-        hf.src = S.backend.httpBase() + '/lovelace';
-      } else {
-        var hw = $('haWrap');
-        if (hw) hw.innerHTML = '<div class="ha-empty">还没配置 HA：长按右上角胶囊填 HA 地址与令牌</div>';
-      }
-    }
 
     /* 每分钟向 HA 报一次自己的状态；连上后 3 秒先报一次（这时实体才齐） */
     setTimeout(reportSelf, 3000);
