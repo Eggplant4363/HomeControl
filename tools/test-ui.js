@@ -267,11 +267,11 @@ ok(ctrlHtml.indexOf('t-round') > -1, '1×1 控制卡：圆钮模板（t-round）
 ok(ctrlHtml.indexOf('主灯') > -1, '1×1 控制卡：只写名称');
 ok(ctrlHtml.indexOf('data-role="statetxt"') === -1, '1×1 控制卡：不写状态词（圆钮颜色就是状态）');
 ok(ctrlHtml.indexOf('t-power') === -1, '1×1 控制卡：卡上不再挂第二个电源钮');
-/* 1×1 灯卡=默认脸（开关卡式样：左两行文字+右灯泡胶囊/电源钮）；光晕环手选验 */
+/* 1×1 灯卡=默认脸（开关卡式样：名称左上角+圆钮居中+圆钮下小百分比）；光晕环手选验 */
 var litTiny = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litTiny.indexOf('t-sq') > -1, '1×1 灯插件接管：默认脸（开关卡式样）');
-ok(litTiny.indexOf('data-act="toggle"') > -1, '1×1 灯电源钮可开关');
-ok(litTiny.indexOf('t-strip-name" data-role="cardname">主灯') > -1 && litTiny.indexOf('t-strip-state') > -1, '默认脸：卡内名称+状态两行');
+ok(litTiny.indexOf('t-core-col') > -1 && litTiny.indexOf('t-round') > -1, '1×1 灯插件接管：默认脸（开关卡式样圆钮）');
+ok(litTiny.indexOf('data-role="val"') > -1, '默认脸：圆钮下百分比槽');
+ok(litTiny.indexOf('t-line" data-role="cardname">主灯') > -1, '默认脸：名称锚左上角');
 var ePin = api.readEdit(); ePin.pid = ePin.pid || {}; ePin.pid['light.ok'] = 'hc.card.light.halo'; api.writeEdit(ePin);
 var litHalo = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
 ok(litHalo.indexOf('lv1-svg') > -1 && litHalo.indexOf('lv1-pct') > -1 && litHalo.indexOf('<circle') > -1, '光晕环脸（手选）：环轨+环内亮度读数（环拖调亮度）');
@@ -939,7 +939,7 @@ eq(halfSHtml.indexOf('t-strip-state') >= 0 && halfSHtml.indexOf('data-role="hsta
 /* 手选脸对当前尺寸弃权 → 回落 autoPick（半高脸钉在方卡 1×2 上应落光晕环，不落宿主圆钮） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 2 }, pid: { 'light.living_main': 'hc.card.light.defaulthalf' } });
 var pinAbstain = api.tileHtml({ tile: halfTile, item: {} });
-eq(pinAbstain.indexOf('t-sq') >= 0 && pinAbstain.indexOf('t-round') === -1, true, '手选半高脸在 1×2 弃权：回落 autoPick 默认脸');
+eq(pinAbstain.indexOf('t-core-col') >= 0, true, '手选半高脸在 1×2 弃权：回落 autoPick 默认脸');
 /* 还原编辑态到灯半高（后续编辑态测试依赖这份状态） */
 api.writeEdit({ added: { 'light.living_main': 1 }, hidden: {}, order: [], span: { 'light.living_main': 1 }, sv: 2, rows: { 'light.living_main': 1 } });
 
