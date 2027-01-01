@@ -1442,7 +1442,7 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 点按反馈：老机型 300ms 点击延迟期间给个即时高亮 */
 .btn.hit, .seg.hit, .p-sw.hit { opacity: .62; }
 
-/* ---- 磁贴式拉伸：编辑态卡片右下角手柄 ---- */
+/* ---- 行跨度：双高卡跨 4 个半行单位 ---- */
 .tile.rows-4 { grid-row: span 4; }
 
 /* 半高条（HA tile 卡横排）：图标胶囊（36px 胶囊、状态色 20% 底）+ 名字/状态两行，
@@ -1481,6 +1481,8 @@ body.a11y .opt { min-height: 48px; padding: 12px 16px; }
 /* 默认灯脸要露电源钮（用户定案：灯泡胶囊 + 开关钮并存）；mode-power 全局藏
    .t-power 的规则只限别处，这里用更高优先级限定 .t-sq 内覆盖 */
 .tile.mode-power .t-sq .t-power { display: flex; }
+/* na（不可达）时电源钮跟别张脸一致藏掉 */
+.tile.na .t-sq .t-power { display: none; }
 .tile.half .t-tools { position: absolute; right: 48px; top: 50%; margin: -11px 0 0; display: flex; }
 .tile.half .t-tools .t-tool { pointer-events: auto; height: 22px; min-width: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; }
 /* 紧凑列数下卡片内边距会变，半高条的左右内边距也跟着收一点 */

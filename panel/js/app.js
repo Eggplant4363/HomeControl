@@ -2078,7 +2078,7 @@
     h += '<button class="ed-row' + (!explicit ? ' on' : '') + '" data-act="card-size-default">' +
       '<span class="ed-box">' + (!explicit ? '✓' : '') + '</span>' +
       '<span class="ed-name">跟随默认</span>' +
-      '<span class="ed-id">' + dw + '×' + dh + '（按设备类型给）</span></button>';
+      '<span class="ed-id">' + dispSize(dw, dh) + '（按设备类型给）</span></button>';
     return h + '</div>';
   }
   function sizeSheetHtml(item) {
@@ -2404,7 +2404,8 @@
     return '<div class="cfg-head">编辑卡片</div>' +
       '' +
       '<div class="ed-help">' +
-      '<div class="ed-h"><b>拖拽</b><span>按住卡片拖动调顺序；拖右下角标等比放大</span></div>' +
+      '<div class="ed-h"><b>拖拽</b><span>按住卡片拖动调顺序</span></div>' +
+      '<div class="ed-h"><b>风格</b><span>选中卡后换卡面样式、改卡片尺寸</span></div>' +
       '<div class="ed-h"><b>✕</b><span>从这块屏上移除这张卡</span></div>' +
       '<div class="ed-h"><b>+ 添加卡片</b><span>网格末尾的虚线格子，打开列表挑新设备</span></div>' +
       '</div>' +

@@ -72,8 +72,7 @@
 
     el.grid.addEventListener('click', function (ev) {
       if (S.lpFired) return;
-      /* 刚拖完拉伸手柄：这一次 click 是拖动产生的，不能当选中/开关处理 */
-      /* 刚拖动过卡片换位置：同上，松手那一下不能顺手把卡选中/开关 */
+      /* 刚拖动过卡片换位置：松手那一下不能顺手把卡选中/开关 */
       if (S.dragFired) return;
       /* 刚拖/点过亮度条：那是「设置百分比」，绝不能再顺手把灯关掉 */
       if (S.pctFired) return;
