@@ -260,7 +260,7 @@ ok(litTiny.indexOf('t-surf') > -1 && litTiny.indexOf('t-label" data-role="cardna
 ok(litTiny.indexOf('lv1-pct') === -1 && litTiny.indexOf('data-role="w"') > -1 && litTiny.indexOf('<circle') > -1, '「默认」脸只开/关两态（无亮度百分比）');
 var eLit = api.readEdit(); eLit.span = eLit.span || {}; eLit.span['light.ok'] = 2; api.writeEdit(eLit);
 var litWide = api.tileHtml({ tile: { entity: 'light.ok', type: 'light', name: '主灯' }, room: '' });
-ok(litWide.indexOf('lv1-svg') === -1 && litWide.indexOf('t-val') > -1, '2×1 灯弃权：回落宿主模板');
+ok(litWide.indexOf('lfx-svg') > -1 && litWide.indexOf('t-val') === -1, '2×1 灯接管 2×1 插件脸（不再回落宿主模板）');
 eLit = api.readEdit(); delete eLit.span['light.ok']; api.writeEdit(eLit);
 
 /* 8. scene 不应被当成自动化 */
@@ -1955,9 +1955,9 @@ ok(fs.readFileSync(path.join(root, 'tools', 'lint-es5.js'), 'utf8').indexOf('pan
 /* 插件委托契约：mid 钩子优先于核心内置分支；不 match 时落回核心 */
 var HCHost = windowStub.HC;
 var plugDefs = HCHost.defs.filter(function (d) { return !(d.meta && d.meta.builtin); });
-    ok(HCHost && plugDefs.length === 20 && plugDefs[0].id === 'hc.card.light.default', '随包插件 20 个（灯 10 + 五类型各 default/half，内置默认脸不计）');
+    ok(HCHost && plugDefs.length === 23 && plugDefs[0].id === 'hc.card.light.default', '随包插件 23 个（灯 13 + 五类型各 default/half，内置默认脸不计）');
 var pvIds = plugDefs.map(function (d) { return d.id; }).sort().join(',');
-    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 10 + 五类型 10）');
+    ok(pvIds === 'hc.card.camera.default,hc.card.camera.half,hc.card.climate.default,hc.card.climate.half,hc.card.cover.default,hc.card.cover.half,hc.card.light.default,hc.card.light.defaulthalf,hc.card.light.discfill,hc.card.light.dotmatrix,hc.card.light.fillbar,hc.card.light.fillbulb,hc.card.light.halo,hc.card.light.rays8,hc.card.light.ringknob,hc.card.light.segarc,hc.card.light.widearc,hc.card.light.widebar,hc.card.light.wideripple,hc.card.sensor.default,hc.card.sensor.half,hc.card.switch.default,hc.card.switch.half', '备选卡面 ID 齐全（灯 13 + 五类型 10）');
 /* 内置默认脸：三张（半高/1×1/宽卡），只兜底没有类型插件的类型，autoPick 垫底、HC.all 不露、尺寸门走 sizeOk */
 var builtinIds = HCHost.defs.filter(function (d) { return d.meta && d.meta.builtin; }).map(function (d) { return d.id; }).sort().join(',');
     ok(builtinIds === 'hc.builtin.half,hc.builtin.tiny,hc.builtin.wide', '内置默认脸三张（半高/1×1/宽卡）');
